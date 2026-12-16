@@ -27,8 +27,44 @@ function opts(wallet?: Wallet | null) {
 export const callboard = (w?: Wallet | null) => new CallboardClient({ ...opts(w), contractId: config.callboardId })
 export const tusdToken = (w?: Wallet | null) => new TusdClient({ ...opts(w), contractId: config.tusdId })
 
-/** All markets, newest first. */
+// Market fields that are bigints on chain; the JSON API sends them as strings.
+const BIG_FIELDS = new Set(['id', 'created_at', 'close_time', 'pool_yes', 'pool_no', 'collateral', 'volume', 'creator_fees', 'bond_held', 'strike', 'at'])
+const revive = (k: string, v: unknown) => (BIG_FIELDS.has(k) && typeof v === 'string' && /^-?\d+$/.test(v) ? BigInt(v) : v)
+
+const CACHE_KEY = 'callboard.markets.v1'
+
+/** Markets from the last visit, for an instant first paint (may be stale). */
+export function cachedMarkets(): Market[] | null {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY)
+    if (!raw) return null
+    const data = JSON.parse(raw, revive) as { markets: Market[]; contract: string }
+    return data.contract === config.callboardId ? data.markets : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * All markets, newest first, without rules text. Comes from /api/markets
+ * (cached at the edge); falls back to reading the contract directly.
+ */
 export async function fetchMarkets(): Promise<Market[]> {
+  try {
+    const res = await fetch('/api/markets')
+    if (!res.ok) throw new Error(String(res.status))
+    const text = await res.text()
+    const { markets } = JSON.parse(text, revive) as { markets: Market[] }
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify({ contract: config.callboardId, markets: JSON.parse(text).markets }))
+    } catch { /* storage full: skip the cache */ }
+    return markets
+  } catch {
+    return fetchMarketsFromChain()
+  }
+}
+
+async function fetchMarketsFromChain(): Promise<Market[]> {
   const cb = callboard()
   const count = Number((await cb.market_count()).result)
   const pages: Promise<Market[]>[] = []

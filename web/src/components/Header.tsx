@@ -1,59 +1,78 @@
-import { Link, NavLink } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, NavLink, useNavigate, useSearchParams } from 'react-router-dom'
 import clsx from 'clsx'
 import { useApp } from '../state'
 import { shortAddr, tusd } from '../lib/format'
+import { Logo } from './Logo'
+import { Container } from './ui'
 
 const nav = [
   { to: '/', label: 'Markets' },
   { to: '/sports', label: 'Sports' },
-  { to: '/create', label: 'Open a market' },
+  { to: '/create', label: 'Create' },
   { to: '/portfolio', label: 'Portfolio' },
   { to: '/leaderboard', label: 'Leaderboard' },
 ]
 
-export function Header() {
-  const { wallet, balance, ensureWallet, faucet, busy } = useApp()
+function AccountChip() {
+  const { me, tradingWith, address, balance, meLoading, openSignIn } = useApp()
+  if (meLoading && !address) return <span className="h-9 w-24 animate-pulse rounded-lg bg-card" aria-hidden />
+  if (!address) {
+    return (
+      <button onClick={openSignIn} className="rounded-lg bg-text px-3.5 py-2 text-[13px] font-semibold text-bg transition-colors hover:bg-white">
+        Sign in
+      </button>
+    )
+  }
+  const who = tradingWith === 'app' ? (me?.user.name.split(' ')[0] ?? 'Account') : tradingWith === 'external' ? shortAddr(address) : 'Guest'
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-chalk/90 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 md:gap-6">
-        <Link to="/" className="flex items-center gap-2" aria-label="Callboard home">
-          <span className="flap h-8 w-8 text-lg">C</span>
-          <span className="display hidden text-2xl min-[400px]:inline">Callboard</span>
-        </Link>
-        <nav className="hidden gap-1 md:flex" aria-label="Main">
+    <Link to="/account" title={address}
+      className="flex items-center gap-2.5 whitespace-nowrap rounded-lg border border-border bg-card px-2.5 py-1.5 text-[13px] transition-colors hover:border-border-hover">
+      <span><span className="num font-semibold">{balance === null ? '…' : tusd(balance)}</span> <span className="text-text-2">tUSD</span></span>
+      <span className="hidden h-4 w-px bg-border sm:block" />
+      {me?.user.picture && tradingWith === 'app'
+        ? <img src={me.user.picture} alt="" className="h-6 w-6 rounded-full" referrerPolicy="no-referrer" />
+        : <span className="hidden text-text-2 sm:inline">{who}</span>}
+    </Link>
+  )
+}
+
+function Search() {
+  const nav = useNavigate()
+  const [params] = useSearchParams()
+  const [q, setQ] = useState(params.get('q') ?? '')
+  return (
+    <form role="search" className="hidden lg:block" onSubmit={(e) => { e.preventDefault(); nav(q.trim() ? `/?q=${encodeURIComponent(q.trim())}` : '/') }}>
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search markets" aria-label="Search markets"
+        className="w-56 rounded-lg border border-border bg-surface px-3 py-1.5 text-[13px] text-text placeholder:text-muted focus:border-border-hover focus:outline-none" />
+    </form>
+  )
+}
+
+export function Header() {
+  return (
+    <header className="sticky top-0 z-40 border-b border-border bg-bg/95 backdrop-blur">
+      <Container className="flex h-14 items-center gap-6">
+        <Link to="/" aria-label="Callboard home"><Logo /></Link>
+        <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
           {nav.map((n) => (
             <NavLink key={n.to} to={n.to} end={n.to === '/'}
-              className={({ isActive }) => clsx('rounded-md px-3 py-1.5 text-sm font-medium', isActive ? 'bg-ink text-paper' : 'text-ink-soft hover:text-ink')}>
+              className={({ isActive }) => clsx('rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors',
+                isActive ? 'bg-elevated text-text' : 'text-text-2 hover:text-text')}>
               {n.label}
             </NavLink>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-2">
-          {wallet ? (
-            <>
-              <button onClick={faucet} disabled={!!busy}
-                className="whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm font-medium text-ink-soft ring-1 ring-line hover:text-ink disabled:opacity-50"
-                aria-label="Get 1,000 test dollars">
-                <span className="sm:hidden">+ tUSD</span><span className="hidden sm:inline">Get tUSD</span>
-              </button>
-              <div className="whitespace-nowrap rounded-md bg-paper px-2.5 py-1.5 text-sm ring-1 ring-line" title={wallet.publicKey}>
-                <span className="num font-semibold">{balance === null ? '…' : tusd(balance)}</span>
-                <span className="text-ink-soft"> tUSD</span>
-                <span className="ml-2 hidden text-ink-soft sm:inline">{shortAddr(wallet.publicKey)}</span>
-              </div>
-            </>
-          ) : (
-            <button onClick={() => ensureWallet()} disabled={!!busy}
-              className="rounded-full bg-gradient-to-r from-sports to-stellar px-4 py-2 text-sm font-semibold text-paper shadow-md hover:brightness-110 disabled:opacity-50">
-              Start with 1,000 test dollars
-            </button>
-          )}
+        <div className="ml-auto flex items-center gap-3">
+          <Search />
+          <AccountChip />
         </div>
-      </div>
-      <nav className="flex gap-1 overflow-x-auto px-4 pb-2 md:hidden" aria-label="Main mobile">
+      </Container>
+      <nav className="no-scrollbar flex gap-1 overflow-x-auto px-4 pb-2 md:hidden" aria-label="Main mobile">
         {nav.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.to === '/'}
-            className={({ isActive }) => clsx('whitespace-nowrap rounded-md px-3 py-1 text-sm', isActive ? 'bg-ink text-paper' : 'text-ink-soft')}>
+            className={({ isActive }) => clsx('whitespace-nowrap rounded-md px-3 py-1.5 text-[13px] font-medium',
+              isActive ? 'bg-elevated text-text' : 'text-text-2')}>
             {n.label}
           </NavLink>
         ))}

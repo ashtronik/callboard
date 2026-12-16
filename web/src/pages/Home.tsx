@@ -1,40 +1,50 @@
 import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import clsx from 'clsx'
 import { useApp } from '../state'
 import { outcomeOf, priceYesBps, type Market } from '../lib/chain'
-import { cents, compact } from '../lib/format'
+import { compact, timeLeft } from '../lib/format'
+import { CATEGORIES, categoryOf } from '../lib/categories'
+import { crestFor, groupEvents, outcomeKind } from '../lib/groups'
 import { MarketCard } from '../components/MarketCard'
-import { CATEGORIES, CATEGORY_COLOR, categoryOf } from '../lib/categories'
 import { MatchCard } from '../components/MatchCard'
 import { LiveTrades } from '../components/LiveTrades'
 import { QuickTrade, type Pick } from '../components/QuickTrade'
-import { crestFor, groupEvents, outcomeKind } from '../lib/groups'
 import { SplitFlap } from '../components/SplitFlap'
+import { Container, SectionHeader, Stat, buttonPrimary, buttonSecondary } from '../components/ui'
 
 type Sort = 'trending' | 'closing' | 'new'
 
+function crestOfMarket(m: Market) {
+  if (!m.group) return ''
+  const [, , home, away] = m.group.split('|')
+  const k = outcomeKind(m)
+  return k === 'home' ? crestFor(home) : k === 'away' ? crestFor(away) : ''
+}
+
+/** The live board: the most-traded open call per category. */
 function Board({ markets }: { markets: Market[] }) {
+  const { now } = useApp()
   return (
-    <section aria-label="Calls on the board" className="overflow-hidden rounded-2xl bg-board text-paper shadow-2xl ring-1 ring-board-edge">
-      <div className="flex items-center justify-between border-b border-board-edge px-4 py-3">
-        <h2 className="display text-2xl text-amber">The board</h2>
-        <span className="flex items-center gap-1.5 text-xs text-paper/60"><span className="h-2 w-2 animate-pulse rounded-full bg-yes" />Live from Stellar testnet</span>
+    <section aria-label="Live board" className="rounded-xl border border-border bg-surface">
+      <div className="flex items-center justify-between border-b border-border px-4 py-3">
+        <h2 className="text-[14px] font-semibold">Live board</h2>
+        <span className="flex items-center gap-1.5 text-[12px] text-text-2"><span className="h-1.5 w-1.5 rounded-full bg-yes" />Stellar testnet</span>
       </div>
-      <ul>
+      <ul className="divide-y divide-border">
         {markets.map((m) => {
-          const parts = m.group ? m.group.split('|') : []
-          const kind = m.group ? outcomeKind(m) : null
-          const team = kind === 'home' ? parts[2] : kind === 'away' ? parts[3] : ''
-          const crest = team ? crestFor(team) : ''
+          const crest = crestOfMarket(m)
           return (
-            <li key={String(m.id)} className="border-b border-board-edge/60 last:border-0">
-              <Link to={`/m/${m.id}`} className="grid grid-cols-[auto_1fr_auto] items-center gap-3 px-4 py-2.5 hover:bg-board-edge/50">
-                {crest
-                  ? <img src={crest} alt="" className="h-6 w-6 object-contain" />
-                  : <span className="h-2.5 w-2.5 rounded-full" style={{ background: CATEGORY_COLOR[categoryOf(m)] ?? '#ffc53d' }} />}
-                <span className="line-clamp-2 text-sm font-medium leading-snug">{m.question}</span>
-                <SplitFlap value={cents(priceYesBps(m))} size="sm" suffix="" />
+            <li key={String(m.id)}>
+              <Link to={`/m/${m.id}`} className="grid grid-cols-[1fr_auto] items-center gap-4 px-4 py-3 transition-colors hover:bg-card">
+                <span className="min-w-0">
+                  <span className="mb-0.5 flex items-center gap-2 text-[11px] text-muted">
+                    {crest && <img src={crest} alt="" className="h-3.5 w-3.5 object-contain" />}
+                    {categoryOf(m)} <span aria-hidden>/</span> {timeLeft(m.close_time, now)}
+                  </span>
+                  <span className="line-clamp-2 text-[14px] font-medium md:line-clamp-1">{m.question}</span>
+                </span>
+                <SplitFlap value={Math.round(priceYesBps(m) / 100)} size="sm" />
               </Link>
             </li>
           )
@@ -44,7 +54,6 @@ function Board({ markets }: { markets: Market[] }) {
   )
 }
 
-/** A varied board: the most-traded open market from each category, then by volume. */
 function pickBoard(open: Market[]): Market[] {
   const byVol = [...open].sort((a, b) => Number(b.volume - a.volume) || Number(a.close_time - b.close_time))
   const seen = new Set<string>()
@@ -53,125 +62,127 @@ function pickBoard(open: Market[]): Market[] {
     const k = m.group ? `${categoryOf(m)}:${m.group.split('|')[0]}` : categoryOf(m)
     if (!seen.has(k)) { seen.add(k); first.push(m) }
   }
-  const rest = byVol.filter((m) => !first.includes(m))
-  return [...first, ...rest].slice(0, 6)
+  return [...first, ...byVol.filter((m) => !first.includes(m))].slice(0, 6)
 }
 
 export function Home() {
   const { markets, marketsError, now } = useApp()
-  const [cat, setCat] = useState<string>('All')
+  const [params, setParams] = useSearchParams()
+  const cat = params.get('c') ?? 'All'
+  const q = params.get('q') ?? ''
   const [sort, setSort] = useState<Sort>('trending')
-  const [q, setQ] = useState('')
   const [pick, setPick] = useState<Pick | null>(null)
-  const navigate = useNavigate()
 
-  const open = useMemo(() => (markets ?? []).filter((m) => !outcomeOf(m) && Number(m.close_time) * 1000 > now), [markets, now])
+  const setCat = (c: string) => { const p = new URLSearchParams(params); if (c === 'All') p.delete('c'); else p.set('c', c); setParams(p, { replace: true }) }
+  const setQ = (v: string) => { const p = new URLSearchParams(params); if (v) p.set('q', v); else p.delete('q'); setParams(p, { replace: true }) }
+
+  const isOpen = (m: Market) => !outcomeOf(m) && Number(m.close_time) * 1000 > now
+  const open = useMemo(() => (markets ?? []).filter(isOpen), [markets, now]) // eslint-disable-line react-hooks/exhaustive-deps
   const board = useMemo(() => pickBoard(open), [open])
-
-  const list = useMemo(() => {
-    // Match markets are shown as match cards (above and on /sports).
-    let xs = (markets ?? []).filter((m) => !m.group)
-    if (cat !== 'All') xs = xs.filter((m) => categoryOf(m) === cat)
-    if (q.trim()) xs = xs.filter((m) => m.question.toLowerCase().includes(q.trim().toLowerCase()))
-    const isOpen = (m: Market) => !outcomeOf(m) && Number(m.close_time) * 1000 > now
-    const sorted = [...xs]
-    if (sort === 'trending') sorted.sort((a, b) => Number(b.volume - a.volume))
-    if (sort === 'closing') sorted.sort((a, b) => Number(a.close_time - b.close_time))
-    if (sort === 'new') sorted.sort((a, b) => Number(b.id - a.id))
-    return [...sorted.filter(isOpen), ...sorted.filter((m) => !isOpen(m))]
-  }, [markets, cat, q, sort, now])
-
-  const matches = useMemo(() => groupEvents(markets ?? []).filter((e) => !e.resolved && e.kickoff * 1000 > now)
-    .sort((a, b) => a.kickoff - b.kickoff).slice(0, 6), [markets, now])
-
-  const catCounts = useMemo(() => {
+  const matches = useMemo(() => groupEvents(open).sort((a, b) => a.kickoff - b.kickoff).slice(0, 3), [open])
+  const counts = useMemo(() => {
     const c: Record<string, number> = {}
     for (const m of open) c[categoryOf(m)] = (c[categoryOf(m)] ?? 0) + 1
     return c
   }, [open])
 
+  const list = useMemo(() => {
+    // Match markets appear as match cards; the grid shows everything else.
+    let xs = (markets ?? []).filter((m) => !m.group)
+    if (cat !== 'All') xs = xs.filter((m) => categoryOf(m) === cat)
+    if (q.trim()) {
+      const needle = q.trim().toLowerCase()
+      xs = (markets ?? []).filter((m) => m.question.toLowerCase().includes(needle) && (cat === 'All' || categoryOf(m) === cat))
+    }
+    const sorted = [...xs]
+    if (sort === 'trending') sorted.sort((a, b) => Number(b.volume - a.volume) || Number(a.close_time - b.close_time))
+    if (sort === 'closing') sorted.sort((a, b) => Number(a.close_time - b.close_time))
+    if (sort === 'new') sorted.sort((a, b) => Number(b.id - a.id))
+    return [...sorted.filter(isOpen), ...sorted.filter((m) => !isOpen(m))]
+  }, [markets, cat, q, sort, now]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const totalVolume = (markets ?? []).reduce((s, m) => s + m.volume, 0n)
   const creatorFees = (markets ?? []).reduce((s, m) => s + m.creator_fees, 0n)
+  const onPickMarket = (m: Market, yes: boolean) => setPick({ m, yes, title: m.question })
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8 px-4 py-6">
-      <section className="grid items-stretch gap-6 lg:grid-cols-[1.1fr_1fr]">
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-sports via-stellar to-culture p-7 text-paper shadow-xl md:p-9">
-          <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-amber/30 blur-3xl" />
-          <h1 className="display relative text-5xl md:text-6xl">Call it before it happens.</h1>
-          <p className="relative mt-3 max-w-md text-lg text-paper/90">Trade on football, the NBA, crypto prices and more. Open your own market and earn 1% of every trade on it.</p>
-          <div className="relative mt-6 flex flex-wrap gap-3">
-            <Link to="/sports" className="rounded-full bg-paper px-5 py-2.5 font-semibold text-ink shadow hover:brightness-95">Call a match</Link>
-            <Link to="/create" className="rounded-full bg-ink/25 px-5 py-2.5 font-semibold text-paper ring-1 ring-paper/40 hover:bg-ink/35">Open a market</Link>
+    <div className="page-in">
+      <Container className="grid gap-8 pb-10 pt-10 md:pt-14 lg:grid-cols-[1.05fr_1fr] lg:gap-12">
+        <section className="flex flex-col justify-between gap-10">
+          <div>
+            <h1 className="display text-[36px] md:text-[44px]">Call it before it happens.</h1>
+            <p className="mt-4 max-w-[52ch] text-[15px] text-text-2 md:text-[16px]">
+              Trade on politics, sports, crypto, AI and more with live probabilities on Stellar. Open a market and earn 1% of every trade on it.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <a href="#markets" className={buttonPrimary}>Explore markets</a>
+              <Link to="/create" className={buttonSecondary}>Open a market</Link>
+            </div>
           </div>
-          <dl className="relative mt-8 grid grid-cols-3 gap-3 text-paper">
-            <div><dt className="text-xs text-paper/75">Markets</dt><dd className="num text-2xl font-bold">{markets?.length ?? '…'}</dd></div>
-            <div><dt className="text-xs text-paper/75">tUSD traded</dt><dd className="num text-2xl font-bold">{compact(totalVolume)}</dd></div>
-            <div><dt className="text-xs text-paper/75">Paid to creators</dt><dd className="num text-2xl font-bold">{compact(creatorFees)}</dd></div>
-          </dl>
-        </div>
-        {markets === null ? <div className="h-80 animate-pulse rounded-2xl bg-board/90" /> : board.length > 0 ? <Board markets={board} /> : null}
-      </section>
-
-      {markets && <LiveTrades markets={markets} />}
-
-      <nav aria-label="Browse by category" className="grid grid-cols-3 gap-3 md:grid-cols-6">
-        {CATEGORIES.map((c) => (
-          <button key={c} onClick={() => (c === 'Sports' ? navigate('/sports') : setCat(c))}
-            className="rounded-2xl p-3 text-left text-paper shadow-md transition-transform hover:-translate-y-0.5"
-            style={{ background: `linear-gradient(140deg, ${CATEGORY_COLOR[c]}, ${CATEGORY_COLOR[c]}cc)` }}>
-            <span className="block text-sm font-semibold">{c}</span>
-            <span className="num block text-2xl font-bold">{catCounts[c] ?? 0}</span>
-            <span className="block text-xs text-paper/80">open markets</span>
-          </button>
-        ))}
-      </nav>
-
-      {matches.length > 0 && (
-        <section aria-label="Upcoming matches">
-          <div className="mb-3 flex items-end justify-between">
-            <h2 className="display text-3xl">Kicking off soon</h2>
-            <Link to="/sports" className="text-sm font-semibold text-sports hover:underline">All matches</Link>
-          </div>
-          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-            {matches.map((e) => <MatchCard key={e.key} ev={e} onPick={setPick} />)}
+          <div className="grid grid-cols-3 gap-6 border-t border-border pt-6">
+            <Stat value={markets?.length ?? '…'} label="Markets" />
+            <Stat value={compact(totalVolume)} label="tUSD traded" />
+            <Stat value={compact(creatorFees)} label="Paid to creators" />
           </div>
         </section>
-      )}
+        {markets === null ? <div className="h-[372px] animate-pulse rounded-xl bg-surface" /> : board.length > 0 && <Board markets={board} />}
+      </Container>
 
-      <div className="flex flex-col gap-3 md:flex-row md:items-center">
-        <div className="flex gap-1 overflow-x-auto" role="tablist" aria-label="Categories">
-          {['All', ...CATEGORIES].map((c) => (
-            <button key={c} role="tab" aria-selected={cat === c} onClick={() => setCat(c)}
-              className={clsx('whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium transition-colors', cat === c ? 'text-paper' : 'bg-paper text-ink-soft ring-1 ring-line hover:text-ink')}
-              style={cat === c ? { background: CATEGORY_COLOR[c] ?? '#12153a' } : undefined}>
-              {c}
-            </button>
-          ))}
-        </div>
-        <div className="flex gap-2 md:ml-auto">
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search markets" aria-label="Search markets"
-            className="w-full rounded-md bg-paper px-3 py-1.5 text-sm ring-1 ring-line md:w-56" />
-          <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort"
-            className="rounded-md bg-paper px-2 py-1.5 text-sm ring-1 ring-line">
-            <option value="trending">Most traded</option>
-            <option value="closing">Closing soon</option>
-            <option value="new">Newest</option>
-          </select>
-        </div>
+      <div id="markets" className="sticky top-14 z-30 border-y border-border bg-bg/95 backdrop-blur">
+        <Container className="flex flex-col gap-3 py-3 md:flex-row md:items-center">
+          <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 md:mx-0 md:px-0" role="tablist" aria-label="Categories">
+            {['All', ...CATEGORIES].map((c) => (
+              <button key={c} role="tab" aria-selected={cat === c} onClick={() => setCat(c)}
+                className={clsx('flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors',
+                  cat === c ? 'bg-text text-bg' : 'text-text-2 hover:bg-card hover:text-text')}>
+                {c}
+                {c !== 'All' && counts[c] ? <span className={clsx('num text-[11px]', cat === c ? 'text-bg/60' : 'text-muted')}>{counts[c]}</span> : null}
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-2 md:ml-auto">
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search markets" aria-label="Search markets"
+              className="w-full rounded-lg border border-border bg-surface px-3 py-1.5 text-[13px] placeholder:text-muted focus:border-border-hover focus:outline-none md:w-52" />
+            <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort"
+              className="rounded-lg border border-border bg-surface px-2 py-1.5 text-[13px] text-text">
+              <option value="trending">Most traded</option>
+              <option value="closing">Closing soon</option>
+              <option value="new">Newest</option>
+            </select>
+          </div>
+        </Container>
       </div>
 
-      {marketsError && <p className="text-sm text-no">{marketsError}</p>}
-      {markets !== null && list.length === 0 && (
-        <div className="rounded-xl bg-paper p-8 text-center ring-1 ring-line">
-          <p className="font-semibold">No markets here yet.</p>
-          <p className="mt-1 text-sm text-ink-soft">Open the first one and earn 1% of every trade on it.</p>
-          <Link to="/create" className="mt-4 inline-block rounded-md bg-ink px-4 py-2 text-sm font-semibold text-paper">Open a market</Link>
-        </div>
-      )}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {list.map((m) => <MarketCard key={String(m.id)} m={m} />)}
-      </div>
+      <Container className="space-y-14 pt-10">
+        {(cat === 'All' || cat === 'Sports') && !q && matches.length > 0 && (
+          <section aria-label="Upcoming matches">
+            <SectionHeader title="Kicking off soon" sub="Real fixtures, settled from public results" action={<Link to="/sports" className="text-[13px] font-medium text-text-2 hover:text-text">All matches</Link>} />
+            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+              {matches.map((e) => <MatchCard key={e.key} ev={e} onPick={setPick} />)}
+            </div>
+          </section>
+        )}
+
+        <section aria-label="Markets">
+          <SectionHeader title={q ? `Results for “${q}”` : cat === 'All' ? 'All markets' : cat} sub={cat === 'Sports' && !q ? 'Single markets. Match markets are on the Sports page.' : undefined} />
+          {marketsError && <p className="mb-4 text-[13px] text-no">{marketsError}</p>}
+          {markets === null ? (
+            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <div key={i} className="h-[264px] animate-pulse rounded-xl bg-card" />)}</div>
+          ) : list.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-border p-10 text-center">
+              <p className="font-semibold">No {cat === 'All' ? '' : `${cat} `}markets yet.</p>
+              <p className="mt-1 text-[14px] text-text-2">Open the first one and earn 1% of every trade on it.</p>
+              <Link to="/create" className={clsx(buttonPrimary, 'mt-5')}>Open a market</Link>
+            </div>
+          ) : (
+            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+              {list.map((m) => <MarketCard key={String(m.id)} m={m} onPick={onPickMarket} />)}
+            </div>
+          )}
+        </section>
+
+        {markets && <LiveTrades markets={markets} />}
+      </Container>
       <QuickTrade pick={pick} onClose={() => setPick(null)} />
     </div>
   )

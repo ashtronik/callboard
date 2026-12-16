@@ -20,6 +20,9 @@
                 },
                 {
                   "address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHK3M"
+                },
+                {
+                  "bool": true
                 }
               ]
             }
@@ -475,7 +478,7 @@
                       "symbol": "granted"
                     },
                     "val": {
-                      "bool": false
+                      "bool": true
                     }
                   },
                   {

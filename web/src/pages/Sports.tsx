@@ -4,6 +4,7 @@ import { useApp } from '../state'
 import { LEAGUES, groupEvents } from '../lib/groups'
 import { MatchCard } from '../components/MatchCard'
 import { QuickTrade, type Pick } from '../components/QuickTrade'
+import { Container } from '../components/ui'
 
 export function Sports() {
   const { markets, now } = useApp()
@@ -33,41 +34,44 @@ export function Sports() {
   }, [events, now])
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6">
-      <section className="mb-6 overflow-hidden rounded-3xl bg-gradient-to-br from-sports via-[#4b3cff] to-stellar p-6 text-paper shadow-xl md:p-8">
-        <h1 className="display text-4xl md:text-5xl">Call the match</h1>
-        <p className="mt-2 max-w-xl text-paper/85">Real fixtures from the Premier League, La Liga, Serie A, Bundesliga and the NBA. Pick a result, trade until kick-off, get paid when the final whistle goes.</p>
-      </section>
+    <div className="page-in">
+      <Container className="pb-6 pt-10">
+        <h1 className="display text-[32px] md:text-[40px]">Sports</h1>
+        <p className="mt-2 max-w-[60ch] text-[15px] text-text-2">Real fixtures from the Premier League, La Liga, Serie A, Bundesliga and the NBA. Trading closes at kick-off; results are proposed from public results and can be disputed.</p>
+      </Container>
 
-      <div className="sticky top-[57px] z-30 -mx-4 mb-4 flex items-center gap-2 overflow-x-auto bg-chalk/85 px-4 py-2 backdrop-blur" role="tablist" aria-label="Leagues">
-        {['All', ...Object.keys(LEAGUES)].map((k) => (
-          <button key={k} role="tab" aria-selected={league === k} onClick={() => setLeague(k)}
-            className={clsx('flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium transition-colors',
-              league === k ? 'text-paper' : 'bg-paper text-ink-soft ring-1 ring-line hover:text-ink')}
-            style={league === k ? { background: k === 'All' ? '#12153a' : LEAGUES[k].color } : undefined}>
-            {k === 'All' ? 'All leagues' : LEAGUES[k].name}
-            {k !== 'All' && counts[k] ? <span className="num rounded-full bg-black/10 px-1.5 text-xs">{counts[k]}</span> : null}
-          </button>
-        ))}
-        <label className="ml-auto flex items-center gap-2 whitespace-nowrap text-sm text-ink-soft">
-          <input type="checkbox" checked={showFinished} onChange={(e) => setShowFinished(e.target.checked)} /> Finished
-        </label>
+      <div className="sticky top-14 z-30 border-y border-border bg-bg/95 backdrop-blur">
+        <Container className="flex items-center gap-3 py-3">
+          <div className="no-scrollbar -mx-4 flex flex-1 gap-1.5 overflow-x-auto px-4 md:mx-0 md:px-0" role="tablist" aria-label="Leagues">
+            {['All', ...Object.keys(LEAGUES)].map((k) => (
+              <button key={k} role="tab" aria-selected={league === k} onClick={() => setLeague(k)}
+                className={clsx('flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors',
+                  league === k ? 'bg-text text-bg' : 'text-text-2 hover:bg-card hover:text-text')}>
+                {k === 'All' ? 'All leagues' : LEAGUES[k].name}
+                {k !== 'All' && counts[k] ? <span className={clsx('num text-[11px]', league === k ? 'text-bg/60' : 'text-muted')}>{counts[k]}</span> : null}
+              </button>
+            ))}
+          </div>
+          <label className="flex items-center gap-2 whitespace-nowrap text-[13px] text-text-2">
+            <input type="checkbox" checked={showFinished} onChange={(e) => setShowFinished(e.target.checked)} className="accent-[#f4f5f6]" /> Finished
+          </label>
+        </Container>
       </div>
 
-      {markets === null && <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <div key={i} className="h-44 animate-pulse rounded-2xl bg-paper" />)}</div>}
-      {markets !== null && byDay.length === 0 && (
-        <p className="rounded-2xl bg-paper p-8 text-center text-ink-soft">{showFinished ? 'No finished matches yet.' : 'No upcoming matches in this league right now. New fixtures are added every hour.'}</p>
-      )}
-      <div className="space-y-8">
+      <Container className="space-y-10 pt-8">
+        {markets === null && <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <div key={i} className="h-56 animate-pulse rounded-xl bg-card" />)}</div>}
+        {markets !== null && byDay.length === 0 && (
+          <p className="rounded-xl border border-dashed border-border p-10 text-center text-text-2">{showFinished ? 'No finished matches yet.' : 'No upcoming matches in this league right now. New fixtures are added every hour.'}</p>
+        )}
         {byDay.map(([day, evs]) => (
           <section key={day}>
-            <h2 className="mb-3 text-sm font-semibold text-ink-soft">{day}</h2>
+            <h2 className="mb-3 text-[13px] font-medium text-text-2">{day}</h2>
             <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
               {evs.map((e) => <MatchCard key={e.key} ev={e} onPick={setPick} />)}
             </div>
           </section>
         ))}
-      </div>
+      </Container>
       <QuickTrade pick={pick} onClose={() => setPick(null)} />
     </div>
   )

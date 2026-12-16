@@ -12,16 +12,13 @@ import { config } from '../lib/config'
 import { cents, dateTime, shortAddr, timeLeft, tusd } from '../lib/format'
 import { SplitFlap } from '../components/SplitFlap'
 import { TradePanel } from '../components/TradePanel'
+import type { ActionArgs, ActionName } from '../lib/actions'
 import { ShareButton } from '../components/ShareButton'
-import { categoryOf, CATEGORY_COLOR } from '../lib/categories'
+import { categoryOf } from '../lib/categories'
 import { Crest } from '../components/MatchCard'
 import { LEAGUES, groupEvents, outcomeKind } from '../lib/groups'
 
 type Position = { yes: bigint; no: bigint }
-
-function hashOf(sent: { sendTransactionResponse?: { hash: string } }) {
-  return sent.sendTransactionResponse?.hash
-}
 
 function PriceChart({ m, trades, openingBps }: { m: Market; trades: TradeEvent[]; openingBps: number | null }) {
   const { now } = useApp()
@@ -35,22 +32,16 @@ function PriceChart({ m, trades, openingBps }: { m: Market; trades: TradeEvent[]
     <div className="h-56 w-full">
       <ResponsiveContainer>
         <AreaChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
-          <defs>
-            <linearGradient id="yesFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#1f9d55" stopOpacity={0.25} />
-              <stop offset="100%" stopColor="#1f9d55" stopOpacity={0} />
-            </linearGradient>
-          </defs>
-          <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} scale="time" tick={{ fontSize: 11, fill: '#4a5875' }}
+          <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} scale="time" tick={{ fontSize: 11, fill: '#68717c' }} stroke="rgba(255,255,255,0.08)"
             tickFormatter={(v) => {
               const short = now - Number(m.created_at) * 1000 < 2 * 86400_000
               return short
                 ? new Date(v).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
                 : new Date(v).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
             }} />
-          <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#4a5875' }} tickFormatter={(v) => `${v}%`} />
-          <Tooltip formatter={(v) => [`${Number(v).toFixed(1)}%`, 'Yes']} labelFormatter={(v) => new Date(v as number).toLocaleString()} />
-          <Area type="stepAfter" dataKey="p" stroke="#1f9d55" strokeWidth={2} fill="url(#yesFill)" isAnimationActive={false} />
+          <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#68717c' }} stroke="rgba(255,255,255,0.08)" tickFormatter={(v) => `${v}%`} />
+          <Tooltip contentStyle={{ background: '#191e24', border: '1px solid rgba(255,255,255,0.14)', borderRadius: 8, color: '#f4f5f6', fontSize: 12 }} labelStyle={{ color: '#9ba3ad' }} itemStyle={{ color: '#35c98a' }} cursor={{ stroke: 'rgba(255,255,255,0.14)' }} formatter={(v) => [`${Number(v).toFixed(1)}%`, 'Yes']} labelFormatter={(v) => new Date(v as number).toLocaleString()} />
+          <Area type="stepAfter" dataKey="p" stroke="#35c98a" strokeWidth={2} fill="#35c98a" fillOpacity={0.08} isAnimationActive={false} />
         </AreaChart>
       </ResponsiveContainer>
     </div>
@@ -58,22 +49,22 @@ function PriceChart({ m, trades, openingBps }: { m: Market; trades: TradeEvent[]
 }
 
 function Resolution({ m, position, onDone }: { m: Market; position: Position; onDone: () => void }) {
-  const { run, busy, wallet, now } = useApp()
+  const { run, busy, address, now } = useApp()
   const closed = Number(m.close_time) * 1000 <= now
   const outcome = outcomeOf(m)
   const [cfg, setCfg] = useState<{ bond: bigint; window: bigint } | null>(null)
   useEffect(() => { callboard().get_config().then((t) => setCfg({ bond: t.result.bond, window: t.result.dispute_window })).catch(() => {}) }, [])
   if (!closed && !outcome) return null
 
-  const act = (label: string, done: string, fn: Parameters<typeof run>[2]) => run(label, done, fn).then(onDone)
+  const act = <N extends ActionName>(label: string, done: string, name: N, args: ActionArgs[N]) => run(label, done, name, args).then(onDone)
   const prop = m.proposal.tag === 'Active' ? m.proposal.values[0] : null
   const windowEnds = prop && cfg ? Number(prop.at + cfg.window) * 1000 : 0
   const hasPosition = position.yes > 0n || position.no > 0n
-  const isCreator = wallet?.publicKey === m.creator
+  const isCreator = address === m.creator
   const poolLeft = m.pool_yes > 0n || m.pool_no > 0n
 
   return (
-    <section className="rounded-xl bg-paper p-4 ring-1 ring-line" aria-label="Resolution">
+    <section className="rounded-xl border border-border bg-card p-4 " aria-label="Resolution">
       <h2 className="mb-2 font-semibold">Resolution</h2>
       {outcome ? (
         <p className="text-sm">Resolved <strong className={outcome === 'Yes' ? 'text-yes' : outcome === 'No' ? 'text-no' : ''}>{outcome}</strong>.{' '}
@@ -81,20 +72,14 @@ function Resolution({ m, position, onDone }: { m: Market; position: Position; on
       ) : m.kind.tag === 'Price' ? (
         <>
           <p className="text-sm text-ink-soft">Trading is closed. Anyone can settle this market: the contract reads Reflector’s price for the close time, checks it against RedStone, and refuses if either is stale or they disagree by more than 1%.</p>
-          <button disabled={!!busy} onClick={() => act('Settling from oracles', 'Market settled from oracle prices.', async (w) => {
-            const sent = await (await callboard(w).settle_price({ id: m.id })).signAndSend()
-            return { result: sent.result, hash: hashOf(sent) }
-          })} className="mt-3 rounded-md bg-ink px-4 py-2 text-sm font-semibold text-paper disabled:opacity-50">Settle now</button>
+          <button disabled={!!busy} onClick={() => act('Settling from oracles', 'Market settled from oracle prices.', 'settle_price', { id: m.id })} className="mt-3 rounded-md bg-ink px-4 py-2 text-sm font-semibold text-paper disabled:opacity-50">Settle now</button>
         </>
       ) : m.status.tag === 'Open' ? (
         <>
           <p className="text-sm text-ink-soft">Trading is closed. Propose the result with a {cfg ? tusd(cfg.bond, 0) : '…'} tUSD bond. If nobody disputes it within {cfg ? Number(cfg.window) / 3600 : '…'}h, it becomes final and you get the bond back.</p>
           <div className="mt-3 flex gap-2">
             {(['Yes', 'No', 'Invalid'] as const).map((o) => (
-              <button key={o} disabled={!!busy} onClick={() => act('Proposing result', `Proposed ${o}.`, async (w) => {
-                const sent = await (await callboard(w).propose({ proposer: w.publicKey, id: m.id, outcome: { tag: o, values: undefined } })).signAndSend()
-                return { result: sent.result, hash: hashOf(sent) }
-              })} className="rounded-md px-3 py-1.5 text-sm font-semibold ring-1 ring-line hover:bg-chalk disabled:opacity-50">Propose {o}</button>
+              <button key={o} disabled={!!busy} onClick={() => act('Proposing result', `Proposed ${o}.`, 'propose', { id: m.id, outcome: o })} className="rounded-md px-3 py-1.5 text-sm font-semibold  hover:bg-chalk disabled:opacity-50">Propose {o}</button>
             ))}
           </div>
         </>
@@ -103,15 +88,9 @@ function Resolution({ m, position, onDone }: { m: Market; position: Position; on
           <p className="text-sm">Proposed <strong>{prop.outcome.tag}</strong> by {shortAddr(prop.proposer)}. {now < windowEnds ? `Dispute window ends ${new Date(windowEnds).toLocaleTimeString()}.` : 'Dispute window is over.'}</p>
           <div className="mt-3 flex gap-2">
             {now < windowEnds ? (
-              <button disabled={!!busy} onClick={() => act('Disputing', 'Dispute filed. The council will rule.', async (w) => {
-                const sent = await (await callboard(w).dispute({ disputer: w.publicKey, id: m.id })).signAndSend()
-                return { result: sent.result, hash: hashOf(sent) }
-              })} className="rounded-md px-3 py-1.5 text-sm font-semibold text-no ring-1 ring-no/40 disabled:opacity-50">Dispute with a {cfg ? tusd(cfg.bond, 0) : ''} tUSD bond</button>
+              <button disabled={!!busy} onClick={() => act('Disputing', 'Dispute filed. The council will rule.', 'dispute', { id: m.id })} className="rounded-md px-3 py-1.5 text-sm font-semibold text-no ring-1 ring-no/40 disabled:opacity-50">Dispute with a {cfg ? tusd(cfg.bond, 0) : ''} tUSD bond</button>
             ) : (
-              <button disabled={!!busy} onClick={() => act('Finalizing', 'Result is final.', async (w) => {
-                const sent = await (await callboard(w).finalize({ id: m.id })).signAndSend()
-                return { result: sent.result, hash: hashOf(sent) }
-              })} className="rounded-md bg-ink px-3 py-1.5 text-sm font-semibold text-paper disabled:opacity-50">Finalize result</button>
+              <button disabled={!!busy} onClick={() => act('Finalizing', 'Result is final.', 'finalize', { id: m.id })} className="rounded-md bg-ink px-3 py-1.5 text-sm font-semibold text-paper disabled:opacity-50">Finalize result</button>
             )}
           </div>
         </>
@@ -121,16 +100,10 @@ function Resolution({ m, position, onDone }: { m: Market; position: Position; on
       {outcome && (hasPosition || (isCreator && poolLeft)) && (
         <div className="mt-3 flex gap-2">
           {isCreator && poolLeft && (
-            <button disabled={!!busy} onClick={() => act('Collecting pool shares', 'Pool shares moved to your position.', async (w) => {
-              const sent = await (await callboard(w).claim_pool({ id: m.id })).signAndSend()
-              return { result: sent.result, hash: hashOf(sent) }
-            })} className="rounded-md px-3 py-1.5 text-sm font-semibold ring-1 ring-line disabled:opacity-50">Collect pool shares</button>
+            <button disabled={!!busy} onClick={() => act('Collecting pool shares', 'Pool shares moved to your position.', 'claim_pool', { id: m.id })} className="rounded-md px-3 py-1.5 text-sm font-semibold  disabled:opacity-50">Collect pool shares</button>
           )}
           {hasPosition && (
-            <button disabled={!!busy} onClick={() => act('Redeeming', 'Winnings sent to your wallet.', async (w) => {
-              const sent = await (await callboard(w).redeem({ user: w.publicKey, id: m.id })).signAndSend()
-              return { result: sent.result, hash: hashOf(sent) }
-            })} className="rounded-md bg-yes px-3 py-1.5 text-sm font-semibold text-paper disabled:opacity-50">Redeem</button>
+            <button disabled={!!busy} onClick={() => act('Redeeming', 'Winnings sent to your wallet.', 'redeem', { id: m.id })} className="rounded-md bg-yes px-3 py-1.5 text-sm font-semibold text-paper disabled:opacity-50">Redeem</button>
           )}
         </div>
       )}
@@ -155,20 +128,20 @@ function OracleStrip({ m, settlement }: { m: Market; settlement: Settlement | nu
   const fmt = (v: number) => `$${v.toLocaleString('en-US', { maximumFractionDigits: v < 10 ? 4 : 2 })}`
   const side = spec.above ? 'above' : 'below'
   return (
-    <section aria-label="Oracle prices" className="grid gap-3 rounded-2xl bg-board p-4 text-paper sm:grid-cols-3">
-      <div><p className="text-xs text-paper/60">Resolves YES if {feed} is {side}</p><p className="num text-2xl font-bold text-amber">{fmt(strike)}</p></div>
+    <section aria-label="Oracle prices" className="grid gap-3 rounded-xl bg-surface p-4 text-text sm:grid-cols-3">
+      <div><p className="text-xs text-text-2">Resolves YES if {feed} is {side}</p><p className="num text-2xl font-bold text-amber">{fmt(strike)}</p></div>
       {settlement && settlement.via === 'oracle' ? (
         <>
-          <div><p className="text-xs text-paper/60">Reflector at close</p><p className="num text-2xl font-bold">{fmt(settlement.price)}</p></div>
-          <div><p className="text-xs text-paper/60">RedStone cross-check</p><p className="num text-2xl font-bold">{settlement.checkPrice ? fmt(settlement.checkPrice) : 'No fresh reading'}</p></div>
+          <div><p className="text-xs text-text-2">Reflector at close</p><p className="num text-2xl font-bold">{fmt(settlement.price)}</p></div>
+          <div><p className="text-xs text-text-2">RedStone cross-check</p><p className="num text-2xl font-bold">{settlement.checkPrice ? fmt(settlement.checkPrice) : 'No fresh reading'}</p></div>
         </>
       ) : (
         <div className="sm:col-span-2">
-          <p className="text-xs text-paper/60">{feed} now on Reflector</p>
+          <p className="text-xs text-text-2">{feed} now on Reflector</p>
           <p className="num text-2xl font-bold">{live ? fmt(live.price) : '…'}
             {live && <span className={`ml-2 text-sm font-semibold ${(spec.above ? live.price > strike : live.price < strike) ? 'text-yes' : 'text-no'}`}>{(spec.above ? live.price > strike : live.price < strike) ? 'YES if it closed now' : 'NO if it closed now'}</span>}
           </p>
-          {live && <p className="text-xs text-paper/50">Updated {new Date(live.time).toLocaleTimeString()}</p>}
+          {live && <p className="text-xs text-text-2">Updated {new Date(live.time).toLocaleTimeString()}</p>}
         </div>
       )}
     </section>
@@ -187,23 +160,23 @@ function MatchHeader({ m }: { m: Market }) {
     { k: 'away', label: `${ev.away} win`, mk: ev.awayMkt },
   ].filter((t) => t.mk)
   return (
-    <section className="overflow-hidden rounded-2xl text-paper shadow-lg" style={{ background: `linear-gradient(135deg, ${league?.color ?? '#2f6bff'}, #171a45)` }}>
-      <div className="flex items-center justify-between px-5 pt-4 text-xs text-paper/80">
-        <span className="font-semibold">{league?.name ?? ev.league}</span>
+    <section className="overflow-hidden rounded-xl border border-border bg-surface">
+      <div className="flex items-center justify-between px-5 pt-4 text-[12px] text-text-2">
+        <span className="font-medium">{league?.name ?? ev.league}</span>
         <span>Kick-off {new Date(ev.kickoff * 1000).toLocaleString('en-US', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
       </div>
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-5 py-5">
-        <div className="flex items-center gap-3"><Crest src={ev.homeImg} name={ev.home} size={52} /><span className="display text-2xl md:text-3xl">{ev.home}</span></div>
-        <span className="text-sm text-paper/70">vs</span>
-        <div className="flex items-center justify-end gap-3"><span className="display text-right text-2xl md:text-3xl">{ev.away}</span><Crest src={ev.awayImg} name={ev.away} size={52} /></div>
+        <div className="flex items-center gap-3"><Crest src={ev.homeImg} name={ev.home} size={44} /><span className="text-[20px] font-semibold md:text-[24px]">{ev.home}</span></div>
+        <span className="text-[13px] text-muted">vs</span>
+        <div className="flex items-center justify-end gap-3"><span className="text-right text-[20px] font-semibold md:text-[24px]">{ev.away}</span><Crest src={ev.awayImg} name={ev.away} size={44} /></div>
       </div>
       {tabs.length > 1 && (
-        <nav className="grid border-t border-paper/15" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }} aria-label="Match outcomes">
+        <nav className="grid border-t border-border" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }} aria-label="Match outcomes">
           {tabs.map((t) => (
             <Link key={t.k} to={`/m/${t.mk!.id}`} aria-current={t.k === mine ? 'page' : undefined}
-              className={clsx('flex flex-col items-center py-3 text-sm', t.k === mine ? 'bg-paper/15 font-semibold' : 'text-paper/75 hover:bg-paper/10')}>
-              <span className="truncate">{t.label}</span>
-              <span className="num text-lg font-bold">{Math.round(priceYesBps(t.mk!) / 100)}%</span>
+              className={clsx('flex flex-col items-center gap-0.5 border-r border-border py-3 text-[13px] transition-colors last:border-r-0', t.k === mine ? 'bg-card text-text' : 'text-text-2 hover:bg-card hover:text-text')}>
+              <span className="max-w-full truncate px-2">{t.label}</span>
+              <span className="num text-[18px] font-semibold text-text">{Math.round(priceYesBps(t.mk!) / 100)}%</span>
             </Link>
           ))}
         </nav>
@@ -214,46 +187,73 @@ function MatchHeader({ m }: { m: Market }) {
 
 export function MarketPage() {
   const { id } = useParams()
-  const { wallet } = useApp()
-  const [m, setM] = useState<Market | null>(null)
+  const { address, markets } = useApp()
+  const mid = useMemo(() => { try { return BigInt(id ?? '0') } catch { return 0n } }, [id])
+  // Render at once from the market list (no rules text yet); the full market loads behind it.
+  const summary = useMemo(() => markets?.find((x) => x.id === mid) ?? null, [markets, mid])
+  const [full, setFull] = useState<Market | null>(null)
+  const m = full && full.id === mid ? full : summary
   const [trades, setTrades] = useState<TradeEvent[]>([])
   const [opening, setOpening] = useState<number | null>(null)
   const [settlement, setSettlement] = useState<Settlement | null>(null)
   const [position, setPosition] = useState<Position>({ yes: 0n, no: 0n })
   const [err, setErr] = useState<string | null>(null)
 
-  const load = useCallback(async () => {
+  const loadMarket = useCallback(async () => {
     try {
-      const mid = BigInt(id ?? '0')
-      const mk = await fetchMarket(mid)
-      setM(mk); setErr(null)
-      fetchHistory(mid, Number(mk.created_at)).then((h) => { setTrades(h.trades); setOpening(h.openingBps); setSettlement(h.settlement) }).catch((e) => console.warn('trade history unavailable', e))
-      if (wallet) setPosition((await callboard().position({ id: mid, user: wallet.publicKey })).result)
+      const [mk, pos] = await Promise.all([
+        fetchMarket(mid),
+        address ? callboard().position({ id: mid, user: address }).then((t) => t.result) : Promise.resolve(null),
+      ])
+      setFull(mk); setErr(null)
+      if (pos) setPosition(pos)
     } catch {
-      setErr('This market could not be loaded. It may not exist.')
+      if (!summary) setErr('This market could not be loaded. It may not exist.')
     }
-  }, [id, wallet])
+  }, [mid, address, summary])
 
-  useEffect(() => { load(); const t = setInterval(load, 10_000); return () => clearInterval(t) }, [load])
+  const createdAt = m ? Number(m.created_at) : 0
+  const loadHistory = useCallback(async () => {
+    if (!createdAt) return
+    try {
+      const h = await fetchHistory(mid, createdAt)
+      setTrades(h.trades); setOpening(h.openingBps); setSettlement(h.settlement)
+    } catch (e) {
+      console.warn('trade history unavailable', e)
+    }
+  }, [mid, createdAt])
 
-  if (err) return <p className="mx-auto max-w-6xl px-4 py-10 text-no">{err} <Link className="underline" to="/">Back to markets</Link></p>
-  if (!m) return <div className="mx-auto max-w-6xl px-4 py-10"><div className="h-64 animate-pulse rounded-xl bg-paper" /></div>
+  const load = useCallback(() => { loadMarket(); loadHistory() }, [loadMarket, loadHistory])
+
+  useEffect(() => {
+    loadMarket()
+    const t = setInterval(() => { if (!document.hidden) loadMarket() }, 15_000)
+    return () => clearInterval(t)
+  }, [loadMarket])
+  useEffect(() => {
+    loadHistory()
+    const t = setInterval(() => { if (!document.hidden) loadHistory() }, 30_000)
+    return () => clearInterval(t)
+  }, [loadHistory])
+
+  if (err) return <p className="mx-auto max-w-[1200px] md:px-6 px-4 py-10 text-no">{err} <Link className="underline" to="/">Back to markets</Link></p>
+  if (!m) return <div className="mx-auto max-w-[1200px] md:px-6 px-4 py-10"><div className="h-64 animate-pulse rounded-xl border border-border bg-card" /></div>
 
   const p = priceYesBps(m)
   const outcome = outcomeOf(m)
   return (
-    <div className="mx-auto grid max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[1fr_340px]">
+    <div className="mx-auto grid max-w-[1200px] md:px-6 gap-6 px-4 py-6 lg:grid-cols-[1fr_340px]">
       <div className="space-y-6">
         {m.group && <MatchHeader m={m} />}
         <div>
           <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-ink-soft">
-            <span className="rounded-full px-2 py-0.5 font-semibold text-paper" style={{ background: CATEGORY_COLOR[categoryOf(m)] ?? '#12153a' }}>{categoryOf(m)}</span>
+            <span className="font-medium text-text-2">{categoryOf(m)}</span>
             <span>Closes {dateTime(m.close_time)}</span>
             {!outcome && <span>({timeLeft(m.close_time)})</span>}
           </div>
           <div className="flex items-start justify-between gap-4">
             <h1 className="display text-3xl md:text-4xl">{m.question}</h1>
-            <ShareButton title={m.question} path={`/m/${m.id}`} className="shrink-0 bg-paper text-ink ring-1 ring-line hover:bg-chalk" />
+            <ShareButton title={m.question} path={`/m/${m.id}`} className="shrink-0 bg-paper text-ink  hover:bg-chalk" />
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-6">
@@ -268,18 +268,18 @@ export function MarketPage() {
           </dl>
         </div>
         <OracleStrip m={m} settlement={settlement} />
-        <div className="rounded-xl bg-paper p-4 ring-1 ring-line"><PriceChart m={m} trades={trades} openingBps={opening} /></div>
+        <div className="rounded-xl border border-border bg-card p-4 "><PriceChart m={m} trades={trades} openingBps={opening} /></div>
         <Resolution m={m} position={position} onDone={load} />
-        <section className="rounded-xl bg-paper p-4 ring-1 ring-line">
+        <section className="rounded-xl border border-border bg-card p-4 ">
           <h2 className="mb-2 font-semibold">Rules</h2>
-          <p className="whitespace-pre-line text-sm leading-relaxed">{m.rules}</p>
+          {m.rules ? <p className="whitespace-pre-line text-sm leading-relaxed">{m.rules}</p> : <div className="space-y-2" aria-label="Loading rules"><div className="h-3 w-full animate-pulse rounded bg-chalk" /><div className="h-3 w-4/5 animate-pulse rounded bg-chalk" /></div>}
           {m.source && <p className="mt-2 text-sm">Resolution source: <a className="underline" href={m.source} target="_blank" rel="noreferrer">{m.source}</a></p>}
           <p className="mt-2 text-xs text-ink-soft">
             {m.kind.tag === 'Price' ? 'Settles automatically from Reflector with a RedStone cross-check.' : 'Resolved by proposal, dispute window, and council ruling on disputes.'}{' '}
             Market #{String(m.id)} on <a className="underline" href={contractLink(config.callboardId)} target="_blank" rel="noreferrer">contract {shortAddr(config.callboardId)}</a>.
           </p>
         </section>
-        <section className="rounded-xl bg-paper p-4 ring-1 ring-line">
+        <section className="rounded-xl border border-border bg-card p-4 ">
           <h2 className="mb-2 font-semibold">Activity</h2>
           {trades.length === 0 ? <p className="text-sm text-ink-soft">No trades yet. Be the first to make a call.</p> : (
             <ul className="divide-y divide-line text-sm">
@@ -303,21 +303,21 @@ export function MarketPage() {
       <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
         <TradePanel m={m} position={position} onDone={load} />
         {(position.yes > 0n || position.no > 0n) && (
-          <div className="rounded-xl bg-paper p-4 text-sm ring-1 ring-line">
+          <div className="rounded-xl border border-border bg-card p-4 text-sm ">
             <h2 className="mb-1 font-semibold">Your position</h2>
             {position.yes > 0n && <p><span className="num font-semibold text-yes">{tusd(position.yes)}</span> Yes shares</p>}
             {position.no > 0n && <p><span className="num font-semibold text-no">{tusd(position.no)}</span> No shares</p>}
           </div>
         )}
-        <div className="rounded-xl bg-board p-4 text-sm text-paper">
+        <div className="rounded-xl bg-surface p-4 text-sm text-text">
           <h2 className="mb-1 font-semibold text-amber">Market creator</h2>
           <p>{shortAddr(m.creator)}</p>
-          <p className="mt-2 text-paper/70">Has earned <span className="num font-semibold text-amber">{tusd(m.creator_fees)} tUSD</span> from trades on this market.</p>
+          <p className="mt-2 text-text-2">Has earned <span className="num font-semibold text-amber">{tusd(m.creator_fees)} tUSD</span> from trades on this market.</p>
           <div className="mt-3 flex items-center gap-3">
-            {wallet?.publicKey === m.creator && <ShareButton title={m.question} path={`/m/${m.id}`} className="bg-amber text-board" />}
+            {address === m.creator && <ShareButton title={m.question} path={`/m/${m.id}`} className="bg-amber text-board" />}
             <Link to="/create" className="underline">Open your own market</Link>
           </div>
-          {wallet?.publicKey === m.creator && <p className="mt-2 text-xs text-paper/60">This is your market. Share it: every trade earns you 1%.</p>}
+          {address === m.creator && <p className="mt-2 text-xs text-text-2">This is your market. Share it: every trade earns you 1%.</p>}
         </div>
       </aside>
     </div>

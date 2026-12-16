@@ -70,5 +70,77 @@
   "close_time": 1801436400,
   "seed": 2000,
   "yes_bps": 800
+ },
+ {
+  "question": "Will Bola Tinubu win Nigeria's 2027 presidential election?",
+  "category": "Politics",
+  "rules": "Resolves YES if INEC declares Bola Tinubu (APC) the winner of the Nigerian presidential election scheduled for January 16, 2027. Resolves NO if INEC declares another candidate the winner. If no winner is declared by March 31, 2027 (including a postponement or a run-off that is not concluded by then), the market resolves Invalid. Candidates per INEC's final list published September 2026.",
+  "source": "https://www.inecnigeria.org",
+  "close_time": 1800079200,
+  "seed": 2000,
+  "yes_bps": 4800
+ },
+ {
+  "question": "Will Atiku Abubakar win Nigeria's 2027 presidential election?",
+  "category": "Politics",
+  "rules": "Resolves YES if INEC declares Atiku Abubakar (ADC) the winner of the Nigerian presidential election scheduled for January 16, 2027. Resolves NO if INEC declares another candidate the winner. If no winner is declared by March 31, 2027 (including a postponement or a run-off that is not concluded by then), the market resolves Invalid. Candidates per INEC's final list published September 2026.",
+  "source": "https://www.inecnigeria.org",
+  "close_time": 1800079200,
+  "seed": 2000,
+  "yes_bps": 2200
+ },
+ {
+  "question": "Will Peter Obi win Nigeria's 2027 presidential election?",
+  "category": "Politics",
+  "rules": "Resolves YES if INEC declares Peter Obi (NDC) the winner of the Nigerian presidential election scheduled for January 16, 2027. Resolves NO if INEC declares another candidate the winner. If no winner is declared by March 31, 2027 (including a postponement or a run-off that is not concluded by then), the market resolves Invalid. Candidates per INEC's final list published September 2026.",
+  "source": "https://www.inecnigeria.org",
+  "close_time": 1800079200,
+  "seed": 2000,
+  "yes_bps": 2600
+ },
+ {
+  "question": "Will Nigeria's presidential election be held on January 16, 2027 as scheduled?",
+  "category": "Politics",
+  "rules": "Resolves YES if voting in the Nigerian presidential election takes place nationwide on January 16, 2027, as set in INEC's revised timetable. Resolves NO if INEC postpones the presidential vote to a later date before or on that day. Localized supplementary polls do not count as a postponement.",
+  "source": "https://www.inecnigeria.org",
+  "close_time": 1800036000,
+  "seed": 2000,
+  "yes_bps": 8000
+ },
+ {
+  "question": "Will Jensen Huang deliver the NVIDIA GTC 2027 keynote on March 15, 2027?",
+  "category": "AI",
+  "rules": "Resolves YES if Jensen Huang delivers the main keynote of NVIDIA GTC 2027 in San Jose on March 15, 2027 (in person or live remotely), as shown on NVIDIA's GTC site or newsroom. Resolves NO if someone else delivers it or it does not take place that day.",
+  "source": "https://www.nvidia.com/gtc/",
+  "close_time": 1805122800,
+  "seed": 2000,
+  "yes_bps": 9000
+ },
+ {
+  "question": "Will NVIDIA name a new GPU architecture at the GTC 2027 keynote?",
+  "category": "AI",
+  "rules": "Resolves YES if, during the NVIDIA GTC 2027 keynote on March 15, 2027, NVIDIA publicly names a GPU architecture that it had not publicly named before that day. Resolves NO otherwise. Product refreshes of already-named architectures do not count. Source: NVIDIA newsroom and the keynote recording.",
+  "source": "https://nvidianews.nvidia.com",
+  "close_time": 1805122800,
+  "seed": 2000,
+  "yes_bps": 4500
+ },
+ {
+  "question": "Will NVIDIA be the world's most valuable public company on Dec 31, 2026?",
+  "category": "Business",
+  "rules": "Resolves YES if NVIDIA has the largest market capitalization of any publicly listed company at the close of US trading on December 31, 2026, per companiesmarketcap.com (ranking at 23:59 UTC that day). Resolves NO if another company ranks first.",
+  "source": "https://companiesmarketcap.com",
+  "close_time": 1798725600,
+  "seed": 2000,
+  "yes_bps": 5500
+ },
+ {
+  "question": "Will South Sudan hold national elections by February 28, 2027?",
+  "category": "World",
+  "rules": "Resolves YES if voting in South Sudan's first national general election takes place on or before February 28, 2027, as reported by South Sudan's National Elections Commission or major international media. Resolves NO if voting has not taken place by then.",
+  "source": "https://en.wikipedia.org/wiki/2027_national_electoral_calendar",
+  "close_time": 1802217600,
+  "seed": 2000,
+  "yes_bps": 3500
  }
 ]

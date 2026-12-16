@@ -1,23 +1,48 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { createWallet, loadWallet, type Wallet } from './lib/wallet'
-import { balanceOf, explainError, fetchMarkets, tusdToken, txLink, type Market } from './lib/chain'
+import { balanceOf, cachedMarkets, explainError, fetchMarkets, txLink, type Market } from './lib/chain'
+import { accountApi, ApiError, type Me } from './lib/account'
+import { connectExternal, disconnectExternal, savedExternal, signWithExternal, type ExternalWallet } from './lib/externalWallet'
+import { perform, type ActionArgs, type ActionName, type Signer } from './lib/actions'
 
 interface Toast { id: number; kind: 'ok' | 'err'; text: string; href?: string }
 
+/** Which wallet trades: the account's app wallet, a connected wallet, or the guest wallet. */
+export type TradingWith = 'app' | 'external' | 'guest'
+
 interface AppState {
-  wallet: Wallet | null
+  /** Signed-in Callboard account (Google), or null. */
+  me: Me | null
+  meLoading: boolean
+  external: ExternalWallet | null
+  guest: Wallet | null
+  tradingWith: TradingWith | null
+  setTradingWith: (t: TradingWith) => void
+  /** Address of the wallet currently trading (balances and positions are read for it). */
+  address: string | null
   balance: bigint | null
   markets: Market[] | null
   marketsError: string | null
   busy: string | null
   /** Wall clock (ms), refreshed with the data so renders stay pure. */
   now: number
-  ensureWallet: () => Promise<Wallet>
+  signInOpen: boolean
+  openSignIn: () => void
+  closeSignIn: () => void
+  signInWithGoogle: (credential: string) => Promise<void>
+  devSignIn: (name: string) => Promise<void>
+  signOut: () => Promise<void>
+  startGuest: () => Promise<void>
+  connectWallet: () => Promise<void>
+  disconnectWallet: () => Promise<void>
+  linkWallet: () => Promise<void>
+  unlinkWallet: (address: string) => Promise<void>
   refresh: () => Promise<void>
+  refreshMe: () => Promise<void>
   faucet: () => Promise<void>
-  /** Runs a signed contract call with a busy label and a result toast. */
-  run: <T>(label: string, done: string, fn: (w: Wallet) => Promise<{ result: T; hash?: string }>) => Promise<T | undefined>
+  /** Runs an action as the current trading wallet with a busy label and a result toast. */
+  run: <N extends ActionName>(label: string, done: string, name: N, args: ActionArgs[N]) => Promise<unknown | undefined>
   toast: (t: Omit<Toast, 'id'>) => void
 }
 
@@ -29,20 +54,68 @@ export function useApp() {
   return v
 }
 
+const TRADING_KEY = 'callboard.tradingWith'
+
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [wallet, setWallet] = useState<Wallet | null>(() => loadWallet())
+  const [me, setMe] = useState<Me | null>(null)
+  const [meLoading, setMeLoading] = useState(true)
+  const [external, setExternal] = useState<ExternalWallet | null>(() => savedExternal())
+  const [guest, setGuest] = useState<Wallet | null>(() => loadWallet())
+  const [preferred, setPreferred] = useState<TradingWith | null>(() => localStorage.getItem(TRADING_KEY) as TradingWith | null)
   const [balance, setBalance] = useState<bigint | null>(null)
-  const [markets, setMarkets] = useState<Market[] | null>(null)
+  // Last visit's markets render immediately; fresh data replaces them.
+  const [markets, setMarkets] = useState<Market[] | null>(() => cachedMarkets())
   const [marketsError, setMarketsError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const [toasts, setToasts] = useState<Toast[]>([])
+  const [signInOpen, setSignInOpen] = useState(false)
 
   const toast = useCallback((t: Omit<Toast, 'id'>) => {
     const id = Date.now() + Math.random()
     setToasts((xs) => [...xs, { ...t, id }])
     setTimeout(() => setToasts((xs) => xs.filter((x) => x.id !== id)), 6500)
   }, [])
+
+  // The trading wallet: the user's choice if still available, else the best available.
+  const tradingWith: TradingWith | null = useMemo(() => {
+    const available = (t: TradingWith) => (t === 'app' ? !!me : t === 'external' ? !!external : !!guest)
+    if (preferred && available(preferred)) return preferred
+    if (me) return 'app'
+    if (external) return 'external'
+    if (guest) return 'guest'
+    return null
+  }, [preferred, me, external, guest])
+
+  const signer: Signer | null = useMemo(() => {
+    if (tradingWith === 'app' && me) return { kind: 'app', address: me.appWallet }
+    if (tradingWith === 'external' && external) {
+      const address = external.address
+      return {
+        kind: 'external', address,
+        local: { publicKey: address, signTransaction: async (xdr: string) => ({ signedTxXdr: await signWithExternal(xdr, address), signerAddress: address }) },
+      }
+    }
+    if (tradingWith === 'guest' && guest) return { kind: 'guest', address: guest.publicKey, local: guest }
+    return null
+  }, [tradingWith, me, external, guest])
+  const address = signer?.address ?? null
+
+  const setTradingWith = useCallback((t: TradingWith) => {
+    localStorage.setItem(TRADING_KEY, t)
+    setPreferred(t)
+  }, [])
+
+  const refreshMe = useCallback(async () => {
+    try {
+      setMe(await accountApi.me())
+    } catch {
+      setMe(null)
+    } finally {
+      setMeLoading(false)
+    }
+  }, [])
+  useEffect(() => { refreshMe() }, [refreshMe])
 
   const refresh = useCallback(async () => {
     setNow(Date.now())
@@ -52,73 +125,168 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } catch {
       setMarketsError('Could not reach Stellar testnet. Retrying…')
     }
-    if (wallet) setBalance(await balanceOf(wallet.publicKey).catch(() => null))
-  }, [wallet])
+  }, [])
 
-  // A saved wallet with 0 tUSD (e.g. after a contract redeploy) gets its
-  // starter 1,000 tUSD once per session.
-  const [autoFauceted, setAutoFauceted] = useState(false)
-  useEffect(() => {
-    if (!wallet || balance !== 0n || autoFauceted) return
-    setAutoFauceted(true)
-    tusdToken(wallet).faucet({ to: wallet.publicKey })
-      .then((tx) => tx.signAndSend())
-      .then(() => balanceOf(wallet.publicKey).then(setBalance))
-      .catch(() => {})
-  }, [wallet, balance, autoFauceted])
+  const refreshBalance = useCallback(async () => {
+    if (!address) { setBalance(null); return }
+    setBalance(await balanceOf(address).catch(() => null))
+  }, [address])
 
+  // Refresh while the tab is visible; catch up as soon as it becomes visible.
   useEffect(() => {
     refresh()
-    const t = setInterval(refresh, 12_000)
-    return () => clearInterval(t)
+    const t = setInterval(() => { if (!document.hidden) refresh() }, 20_000)
+    const onVisible = () => { if (!document.hidden) refresh() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVisible) }
   }, [refresh])
+  useEffect(() => {
+    setBalance(null)
+    refreshBalance()
+    const t = setInterval(() => { if (!document.hidden) refreshBalance() }, 20_000)
+    return () => clearInterval(t)
+  }, [refreshBalance])
 
-  const ensureWallet = useCallback(async () => {
-    if (wallet) return wallet
-    setBusy('Creating your test wallet')
+  const afterSignIn = useCallback(async (r: { newAccount: boolean; granted: boolean }) => {
+    await refreshMe()
+    setTradingWith('app')
+    setSignInOpen(false)
+    toast({ kind: 'ok', text: r.newAccount || r.granted ? 'Welcome to Callboard. Your account starts with 1,000 tUSD.' : 'Signed in. Welcome back.' })
+  }, [refreshMe, setTradingWith, toast])
+
+  const signInWithGoogle = useCallback(async (credential: string) => {
+    setBusy('Signing you in (first time: about 10 seconds)')
     try {
-      const w = await createWallet()
-      setWallet(w)
-      // New wallets get their first 1,000 tUSD right away.
-      const tx = await tusdToken(w).faucet({ to: w.publicKey })
-      await tx.signAndSend()
-      setBalance(await balanceOf(w.publicKey))
-      toast({ kind: 'ok', text: 'Test wallet ready with 1,000 tUSD.' })
-      return w
+      await afterSignIn(await accountApi.signInWithGoogle(credential))
+    } catch (e) {
+      toast({ kind: 'err', text: e instanceof ApiError ? e.message : 'Google sign-in failed. Try again.' })
     } finally {
       setBusy(null)
     }
-  }, [wallet, toast])
+  }, [afterSignIn, toast])
 
-  const run: AppState['run'] = useCallback(async (label, done, fn) => {
+  const devSignIn = useCallback(async (name: string) => {
+    setBusy('Signing you in')
+    try {
+      await afterSignIn(await accountApi.devSignIn(name))
+    } catch (e) {
+      toast({ kind: 'err', text: e instanceof ApiError ? e.message : 'Sign-in failed.' })
+    } finally {
+      setBusy(null)
+    }
+  }, [afterSignIn, toast])
+
+  const signOut = useCallback(async () => {
+    await accountApi.signOut().catch(() => {})
+    setMe(null)
+    toast({ kind: 'ok', text: 'Signed out. Your balance and positions are kept with your account.' })
+  }, [toast])
+
+  const startGuest = useCallback(async () => {
+    setBusy('Creating a guest wallet')
+    try {
+      const w = guest ?? (await createWallet())
+      setGuest(w)
+      setTradingWith('guest')
+      setSignInOpen(false)
+      if ((await balanceOf(w.publicKey).catch(() => 0n)) === 0n) {
+        await perform({ kind: 'guest', address: w.publicKey, local: w }, 'faucet', {})
+        toast({ kind: 'ok', text: 'Guest wallet ready with 1,000 tUSD. It lives in this browser only.' })
+      }
+      refreshBalance()
+    } catch (e) {
+      toast({ kind: 'err', text: explainError(e) })
+    } finally {
+      setBusy(null)
+    }
+  }, [guest, setTradingWith, toast, refreshBalance])
+
+  const connectWallet = useCallback(async () => {
+    try {
+      const w = await connectExternal()
+      setExternal(w)
+      setTradingWith('external')
+      setSignInOpen(false)
+      toast({ kind: 'ok', text: 'Wallet connected.' })
+    } catch (e) {
+      const msg = String((e as Error)?.message ?? '')
+      if (!/closed|cancel|reject/i.test(msg)) toast({ kind: 'err', text: 'The wallet did not connect. Make sure it is unlocked and set to Testnet.' })
+    }
+  }, [setTradingWith, toast])
+
+  const disconnectWallet = useCallback(async () => {
+    await disconnectExternal()
+    setExternal(null)
+    toast({ kind: 'ok', text: 'Wallet disconnected.' })
+  }, [toast])
+
+  const linkWallet = useCallback(async () => {
+    if (!me || !external) return
+    setBusy('Waiting for your wallet to sign')
+    try {
+      const ch = await accountApi.linkChallenge(external.address)
+      const signed = await signWithExternal(ch.xdr, external.address)
+      setBusy('Linking your wallet')
+      await accountApi.link(signed, ch.token)
+      await refreshMe()
+      toast({ kind: 'ok', text: 'Wallet linked to your Callboard account.' })
+    } catch (e) {
+      toast({ kind: 'err', text: e instanceof ApiError ? e.message : 'Linking was cancelled or failed.' })
+    } finally {
+      setBusy(null)
+    }
+  }, [me, external, refreshMe, toast])
+
+  const unlinkWallet = useCallback(async (addr: string) => {
+    setBusy('Unlinking wallet')
+    try {
+      await accountApi.unlink(addr)
+      await refreshMe()
+      toast({ kind: 'ok', text: 'Wallet unlinked.' })
+    } catch (e) {
+      toast({ kind: 'err', text: e instanceof ApiError ? e.message : 'Unlinking failed.' })
+    } finally {
+      setBusy(null)
+    }
+  }, [refreshMe, toast])
+
+  const run: AppState['run'] = useCallback(async (label, done, name, args) => {
+    if (!signer) {
+      setSignInOpen(true)
+      return undefined
+    }
     setBusy(label)
     try {
-      const w = await ensureWallet()
-      setBusy(label)
-      const { result, hash } = await fn(w)
+      const { result, hash } = await perform(signer, name, args)
       toast({ kind: 'ok', text: done, href: hash ? txLink(hash) : undefined })
       refresh()
+      refreshBalance()
       return result
     } catch (e) {
       console.error(e)
+      if (e instanceof ApiError && e.status === 401) {
+        setMe(null)
+        setSignInOpen(true)
+      }
       toast({ kind: 'err', text: explainError(e) })
       return undefined
     } finally {
       setBusy(null)
     }
-  }, [ensureWallet, refresh, toast])
+  }, [signer, refresh, refreshBalance, toast])
 
   const faucet = useCallback(async () => {
-    await run('Getting tUSD', 'Added 1,000 tUSD to your wallet.', async (w) => {
-      const sent = await (await tusdToken(w).faucet({ to: w.publicKey })).signAndSend()
-      return { result: sent.result, hash: sent.sendTransactionResponse?.hash }
-    })
+    await run('Getting tUSD', 'Added 1,000 tUSD to your wallet.', 'faucet', {})
   }, [run])
 
-  const value = useMemo(
-    () => ({ wallet, balance, markets, marketsError, busy, now, ensureWallet, refresh, faucet, run, toast }),
-    [wallet, balance, markets, marketsError, busy, now, ensureWallet, refresh, faucet, run, toast],
-  )
+  const value = useMemo<AppState>(() => ({
+    me, meLoading, external, guest, tradingWith, setTradingWith, address, balance, markets, marketsError, busy, now,
+    signInOpen, openSignIn: () => setSignInOpen(true), closeSignIn: () => setSignInOpen(false),
+    signInWithGoogle, devSignIn, signOut, startGuest, connectWallet, disconnectWallet, linkWallet, unlinkWallet,
+    refresh, refreshMe, faucet, run, toast,
+  }), [me, meLoading, external, guest, tradingWith, setTradingWith, address, balance, markets, marketsError, busy, now,
+    signInOpen, signInWithGoogle, devSignIn, signOut, startGuest, connectWallet, disconnectWallet, linkWallet, unlinkWallet,
+    refresh, refreshMe, faucet, run, toast])
 
   return (
     <Ctx.Provider value={value}>
@@ -127,7 +295,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         <AnimatePresence>
           {busy && (
             <motion.div key="busy" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-              className="pointer-events-auto rounded-lg bg-board px-4 py-3 text-sm text-amber shadow-lg">
+              className="pointer-events-auto rounded-lg bg-surface px-4 py-3 text-sm text-amber shadow-lg">
               {busy}…
             </motion.div>
           )}
