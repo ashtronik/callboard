@@ -11,7 +11,10 @@ export function TradePanel({ m, position, onDone, compact = false, initialYes = 
   const [side, setSide] = useState<'buy' | 'sell'>('buy')
   const [yes, setYes] = useState(initialYes)
   const [amount, setAmount] = useState('25')
-  const [quote, setQuote] = useState<{ out: bigint; after: number } | null>(null)
+  const [quoted, setQuoted] = useState<{ key: string; out: bigint; after: number } | null>(null)
+  const key = `${side}|${yes}|${amount}`
+  // Show a quote only if it was made for exactly what is typed now (no stale numbers while a new one loads).
+  const quote = quoted && quoted.key === key ? quoted : null
   const open = m.resolution.tag === 'Pending' && m.status.tag === 'Open' && Number(m.close_time) * 1000 > now
   const p = priceYesBps(m)
   const held = yes ? position.yes : position.no
@@ -19,15 +22,15 @@ export function TradePanel({ m, position, onDone, compact = false, initialYes = 
   useEffect(() => {
     let alive = true
     const units = (() => { try { return toUnits(amount) } catch { return 0n } })()
-    if (units <= 0n) { setQuote(null); return }
+    if (units <= 0n) return
     const t = setTimeout(async () => {
       try {
         const cb = callboard()
         const r = side === 'buy'
           ? (await cb.quote_buy({ id: m.id, yes, amount: units })).result
           : (await cb.quote_sell({ id: m.id, yes, shares: units })).result
-        if (alive) setQuote({ out: r[0], after: Number(r[1]) })
-      } catch { if (alive) setQuote(null) }
+        if (alive) setQuoted({ key: `${side}|${yes}|${amount}`, out: r[0], after: Number(r[1]) })
+      } catch { if (alive) setQuoted(null) }
     }, 250)
     return () => { alive = false; clearTimeout(t) }
   }, [amount, side, yes, m.id, m.pool_yes, m.pool_no])
@@ -45,12 +48,18 @@ export function TradePanel({ m, position, onDone, compact = false, initialYes = 
   }
 
   if (!open) return null
+  const units = (() => { try { return toUnits(amount) } catch { return 0n } })()
+  const short = side === 'sell' ? units > held : balance !== null && units > balance
+  const pickSide = (s: 'buy' | 'sell') => {
+    setSide(s)
+    if (s === 'sell') setAmount((Number(held) / 1e7).toFixed(2))
+  }
   const avg = side === 'buy' && quote && quote.out > 0n ? Number(toUnits(amount)) / Number(quote.out) : null
   return (
     <div className={clsx('rounded-xl bg-paper', compact ? '' : 'p-4 ring-1 ring-line')}>
       <div className="mb-4 grid grid-cols-2 gap-1 rounded-lg bg-chalk p-1" role="tablist" aria-label="Buy or sell">
         {(['buy', 'sell'] as const).map((s) => (
-          <button key={s} role="tab" aria-selected={side === s} onClick={() => setSide(s)}
+          <button key={s} role="tab" aria-selected={side === s} onClick={() => pickSide(s)}
             className={clsx('rounded-md py-1.5 text-sm font-semibold capitalize', side === s ? 'bg-elevated text-text' : 'text-ink-soft')}>{s}</button>
         ))}
       </div>
@@ -88,10 +97,11 @@ export function TradePanel({ m, position, onDone, compact = false, initialYes = 
         <div className="flex justify-between"><dt className="text-ink-soft">Yes price after</dt><dd className="num">{quote ? `${cents(quote.after)}¢` : '–'}</dd></div>
         <div className="flex justify-between text-xs text-ink-soft"><dt>Fee</dt><dd>2%, half goes to the creator</dd></div>
       </dl>
-      <button onClick={submit} disabled={!!busy || !quote || quote.out <= 0n}
+      <button onClick={submit} disabled={!!busy || !quote || quote.out <= 0n || short}
         className={clsx('mt-4 w-full rounded-lg py-3 text-sm font-semibold text-paper disabled:opacity-50', yes ? 'bg-yes' : 'bg-no')}>
         {side === 'buy' ? `Buy ${yes ? 'Yes' : 'No'}` : `Sell ${yes ? 'Yes' : 'No'}`}
       </button>
+      {short && <p className="mt-2 text-center text-xs text-no" role="alert">{side === 'sell' ? `You hold ${tusd(held)} ${yes ? 'Yes' : 'No'} shares.` : 'Not enough tUSD.'}</p>}
       {balance !== null && side === 'buy' && <p className="mt-2 text-center text-xs text-ink-soft">Balance: {tusd(balance)} tUSD</p>}
     </div>
   )

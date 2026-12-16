@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { createWallet, loadWallet, type Wallet } from './lib/wallet'
 import { balanceOf, cachedMarkets, explainError, fetchMarkets, txLink, type Market } from './lib/chain'
@@ -38,7 +38,7 @@ interface AppState {
   disconnectWallet: () => Promise<void>
   linkWallet: () => Promise<void>
   unlinkWallet: (address: string) => Promise<void>
-  refresh: () => Promise<void>
+  refresh: (force?: boolean) => Promise<void>
   refreshMe: () => Promise<void>
   faucet: () => Promise<void>
   /** Runs an action as the current trading wallet with a busy label and a result toast. */
@@ -117,7 +117,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [])
   useEffect(() => { refreshMe() }, [refreshMe])
 
-  const refresh = useCallback(async () => {
+  // Background refreshes skip if one ran in the last 10 s: /api/markets is edge-cached
+  // for 10 s, so an earlier request would only return the same data.
+  const lastRefresh = useRef(0)
+  const refresh = useCallback(async (force = true) => {
+    if (!force && Date.now() - lastRefresh.current < 10_000) return
+    lastRefresh.current = Date.now()
     setNow(Date.now())
     try {
       setMarkets(await fetchMarkets())
@@ -135,8 +140,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Refresh while the tab is visible; catch up as soon as it becomes visible.
   useEffect(() => {
     refresh()
-    const t = setInterval(() => { if (!document.hidden) refresh() }, 20_000)
-    const onVisible = () => { if (!document.hidden) refresh() }
+    const t = setInterval(() => { if (!document.hidden) refresh(false) }, 20_000)
+    const onVisible = () => { if (!document.hidden) refresh(false) }
     document.addEventListener('visibilitychange', onVisible)
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVisible) }
   }, [refresh])
@@ -261,6 +266,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toast({ kind: 'ok', text: done, href: hash ? txLink(hash) : undefined })
       refresh()
       refreshBalance()
+      // The edge cache can serve the pre-trade list for up to 10 s; refresh again after it expires.
+      setTimeout(() => { refresh() }, 12_000)
       return result
     } catch (e) {
       console.error(e)

@@ -223,7 +223,12 @@ export function MarketPage() {
     }
   }, [mid, createdAt])
 
-  const load = useCallback(() => { loadMarket(); loadHistory() }, [loadMarket, loadHistory])
+  // After the user's own action: the RPC indexes the new event a few seconds after the
+  // transaction confirms, so check history again shortly after.
+  const load = useCallback(() => {
+    loadMarket(); loadHistory()
+    for (const ms of [4_000, 10_000]) setTimeout(() => { loadMarket(); loadHistory() }, ms)
+  }, [loadMarket, loadHistory])
 
   useEffect(() => {
     loadMarket()
