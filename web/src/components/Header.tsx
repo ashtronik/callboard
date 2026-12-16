@@ -29,10 +29,10 @@ function AccountChip() {
     <Link to="/account" title={address}
       className="flex h-9 items-center gap-2.5 whitespace-nowrap rounded-lg border border-border bg-surface px-2.5 text-[13px] transition-colors hover:border-border-hover">
       <span><span className="num font-semibold">{balance === null ? '…' : tusd(balance)}</span> <span className="text-text-2">tUSD</span></span>
-      <span className="hidden h-4 w-px bg-border sm:block" />
+      <span className="hidden h-4 w-px bg-border lg:block" />
       {me?.user.picture && tradingWith === 'app'
         ? <img src={me.user.picture} alt="" className="h-6 w-6 rounded-full" referrerPolicy="no-referrer" />
-        : <span className="hidden text-text-2 sm:inline">{who}</span>}
+        : <span className="hidden text-text-2 lg:inline">{who}</span>}
     </Link>
   )
 }
@@ -52,9 +52,9 @@ function Search() {
 export function Header() {
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-surface/95 backdrop-blur">
-      <Container className="flex h-14 items-center gap-6">
+      <Container className="flex h-14 items-center gap-3 lg:gap-6">
         <Link to="/" aria-label="Callboard home"><Logo /></Link>
-        <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
+        <nav className="hidden items-center gap-0.5 md:flex lg:gap-1" aria-label="Main">
           {nav.map((n) => (
             <NavLink key={n.to} to={n.to} end={n.to === '/'}
               className={({ isActive }) => chip(isActive)}>
@@ -67,10 +67,10 @@ export function Header() {
           <AccountChip />
         </div>
       </Container>
-      <nav className="no-scrollbar flex gap-1 overflow-x-auto px-3 pb-2 md:hidden" aria-label="Main mobile">
+      <nav className="flex justify-between gap-0.5 px-2 pb-2 md:hidden" aria-label="Main mobile">
         {nav.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.to === '/'}
-            className={({ isActive }) => chip(isActive)}>
+            className={({ isActive }) => clsx('inline-flex h-9 items-center whitespace-nowrap rounded-full border px-2 text-[12.5px] font-medium transition-colors', isActive ? 'border-brand/25 bg-brand-soft text-brand' : 'border-transparent text-text-2')}>
             {n.label}
           </NavLink>
         ))}

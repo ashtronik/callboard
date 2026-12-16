@@ -58,7 +58,7 @@ export function Stat({ value, label }: { value: ReactNode; label: string }) {
 
 /**
  * One selected-state language for every filter, tab and nav item:
- * selected = soft green fill + green text; idle = plain text.
+ * selected = soft blue fill + blue text; idle = plain text.
  */
 export function chip(active: boolean, className?: string) {
   return clsx(
@@ -69,7 +69,7 @@ export function chip(active: boolean, className?: string) {
 }
 export const chipCount = (active: boolean) => clsx('num text-[11px]', active ? 'text-brand/70' : 'text-muted')
 
-export const buttonPrimary = 'inline-flex items-center justify-center rounded-lg bg-brand px-4 py-2.5 text-[14px] font-semibold text-white transition-colors hover:bg-brand-strong active:scale-[.98] disabled:opacity-50'
+export const buttonPrimary = 'inline-flex items-center justify-center rounded-lg bg-brand-strong px-4 py-2.5 text-[14px] font-semibold text-white transition-colors hover:bg-brand-hover active:scale-[.98] disabled:opacity-50'
 export const buttonSecondary = 'inline-flex items-center justify-center rounded-lg border border-border bg-surface px-4 py-2.5 text-[14px] font-medium text-text transition-colors hover:border-border-hover hover:bg-elevated active:scale-[.98] disabled:opacity-50'
 export const buttonSmall = 'inline-flex items-center justify-center rounded-md border border-border bg-surface px-3 py-1.5 text-[13px] font-medium text-text transition-colors hover:border-border-hover hover:bg-elevated disabled:opacity-50'
 export const inputBase = 'w-full rounded-lg border border-border bg-surface px-3 py-2 text-[14px] text-text placeholder:text-muted focus:border-brand focus:outline-none'
@@ -95,12 +95,12 @@ export function OutcomeRow({ label, pct, tone = 'neutral', onBuy, won, lost, clo
   label: ReactNode; pct: number; tone?: Tone; onBuy?: () => void; won?: boolean; lost?: boolean; closed?: boolean
 }) {
   const p = Math.max(0, Math.min(100, Math.round(pct)))
-  const bar = tone === 'yes' ? 'bg-yes-bar' : tone === 'no' ? 'bg-no-bar' : 'bg-[#93a69a]'
+  const bar = tone === 'yes' ? 'bg-yes-bar' : tone === 'no' ? 'bg-no-bar' : 'bg-[#5d6c8a]'
   const btn = tone === 'yes'
-    ? 'bg-yes-soft text-yes hover:bg-yes hover:text-white'
+    ? 'bg-yes-soft text-yes hover:bg-yes-strong hover:text-white'
     : tone === 'no'
-      ? 'bg-no-soft text-no hover:bg-no hover:text-white'
-      : 'bg-elevated text-text hover:bg-brand hover:text-white'
+      ? 'bg-no-soft text-no hover:bg-no-strong hover:text-white'
+      : 'bg-elevated text-text hover:bg-brand-strong hover:text-white'
   return (
     <div className={clsx('grid grid-cols-[1fr_48px_76px] items-center gap-2.5', lost && 'opacity-60')}>
       <div className="min-w-0">

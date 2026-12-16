@@ -1,3 +1,4 @@
+import { displayQuestion } from '../lib/groups'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import clsx from 'clsx'
@@ -70,7 +71,7 @@ export function Account() {
     return () => { alive = false }
   }, [markets, addresses])
 
-  const question = (id: bigint) => markets?.find((m) => m.id === id)?.question ?? `Market #${id}`
+  const question = (id: bigint) => { const m = markets?.find((x) => x.id === id); return m ? displayQuestion(m) : `Market #${id}` }
   const linked = new Set(me?.externalWallets ?? [])
   const use = (t: TradingWith) => () => setTradingWith(t)
 
@@ -112,7 +113,7 @@ export function Account() {
           <WalletRow title="Connected wallet" active={tradingWith === 'external'} onUse={use('external')} address={external.address} balance={balances[external.address] ?? null}
             detail={network && network !== config.networkPassphrase ? 'Your wallet is not on Testnet. Switch it to Testnet to trade.' : 'Self-custody: you approve every trade in your wallet.'}
             actions={<>
-              {me && !linked.has(external.address) && <button onClick={linkWallet} disabled={!!busy} className="rounded-md bg-brand px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">Link to account</button>}
+              {me && !linked.has(external.address) && <button onClick={linkWallet} disabled={!!busy} className="rounded-md bg-brand-strong px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">Link to account</button>}
               <button onClick={disconnectWallet} className="rounded-md border border-line px-3 py-1.5 text-sm font-medium hover:border-ink-soft">Disconnect</button>
             </>} />
         ) : (

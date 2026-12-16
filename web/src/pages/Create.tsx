@@ -132,7 +132,7 @@ export function Create() {
               <span className={hint}>Minimum 100. More liquidity means steadier prices. It comes back to you as shares when the market resolves.</span>
             </label>
             <label className={label}>Opening chance of YES: <span className="num">{odds}%</span>
-              <input type="range" min={5} max={95} value={odds} onChange={(e) => setOdds(Number(e.target.value))} className="mt-4 w-full accent-[#267f58]" />
+              <input type="range" min={5} max={95} value={odds} onChange={(e) => setOdds(Number(e.target.value))} className="mt-4 w-full accent-[#2f6fe8]" />
               <span className={hint}>YES opens at {odds}¢ a share, NO at {100 - odds}¢.</span>
             </label>
           </div>
@@ -164,7 +164,7 @@ export function Create() {
             If your market trades <span className="num font-semibold text-text">{exampleVolume.toLocaleString()} tUSD</span>
           </label>
           <input id="vol" type="range" min={1000} max={250000} step={1000} value={exampleVolume}
-            onChange={(e) => setExampleVolume(Number(e.target.value))} className="mt-2 w-full accent-[#267f58]" />
+            onChange={(e) => setExampleVolume(Number(e.target.value))} className="mt-2 w-full accent-[#2f6fe8]" />
           <p className="mt-2 flex items-baseline justify-between text-[13px] text-text-2">
             you earn <span className="num text-[20px] font-bold text-brand">{tusd(earn)} tUSD</span>
           </p>
@@ -201,7 +201,7 @@ function Choice({ checked, onChange, title, text }: { checked: boolean; onChange
       checked ? 'border-brand bg-brand-soft' : 'border-border bg-surface hover:border-border-hover')}>
       <input type="radio" className="sr-only" checked={checked} onChange={onChange} />
       <span aria-hidden className={clsx('mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full border', checked ? 'border-brand' : 'border-border-hover')}>
-        {checked && <span className="h-2 w-2 rounded-full bg-brand" />}
+        {checked && <span className="h-2 w-2 rounded-full bg-brand-strong" />}
       </span>
       <span>
         <span className="block text-[14px] font-semibold">{title}</span>

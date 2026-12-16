@@ -43,6 +43,7 @@ export function MatchCard({ ev, onPick }: { ev: MatchEvent; onPick?: (p: Pick) =
   const two = isTwoWay(ev)
   const started = ev.kickoff * 1000 <= now
   const closed = ev.resolved || started
+  const total = p.home !== null && p.draw !== null && p.away !== null ? p.home + p.draw + p.away : null
   const row = (m: Market | undefined, label: string, pct: number | null, yes: boolean, title: string, crest?: string) => {
     if (!m || pct === null) return null
     const o = outcomeOf(m)
@@ -53,7 +54,7 @@ export function MatchCard({ ev, onPick }: { ev: MatchEvent; onPick?: (p: Pick) =
     )
   }
   return (
-    <article className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 transition-[border-color,box-shadow] duration-200 hover:border-border-hover hover:shadow-[0_2px_10px_rgba(23,34,28,0.06)]">
+    <article className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 transition-[border-color,box-shadow] duration-200 hover:border-border-hover">
       <header className="flex items-center justify-between gap-2">
         <CategoryTag>{league?.name ?? ev.league}</CategoryTag>
         {ev.resolved ? <Status>Full time</Status> : started ? <Status>Awaiting result</Status> : <span className="text-[12px] text-text-2">{kickoffLabel(ev.kickoff, now)}</span>}
@@ -68,19 +69,21 @@ export function MatchCard({ ev, onPick }: { ev: MatchEvent; onPick?: (p: Pick) =
         <OutcomeHead />
         {two ? (
           <>
-            {row(ev.homeMkt, ev.home, p.home, true, `${ev.home} beat the ${ev.away}`, ev.homeImg)}
-            {row(ev.homeMkt, ev.away, p.home === null ? null : 100 - p.home, false, `${ev.away} beat the ${ev.home} (No on the home market)`, ev.awayImg)}
+            {row(ev.homeMkt, ev.home, p.home, true, `Will the ${ev.home} beat the ${ev.away}?`, ev.homeImg)}
+            {row(ev.homeMkt, ev.away, p.home === null ? null : 100 - p.home, false, `Will the ${ev.away} beat the ${ev.home}? (No on the home market)`, ev.awayImg)}
           </>
         ) : (
           <>
-            {row(ev.homeMkt, ev.home, p.home, true, `${ev.home} win vs ${ev.away}`, ev.homeImg)}
-            {row(ev.drawMkt, 'Draw', p.draw, true, `${ev.home} vs ${ev.away} ends in a draw`)}
-            {row(ev.awayMkt, ev.away, p.away, true, `${ev.away} win at ${ev.home}`, ev.awayImg)}
+            {row(ev.homeMkt, ev.home, p.home, true, `Will ${ev.home} beat ${ev.away}?`, ev.homeImg)}
+            {row(ev.drawMkt, 'Draw', p.draw, true, `Will ${ev.home} vs ${ev.away} end in a draw?`)}
+            {row(ev.awayMkt, ev.away, p.away, true, `Will ${ev.away} beat ${ev.home}?`, ev.awayImg)}
           </>
         )}
       </div>
       <footer className="flex items-center justify-between border-t border-border pt-3 text-[12px] text-text-2">
-        <span className="num">{compact(ev.volume)} tUSD vol</span>
+        <span className="num">{compact(ev.volume)} tUSD vol{!two && total !== null && (
+          <span title="Each outcome is its own market, so prices can add up to a little more or less than 100%. They opened at exactly 100%." className="ml-2 text-text-2">· {total}% total</span>
+        )}</span>
         {ev.homeMkt && <Link to={`/m/${ev.homeMkt.id}`} className="font-medium text-text hover:text-brand">Match details</Link>}
       </footer>
     </article>

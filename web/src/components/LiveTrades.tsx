@@ -1,3 +1,4 @@
+import { displayQuestion } from '../lib/groups'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -53,7 +54,7 @@ export function LiveTrades({ markets }: { markets: Market[] }) {
                     className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 px-5 py-3 text-[13px] md:grid-cols-[96px_1fr_110px_110px_90px] md:items-center md:gap-4">
                     <span className={clsx('font-semibold', t.yes ? 'text-yes' : 'text-no')}>{t.buy ? 'Buy' : 'Sell'} {t.yes ? 'Yes' : 'No'}</span>
                     <span className="num text-right font-medium md:order-3">{tusd(t.amount)} <span className="font-normal text-text-2 md:hidden">tUSD</span></span>
-                    <Link to={`/m/${t.id}`} className="col-span-2 min-w-0 truncate text-text-2 hover:underline md:order-2 md:col-span-1 md:text-text">{m?.question ?? `Market #${t.id}`}</Link>
+                    <Link to={`/m/${t.id}`} className="col-span-2 min-w-0 truncate text-text-2 hover:underline md:order-2 md:col-span-1 md:text-text">{m ? displayQuestion(m) : `Market #${t.id}`}</Link>
                     <span className="num text-[12px] text-muted md:order-4 md:text-[13px] md:text-text-2">{shortAddr(t.trader)}</span>
                     <a href={txLink(t.txHash)} target="_blank" rel="noreferrer" className="text-right text-[12px] text-muted hover:text-text md:order-5 md:text-[13px] md:text-text-2">{ago(t.time, now)}</a>
                   </motion.li>

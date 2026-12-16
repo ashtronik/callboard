@@ -6,7 +6,8 @@ import { cents, toUnits, tusd } from '../lib/format'
 
 type Position = { yes: bigint; no: bigint }
 
-export function TradePanel({ m, position, onDone, compact = false, initialYes = true }: { m: Market; position: Position; onDone: () => void; compact?: boolean; initialYes?: boolean }) {
+/** `sellRequest` switches the panel to selling a held side (e.g. from the position card); `n` makes each request new. */
+export function TradePanel({ m, position, onDone, compact = false, initialYes = true, sellRequest }: { m: Market; position: Position; onDone: () => void; compact?: boolean; initialYes?: boolean; sellRequest?: { yes: boolean; n: number } | null }) {
   const { run, busy, balance, now } = useApp()
   const [side, setSide] = useState<'buy' | 'sell'>('buy')
   const [yes, setYes] = useState(initialYes)
@@ -18,6 +19,14 @@ export function TradePanel({ m, position, onDone, compact = false, initialYes = 
   const open = m.resolution.tag === 'Pending' && m.status.tag === 'Open' && Number(m.close_time) * 1000 > now
   const p = priceYesBps(m)
   const held = yes ? position.yes : position.no
+
+  useEffect(() => {
+    if (!sellRequest) return
+    const h = sellRequest.yes ? position.yes : position.no
+    setSide('sell'); setYes(sellRequest.yes); setAmount((Number(h) / 1e7).toFixed(2))
+    // Only a new request should switch the panel, not position refreshes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sellRequest?.n])
 
   useEffect(() => {
     let alive = true
@@ -56,7 +65,7 @@ export function TradePanel({ m, position, onDone, compact = false, initialYes = 
   }
   const avg = side === 'buy' && quote && quote.out > 0n ? Number(toUnits(amount)) / Number(quote.out) : null
   return (
-    <div className={clsx('rounded-xl bg-paper', compact ? '' : 'p-4 ring-1 ring-line')}>
+    <div data-trade-panel={compact ? undefined : ''} className={clsx('rounded-xl bg-paper', compact ? '' : 'p-4 ring-1 ring-line')}>
       <div className="mb-4 grid grid-cols-2 gap-1 rounded-lg bg-elevated p-1" role="tablist" aria-label="Buy or sell">
         {(['buy', 'sell'] as const).map((s) => (
           <button key={s} role="tab" aria-selected={side === s} onClick={() => pickSide(s)}
@@ -65,11 +74,11 @@ export function TradePanel({ m, position, onDone, compact = false, initialYes = 
       </div>
       <div className="mb-4 grid grid-cols-2 gap-2">
         <button onClick={() => setYes(true)} aria-pressed={yes}
-          className={clsx('rounded-lg py-3 text-sm font-semibold ring-1 transition-colors', yes ? 'bg-yes text-white ring-yes' : 'bg-yes-soft text-yes ring-transparent hover:ring-yes/40')}>
+          className={clsx('rounded-lg py-3 text-sm font-semibold ring-1 transition-colors', yes ? 'bg-yes-strong text-white ring-yes' : 'bg-yes-soft text-yes ring-transparent hover:ring-yes/40')}>
           Yes {cents(p)}¢ <span className="font-normal opacity-80">· {cents(p)}%</span>
         </button>
         <button onClick={() => setYes(false)} aria-pressed={!yes}
-          className={clsx('rounded-lg py-3 text-sm font-semibold ring-1 transition-colors', !yes ? 'bg-no text-white ring-no' : 'bg-no-soft text-no ring-transparent hover:ring-no/40')}>
+          className={clsx('rounded-lg py-3 text-sm font-semibold ring-1 transition-colors', !yes ? 'bg-no-strong text-white ring-no' : 'bg-no-soft text-no ring-transparent hover:ring-no/40')}>
           No {100 - cents(p)}¢ <span className="font-normal opacity-80">· {100 - cents(p)}%</span>
         </button>
       </div>
@@ -98,7 +107,7 @@ export function TradePanel({ m, position, onDone, compact = false, initialYes = 
         <div className="flex justify-between text-xs text-ink-soft"><dt>Fee</dt><dd>2%, half goes to the creator</dd></div>
       </dl>
       <button onClick={submit} disabled={!!busy || !quote || quote.out <= 0n || short}
-        className={clsx('mt-4 w-full rounded-lg py-3 text-sm font-semibold text-white transition-colors disabled:opacity-50', yes ? 'bg-yes hover:bg-brand-strong' : 'bg-no hover:bg-[#a83c3c]')}>
+        className={clsx('mt-4 w-full rounded-lg py-3 text-sm font-semibold text-white transition-colors disabled:opacity-50', yes ? 'bg-yes-strong hover:brightness-110' : 'bg-no-strong hover:brightness-110')}>
         {side === 'buy' ? `Buy ${yes ? 'Yes' : 'No'}` : `Sell ${yes ? 'Yes' : 'No'}`}
       </button>
       {short && <p className="mt-2 text-center text-xs text-no" role="alert">{side === 'sell' ? `You hold ${tusd(held)} ${yes ? 'Yes' : 'No'} shares.` : 'Not enough tUSD.'}</p>}

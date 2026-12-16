@@ -26,13 +26,13 @@ const day = (t: number) => new Date(t * 1000).toLocaleDateString('en-US', { mont
  * Callboard's estimate next to the live market price, with the evidence. The
  * estimate explains where the opening price came from; trading sets the price.
  */
+/** Keyed by market id by the parent, so a new market starts from a fresh state. */
 export function EstimatePanel({ m }: { m: Market }) {
   const [data, setData] = useState<EstimateData | null>(null)
   const [failed, setFailed] = useState(false)
   const [open, setOpen] = useState(false)
   useEffect(() => {
     let live = true
-    setData(null); setFailed(false)
     fetch(`/api/estimate?id=${m.id}`).then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
       .then((d: EstimateData) => { if (live) setData(d) })
       .catch(() => { if (live) setFailed(true) })

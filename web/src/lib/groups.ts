@@ -29,10 +29,32 @@ export interface MatchEvent {
   resolved: boolean
 }
 
+/** Which outcome of its match a market is. Same rules as estimate/leagues.mjs (old + new wording). */
 export function outcomeKind(m: Market): 'home' | 'draw' | 'away' {
-  if (m.question.includes(' ends in a draw?')) return 'draw'
+  if (/ ends? in a draw\?$/.test(m.question)) return 'draw'
   if (m.question.includes(' win at ')) return 'away'
+  const away = m.group.split('|')[3]
+  if (away && m.question.startsWith(`Will ${away} beat `)) return 'away'
   return 'home'
+}
+
+/**
+ * The question as people read it. Match markets are worded from their
+ * structured teams + outcome (older markets on chain say "X win at Y?");
+ * price markets get a leading "Will". The on-chain text still defines the
+ * market; it is shown with the rules.
+ */
+export function displayQuestion(m: Market): string {
+  const [league, , home, away] = m.group ? m.group.split('|') : []
+  if (away) {
+    if (league === 'NBA') return `Will the ${home} beat the ${away}?`
+    const k = outcomeKind(m)
+    if (k === 'draw') return `Will ${home} vs ${away} end in a draw?`
+    return k === 'home' ? `Will ${home} beat ${away}?` : `Will ${away} beat ${home}?`
+  }
+  const price = /^([A-Z]{2,6}) (above|below) (.+)\?$/.exec(m.question)
+  if (price) return `Will ${price[1]} be ${price[2]} ${price[3]}?`
+  return m.question
 }
 
 export function groupEvents(markets: Market[]): MatchEvent[] {

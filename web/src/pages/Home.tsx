@@ -1,9 +1,10 @@
+import { displayQuestion } from '../lib/groups'
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import clsx from 'clsx'
 import { useApp } from '../state'
 import { outcomeOf, priceYesBps, type Market } from '../lib/chain'
-import { compact, timeLeft } from '../lib/format'
+import { compact, timeLeft, tusd } from '../lib/format'
 import { CATEGORIES, categoryOf } from '../lib/categories'
 import { crestFor, groupEvents, outcomeKind } from '../lib/groups'
 import { MarketCard } from '../components/MarketCard'
@@ -52,7 +53,7 @@ function Board({ markets }: { markets: Market[] }) {
                     {crest && <img src={crest} alt="" className="h-3.5 w-3.5 object-contain" />}
                     <span>{categoryOf(m)}</span><span aria-hidden>·</span><span>{timeLeft(m.close_time, now)}</span>
                   </span>
-                  <span className="line-clamp-2 text-[14px] font-semibold leading-snug">{m.question}</span>
+                  <span className="line-clamp-2 text-[14px] font-semibold leading-snug">{displayQuestion(m)}</span>
                 </span>
                 <YesNo m={m} />
               </Link>
@@ -76,7 +77,7 @@ function pickBoard(open: Market[]): Market[] {
 }
 
 export function Home() {
-  const { markets, marketsError, now } = useApp()
+  const { markets, marketsError, now, address, balance } = useApp()
   const [params, setParams] = useSearchParams()
   const cat = params.get('c') ?? 'All'
   const q = params.get('q') ?? ''
@@ -102,7 +103,7 @@ export function Home() {
     if (cat !== 'All') xs = xs.filter((m) => categoryOf(m) === cat)
     if (q.trim()) {
       const needle = q.trim().toLowerCase()
-      xs = (markets ?? []).filter((m) => m.question.toLowerCase().includes(needle) && (cat === 'All' || categoryOf(m) === cat))
+      xs = (markets ?? []).filter((m) => (m.question + ' ' + displayQuestion(m)).toLowerCase().includes(needle) && (cat === 'All' || categoryOf(m) === cat))
     }
     const sorted = [...xs]
     if (sort === 'trending') sorted.sort((a, b) => Number(b.volume - a.volume) || Number(a.close_time - b.close_time))
@@ -113,7 +114,7 @@ export function Home() {
 
   const totalVolume = (markets ?? []).reduce((s, m) => s + m.volume, 0n)
   const creatorFees = (markets ?? []).reduce((s, m) => s + m.creator_fees, 0n)
-  const onPickMarket = (m: Market, yes: boolean) => setPick({ m, yes, title: m.question })
+  const onPickMarket = (m: Market, yes: boolean) => setPick({ m, yes, title: displayQuestion(m) })
 
   return (
     <div className="page-in">
@@ -122,13 +123,22 @@ export function Home() {
           <div>
             <h1 className="display text-[34px] md:text-[42px]">Call it before it happens.</h1>
             <p className="mt-4 max-w-[52ch] text-[15px] text-text-2 md:text-[16px]">
-              Trade on politics, sports, crypto, AI and more with live probabilities on Stellar. Open a market and earn 1% of every trade on it.
+              Trade on politics, sports, crypto, AI and more on Stellar. Every market opens at an evidence-based estimate, then trading sets the price. Open a market and earn 1% of every trade on it.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <a href="#markets" className={buttonPrimary}>Explore markets</a>
               <Link to="/create" className={buttonSecondary}>Open a market</Link>
             </div>
           </div>
+          {address && (
+            <Link to="/portfolio" className="group flex items-center justify-between gap-4 rounded-xl border border-border bg-surface px-4 py-3 transition-colors hover:border-brand/60">
+              <span>
+                <span className="block text-[12px] text-text-2">Your cash</span>
+                <span className="num text-[20px] font-semibold">{balance === null ? '…' : tusd(balance)} <span className="text-[13px] font-medium text-text-2">tUSD</span></span>
+              </span>
+              <span className="text-[13px] font-semibold text-brand group-hover:underline">Positions and P/L →</span>
+            </Link>
+          )}
           <div className="grid grid-cols-3 gap-6 border-t border-border pt-6">
             <Stat value={markets?.length ?? '…'} label="Markets" />
             <Stat value={compact(totalVolume)} label="tUSD traded" />

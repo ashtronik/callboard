@@ -1,3 +1,4 @@
+import { displayQuestion } from '../lib/groups'
 import { Link } from 'react-router-dom'
 import { outcomeOf, priceYesBps, type Market } from '../lib/chain'
 import { compact, timeLeft } from '../lib/format'
@@ -17,7 +18,7 @@ export function MarketCard({ m, onPick }: { m: Market; onPick?: (m: Market, yes:
   const closed = !!outcome || Number(m.close_time) * 1000 <= now
   const buy = onPick && !closed ? (yes: boolean) => () => onPick(m, yes) : undefined
   return (
-    <article className="group relative flex flex-col gap-4 rounded-xl border border-border bg-card p-5 transition-[border-color,box-shadow] duration-200 hover:border-border-hover hover:shadow-[0_2px_10px_rgba(23,34,28,0.06)]">
+    <article className="group relative flex flex-col gap-4 rounded-xl border border-border bg-card p-5 transition-[border-color,box-shadow] duration-200 hover:border-border-hover">
       <header className="flex items-center justify-between gap-2">
         <CategoryTag>{categoryOf(m)}{m.kind.tag === 'Price' && <span className="text-muted"> · Oracle settled</span>}</CategoryTag>
         {outcome
@@ -25,7 +26,7 @@ export function MarketCard({ m, onPick }: { m: Market; onPick?: (m: Market, yes:
           : closed ? <Status>Awaiting result</Status> : null}
       </header>
       <h3 className="line-clamp-3 text-[16px] font-semibold leading-snug md:text-[17px]">
-        <Link to={`/m/${m.id}`} className="after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none group-focus-within:underline">{m.question}</Link>
+        <Link to={`/m/${m.id}`} className="after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none group-focus-within:underline">{displayQuestion(m)}</Link>
       </h3>
       <div className="mt-auto space-y-2.5">
         <OutcomeHead />

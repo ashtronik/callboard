@@ -2,51 +2,55 @@
 @import "tailwindcss";
 
 /*
- * Callboard design tokens. Light, warm off-white, flat colors only: no
- * gradients anywhere (backgrounds, buttons, borders, text, logo).
- * Green has a job: brand, primary action, selected state, YES / positive.
- * Red is only NO / negative. Text colors meet WCAG AA on white.
+ * Callboard design tokens. Deep slate/navy foundation in layers (bg →
+ * surface → card → elevated), one blue accent with a job (primary action,
+ * active nav, selected filters, featured, charts, focus), and restrained
+ * green/red that only mean YES/NO. Flat colors: no gradients, no glow.
+ * Text colors meet WCAG AA on every surface they sit on.
  */
 @theme {
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
 
-  --color-bg: #f5f7f3;
-  --color-surface: #ffffff;
-  --color-card: #ffffff;
-  --color-elevated: #eef3ef;
-  --color-text: #17221c;
-  --color-text-2: #5f6d65;
-  --color-muted: #6f7c74;
-  --color-border: #dce4de;
-  --color-border-hover: #c2cec5;
+  --color-bg: #0a1120;
+  --color-surface: #0f182b;
+  --color-card: #131e34;
+  --color-elevated: #1a2740;
+  --color-text: #e8edf6;
+  --color-text-2: #9eabc4;
+  --color-muted: #8190ad;
+  --color-border: #22304b;
+  --color-border-hover: #34466a;
 
-  --color-brand: #267f58;
-  --color-brand-strong: #1f6b4a;
-  --color-brand-soft: #e3f1e8;
-  --color-mint: #78c88c;
+  --color-brand: #6aa3ff;
+  --color-brand-strong: #2f6fe8;
+  --color-brand-hover: #2a62cf;
+  --color-brand-soft: #172b4f;
+  --color-mint: #6aa3ff;
 
-  --color-yes: #267f58;
-  --color-yes-bar: #2f9468;
-  --color-yes-soft: #e6f2eb;
-  --color-no: #c24848;
-  --color-no-bar: #d85c5c;
-  --color-no-soft: #fbecec;
+  --color-yes: #4cc38f;
+  --color-yes-strong: #1d8458;
+  --color-yes-bar: #34a774;
+  --color-yes-soft: #12302a;
+  --color-no: #f27a76;
+  --color-no-strong: #c0413e;
+  --color-no-bar: #d9554f;
+  --color-no-soft: #331c25;
 
   /* Legacy names kept so older classes map onto the palette. */
-  --color-chalk: #f5f7f3;
-  --color-paper: #ffffff;
-  --color-ink: #17221c;
-  --color-ink-soft: #5f6d65;
-  --color-line: #dce4de;
-  --color-board: #ffffff;
-  --color-board-edge: #dce4de;
-  --color-amber: #17221c;
-  --color-draw: #6f7c74;
-  --color-draw-soft: #eef3ef;
+  --color-chalk: #1a2740;
+  --color-paper: #131e34;
+  --color-ink: #e8edf6;
+  --color-ink-soft: #9eabc4;
+  --color-line: #22304b;
+  --color-board: #131e34;
+  --color-board-edge: #22304b;
+  --color-amber: #e8edf6;
+  --color-draw: #9eabc4;
+  --color-draw-soft: #1a2740;
 }
 
 html {
-  color-scheme: light;
+  color-scheme: dark;
   background-color: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-sans);
@@ -76,7 +80,7 @@ body {
 }
 
 ::selection {
-  background: #cfe8d7;
+  background: #23406f;
 }
 
 /* Gentle page entrance. */
