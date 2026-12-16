@@ -143,6 +143,11 @@ async function yearEndLadders(markets) {
     { feed: 'XLM', category: 'Stellar', steps: [-0.2, -0.1, 0.1, 0.2] },
   ]
   for (const sp of specs) {
+    // One ladder per feed: strikes come from the price when it was first
+    // opened, so later runs must not open another set at today's prices.
+    const hasLadder = markets.some((m) => m.kind.tag === 'Price' && m.kind.values[0].asset === sp.feed &&
+      Number(m.close_time) === close)
+    if (hasLadder) continue
     const px = await latestPrice(sp.feed)
     if (!px) continue
     for (const st of sp.steps) {
