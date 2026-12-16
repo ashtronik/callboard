@@ -23,6 +23,8 @@ Built for Stellar Hacks: Full Orbit (DoraHacks, Dec 2026). Runs on Stellar **tes
 | **Real sports fixtures**: Premier League, La Liga, Serie A, Bundesliga (Home / Draw / Away markets per match) and NBA, opened automatically 7 days ahead, results proposed automatically after the match | `keeper/sports.mjs`, `keeper/keeper.mjs` | Web: Sports |
 | Daily BTC / ETH / XLM price markets and year-end price ladders, settled by oracles | `keeper/keeper.mjs` | Web: Markets → Crypto, Stellar |
 | Contract safety: solvency after many trades, slippage, closed-market and bad-input refusals | `contracts/callboard/src/test.rs` (16 tests), `contracts/tusd` (3 tests) | `cargo test` |
+| Live oracle strip on price markets (current Reflector price vs strike; settled Reflector + RedStone prices) | `web/src/pages/MarketPage.tsx` `OracleStrip` | Web: any Crypto/Stellar price market |
+| Quick bet from any match card, live trades feed, portfolio with profit/loss, creator leaderboard | `web/src/components/QuickTrade.tsx`, `LiveTrades.tsx`, `pages/Portfolio.tsx`, `pages/Leaderboard.tsx` | Web |
 
 ### Live proof: an oracle-settled market (v1 contract)
 | Step | Tx |
@@ -51,6 +53,8 @@ Open http://localhost:5173 and press **Start with 1,000 test dollars**. No envir
 
 ```bash
 cargo test                                # 19 contract tests
+cd web && npm test                        # 6 web tests (formatting, match grouping)
+cd keeper && npm test                     # 5 keeper tests (fixtures → markets, results, name matching)
 scripts/deploy.sh                         # deploy fresh contracts to testnet (writes deployments/testnet.json)
 scripts/bindings.sh                       # regenerate the web app's typed contract clients
 cd keeper && npm ci && KEEPER_SECRET=<testnet secret> node keeper.mjs   # open/settle markets once (DRY_RUN=1 to preview)

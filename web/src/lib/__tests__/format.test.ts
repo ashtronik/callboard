@@ -1,0 +1,21 @@
+import { describe, expect, it } from 'vitest'
+import { cents, timeLeft, toUnits, tusd } from '../format'
+
+describe('format', () => {
+  it('parses tUSD amounts into 7-decimal units', () => {
+    expect(toUnits('25')).toBe(250_000_000n)
+    expect(toUnits('0.5')).toBe(5_000_000n)
+    expect(toUnits('1.23456789')).toBe(12_345_678n) // extra digits are cut, not rounded up
+    expect(toUnits('')).toBe(0n)
+  })
+  it('formats units and basis points', () => {
+    expect(tusd(12_345_678_900n)).toBe('1,234.57')
+    expect(cents(5466)).toBe(55)
+  })
+  it('describes time left', () => {
+    const now = Date.UTC(2026, 11, 16, 12, 0)
+    expect(timeLeft(now / 1000 - 1, now)).toBe('Closed')
+    expect(timeLeft(now / 1000 + 90 * 60, now)).toBe('1h 30m left')
+    expect(timeLeft(now / 1000 + 2 * 86400 + 3600, now)).toBe('2d 1h left')
+  })
+})
