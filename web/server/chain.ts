@@ -18,6 +18,9 @@ function opts(kp: Keypair, contractId: string) {
   }
 }
 
+/** Read-only client: simulations only, nothing is ever signed. */
+export const callboardReader = () => new CallboardClient({ contractId: chain.callboard, rpcUrl: chain.rpcUrl, networkPassphrase: chain.networkPassphrase, publicKey: chain.readSource })
+
 export const accountsAs = (kp: Keypair) => new AccountsClient(opts(kp, chain.accounts))
 export const callboardAs = (kp: Keypair) => new CallboardClient(opts(kp, chain.callboard))
 export const tusdAs = (kp: Keypair) => new TusdClient(opts(kp, chain.tusd))

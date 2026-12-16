@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { createWallet, loadWallet, type Wallet } from './lib/wallet'
-import { balanceOf, explainError, fetchMarkets, txLink, type Market } from './lib/chain'
+import { balanceOf, cachedMarkets, explainError, fetchMarkets, txLink, type Market } from './lib/chain'
 import { accountApi, ApiError, type Me } from './lib/account'
 import { connectExternal, disconnectExternal, savedExternal, signWithExternal, type ExternalWallet } from './lib/externalWallet'
 import { perform, type ActionArgs, type ActionName, type Signer } from './lib/actions'
@@ -63,7 +63,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [guest, setGuest] = useState<Wallet | null>(() => loadWallet())
   const [preferred, setPreferred] = useState<TradingWith | null>(() => localStorage.getItem(TRADING_KEY) as TradingWith | null)
   const [balance, setBalance] = useState<bigint | null>(null)
-  const [markets, setMarkets] = useState<Market[] | null>(null)
+  // Last visit's markets render immediately; fresh data replaces them.
+  const [markets, setMarkets] = useState<Market[] | null>(() => cachedMarkets())
   const [marketsError, setMarketsError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [now, setNow] = useState(() => Date.now())
@@ -131,15 +132,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setBalance(await balanceOf(address).catch(() => null))
   }, [address])
 
+  // Refresh while the tab is visible; catch up as soon as it becomes visible.
   useEffect(() => {
     refresh()
-    const t = setInterval(refresh, 12_000)
-    return () => clearInterval(t)
+    const t = setInterval(() => { if (!document.hidden) refresh() }, 20_000)
+    const onVisible = () => { if (!document.hidden) refresh() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVisible) }
   }, [refresh])
   useEffect(() => {
     setBalance(null)
     refreshBalance()
-    const t = setInterval(refreshBalance, 12_000)
+    const t = setInterval(() => { if (!document.hidden) refreshBalance() }, 20_000)
     return () => clearInterval(t)
   }, [refreshBalance])
 

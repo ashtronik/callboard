@@ -193,27 +193,54 @@ function MatchHeader({ m }: { m: Market }) {
 
 export function MarketPage() {
   const { id } = useParams()
-  const { address } = useApp()
-  const [m, setM] = useState<Market | null>(null)
+  const { address, markets } = useApp()
+  const mid = useMemo(() => { try { return BigInt(id ?? '0') } catch { return 0n } }, [id])
+  // Render at once from the market list (no rules text yet); the full market loads behind it.
+  const summary = useMemo(() => markets?.find((x) => x.id === mid) ?? null, [markets, mid])
+  const [full, setFull] = useState<Market | null>(null)
+  const m = full && full.id === mid ? full : summary
   const [trades, setTrades] = useState<TradeEvent[]>([])
   const [opening, setOpening] = useState<number | null>(null)
   const [settlement, setSettlement] = useState<Settlement | null>(null)
   const [position, setPosition] = useState<Position>({ yes: 0n, no: 0n })
   const [err, setErr] = useState<string | null>(null)
 
-  const load = useCallback(async () => {
+  const loadMarket = useCallback(async () => {
     try {
-      const mid = BigInt(id ?? '0')
-      const mk = await fetchMarket(mid)
-      setM(mk); setErr(null)
-      fetchHistory(mid, Number(mk.created_at)).then((h) => { setTrades(h.trades); setOpening(h.openingBps); setSettlement(h.settlement) }).catch((e) => console.warn('trade history unavailable', e))
-      if (address) setPosition((await callboard().position({ id: mid, user: address })).result)
+      const [mk, pos] = await Promise.all([
+        fetchMarket(mid),
+        address ? callboard().position({ id: mid, user: address }).then((t) => t.result) : Promise.resolve(null),
+      ])
+      setFull(mk); setErr(null)
+      if (pos) setPosition(pos)
     } catch {
-      setErr('This market could not be loaded. It may not exist.')
+      if (!summary) setErr('This market could not be loaded. It may not exist.')
     }
-  }, [id, address])
+  }, [mid, address, summary])
 
-  useEffect(() => { load(); const t = setInterval(load, 10_000); return () => clearInterval(t) }, [load])
+  const createdAt = m ? Number(m.created_at) : 0
+  const loadHistory = useCallback(async () => {
+    if (!createdAt) return
+    try {
+      const h = await fetchHistory(mid, createdAt)
+      setTrades(h.trades); setOpening(h.openingBps); setSettlement(h.settlement)
+    } catch (e) {
+      console.warn('trade history unavailable', e)
+    }
+  }, [mid, createdAt])
+
+  const load = useCallback(() => { loadMarket(); loadHistory() }, [loadMarket, loadHistory])
+
+  useEffect(() => {
+    loadMarket()
+    const t = setInterval(() => { if (!document.hidden) loadMarket() }, 15_000)
+    return () => clearInterval(t)
+  }, [loadMarket])
+  useEffect(() => {
+    loadHistory()
+    const t = setInterval(() => { if (!document.hidden) loadHistory() }, 30_000)
+    return () => clearInterval(t)
+  }, [loadHistory])
 
   if (err) return <p className="mx-auto max-w-6xl px-4 py-10 text-no">{err} <Link className="underline" to="/">Back to markets</Link></p>
   if (!m) return <div className="mx-auto max-w-6xl px-4 py-10"><div className="h-64 animate-pulse rounded-xl bg-paper" /></div>
@@ -251,7 +278,7 @@ export function MarketPage() {
         <Resolution m={m} position={position} onDone={load} />
         <section className="rounded-xl bg-paper p-4 ring-1 ring-line">
           <h2 className="mb-2 font-semibold">Rules</h2>
-          <p className="whitespace-pre-line text-sm leading-relaxed">{m.rules}</p>
+          {m.rules ? <p className="whitespace-pre-line text-sm leading-relaxed">{m.rules}</p> : <div className="space-y-2" aria-label="Loading rules"><div className="h-3 w-full animate-pulse rounded bg-chalk" /><div className="h-3 w-4/5 animate-pulse rounded bg-chalk" /></div>}
           {m.source && <p className="mt-2 text-sm">Resolution source: <a className="underline" href={m.source} target="_blank" rel="noreferrer">{m.source}</a></p>}
           <p className="mt-2 text-xs text-ink-soft">
             {m.kind.tag === 'Price' ? 'Settles automatically from Reflector with a RedStone cross-check.' : 'Resolved by proposal, dispute window, and council ruling on disputes.'}{' '}

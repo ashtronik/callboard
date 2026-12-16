@@ -27,6 +27,8 @@ export const chain = {
   callboard: deployment.callboard,
   tusd: deployment.tusd,
   accounts: (deployment as { accounts?: string }).accounts ?? '',
+  /** An existing account used as the source of read-only simulations. */
+  readSource: deployment.admin,
   friendbot: 'https://friendbot.stellar.org',
 }
 
