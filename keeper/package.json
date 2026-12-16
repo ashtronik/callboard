@@ -2,7 +2,14 @@
   "name": "callboard-keeper",
   "private": true,
   "type": "module",
-  "scripts": { "start": "node keeper.mjs" },
-  "dependencies": { "@stellar/stellar-sdk": "17.4.0" },
-  "engines": { "node": ">=22.12" }
+  "scripts": {
+    "start": "node keeper.mjs",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.4.0"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
 }

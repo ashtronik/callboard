@@ -1,5 +1,6 @@
 // Everything the app reads from or writes to Stellar goes through here.
-import { rpc, scValToNative, nativeToScVal, xdr } from '@stellar/stellar-sdk'
+import { Account, Contract, TransactionBuilder, rpc, scValToNative, nativeToScVal, xdr } from '@stellar/stellar-sdk'
+import deployment from '../../../deployments/testnet.json'
 import { Client as CallboardClient, type Market, type Kind, type Outcome } from '../contracts/callboard'
 import { Client as TusdClient } from '../contracts/tusd'
 import { config } from './config'
@@ -72,6 +73,9 @@ export interface TradeEvent {
 
 const TRADE = xdr.ScVal.scvSymbol('trade')
 const CREATED = xdr.ScVal.scvSymbol('created')
+const RESOLVED = xdr.ScVal.scvSymbol('resolved')
+
+export interface Settlement { price: number; checkPrice: number; via: string }
 
 /**
  * Trade events since `sinceSec` (unix seconds), limited to the RPC retention
@@ -83,14 +87,16 @@ export async function fetchTrades(marketId?: bigint, sinceSec?: number): Promise
 }
 
 /** Trades plus, for a single market, its opening YES price from the `created` event. */
-export async function fetchHistory(marketId?: bigint, sinceSec?: number): Promise<{ trades: TradeEvent[]; openingBps: number | null }> {
+export async function fetchHistory(marketId?: bigint, sinceSec?: number): Promise<{ trades: TradeEvent[]; openingBps: number | null; settlement: Settlement | null }> {
   let openingBps: number | null = null
+  let settlement: Settlement | null = null
   const latest = await server.getLatestLedger()
   const topics = marketId === undefined
     ? [[TRADE.toXDR('base64'), '*', '*']]
     : [
         [TRADE.toXDR('base64'), nativeToScVal(marketId, { type: 'u64' }).toXDR('base64'), '*'],
         [CREATED.toXDR('base64'), nativeToScVal(marketId, { type: 'u64' }).toXDR('base64'), '*'],
+        [RESOLVED.toXDR('base64'), nativeToScVal(marketId, { type: 'u64' }).toXDR('base64')],
       ]
   const filters = [{ type: 'contract' as const, contractIds: [config.callboardId], topics }]
   const ageLedgers = sinceSec ? Math.ceil((Date.now() / 1000 - sinceSec) / 5) + 120 : 17280 * 7
@@ -111,7 +117,9 @@ export async function fetchHistory(marketId?: bigint, sinceSec?: number): Promis
     }
     for (const ev of res.events) {
       const v = scValToNative(ev.value) as Record<string, unknown>
-      if (scValToNative(ev.topic[0]) === 'created') { openingBps = Number(v.price_yes_bps); continue }
+      const kind = scValToNative(ev.topic[0])
+      if (kind === 'created') { openingBps = Number(v.price_yes_bps); continue }
+      if (kind === 'resolved') { settlement = { price: Number(v.price) / 1e14, checkPrice: Number(v.check_price) / 1e14, via: String(v.via) }; continue }
       out.push({
         id: scValToNative(ev.topic[1]) as bigint,
         trader: scValToNative(ev.topic[2]) as string,
@@ -130,7 +138,7 @@ export async function fetchHistory(marketId?: bigint, sinceSec?: number): Promis
     if (!res.cursor || cursorLedger >= res.latestLedger) break
     cursor = res.cursor
   }
-  return { trades: out, openingBps }
+  return { trades: out, openingBps, settlement }
 }
 
 /**
@@ -156,6 +164,17 @@ export async function sendWithRetry<T>(
     }
   }
   throw last
+}
+
+/** Latest Reflector price for a feed (USD), read by simulating `lastprice`. */
+export async function oraclePrice(feed: string): Promise<{ price: number; time: number } | null> {
+  const asset = xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('Other'), xdr.ScVal.scvSymbol(feed)])
+  const tx = new TransactionBuilder(new Account(READ_ONLY, '0'), { fee: '100', networkPassphrase: config.networkPassphrase })
+    .addOperation(new Contract(deployment.reflector).call('lastprice', asset)).setTimeout(30).build()
+  const sim = await server.simulateTransaction(tx)
+  if (!rpc.Api.isSimulationSuccess(sim) || !sim.result) return null
+  const v = scValToNative(sim.result.retval) as { price: bigint; timestamp: bigint } | undefined
+  return v ? { price: Number(v.price) / 1e14, time: Number(v.timestamp) * 1000 } : null
 }
 
 export function txLink(hash: string) {

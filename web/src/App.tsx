@@ -1,11 +1,12 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AppProvider } from './state'
 import { Header } from './components/Header'
 import { Home } from './pages/Home'
-import { MarketPage } from './pages/MarketPage'
-import { Create } from './pages/Create'
-import { Portfolio } from './pages/Portfolio'
-import { Leaderboard } from './pages/Leaderboard'
+const MarketPage = lazy(() => import('./pages/MarketPage').then((m) => ({ default: m.MarketPage })))
+const Create = lazy(() => import('./pages/Create').then((m) => ({ default: m.Create })))
+const Portfolio = lazy(() => import('./pages/Portfolio').then((m) => ({ default: m.Portfolio })))
+const Leaderboard = lazy(() => import('./pages/Leaderboard').then((m) => ({ default: m.Leaderboard })))
 import { Sports } from './pages/Sports'
 import { config } from './lib/config'
 import { contractLink } from './lib/chain'
@@ -16,6 +17,7 @@ export default function App() {
       <AppProvider>
         <Header />
         <main className="min-h-[70vh]">
+          <Suspense fallback={<div className="mx-auto max-w-6xl px-4 py-10"><div className="h-64 animate-pulse rounded-2xl bg-paper" /></div>}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/sports" element={<Sports />} />
@@ -25,6 +27,7 @@ export default function App() {
             <Route path="/leaderboard" element={<Leaderboard />} />
             <Route path="*" element={<p className="mx-auto max-w-6xl px-4 py-10">Page not found.</p>} />
           </Routes>
+          </Suspense>
         </main>
         <footer className="mx-auto max-w-6xl px-4 py-10 text-xs text-ink-soft">
           <p>Callboard runs on Stellar testnet with tUSD, a test dollar with no value. Not audited.</p>

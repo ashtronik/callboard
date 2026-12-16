@@ -10,6 +10,7 @@
 import { readFileSync } from 'node:fs'
 import { Keypair, contract } from '@stellar/stellar-sdk'
 import { LEAGUES, crests, fixtures, marketsFor, matchGroup, resultFor } from './sports.mjs'
+import { roundStrike } from './strikes.mjs'
 
 const dep = JSON.parse(readFileSync(new URL('../deployments/testnet.json', import.meta.url)))
 const curated = JSON.parse(readFileSync(new URL('../markets/curated.json', import.meta.url)))
@@ -83,12 +84,6 @@ async function latestPrice(feed) {
   return p ? Number(p.price) / 1e14 : null
 }
 
-function roundStrike(usd) {
-  const mag = 10 ** Math.floor(Math.log10(usd))
-  const step = mag / (usd >= 1000 ? 4 : 10)
-  return Math.round(usd / step) * step
-}
-
 const fmtUsd = (v) => v.toLocaleString('en-US', { maximumFractionDigits: v < 1 ? 4 : 0 })
 
 async function publishCurated(markets) {
@@ -154,6 +149,7 @@ async function yearEndLadders(markets) {
       const strike = roundStrike(px * (1 + st))
       const question = `${sp.feed} above $${fmtUsd(strike)} on Dec 31 at 20:00 UTC?`
       if (existing.has(question)) continue
+      existing.add(question)
       // Opening odds lean with distance from today's price.
       const yes = Math.max(1500, Math.min(8500, Math.round(5000 - st * 12000)))
       await ensureSeedBalance(PRICE_SEED * UNIT)

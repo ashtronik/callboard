@@ -5,13 +5,14 @@ import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'rec
 import clsx from 'clsx'
 import { useApp } from '../state'
 import {
-  callboard, contractLink, fetchHistory, fetchMarket, outcomeOf, priceYesBps, txLink,
+  callboard, contractLink, fetchHistory, fetchMarket, oraclePrice, outcomeOf, priceYesBps, txLink, type Settlement,
   type Market, type TradeEvent,
 } from '../lib/chain'
 import { config } from '../lib/config'
 import { cents, dateTime, shortAddr, timeLeft, tusd } from '../lib/format'
 import { SplitFlap } from '../components/SplitFlap'
 import { TradePanel } from '../components/TradePanel'
+import { ShareButton } from '../components/ShareButton'
 import { categoryOf, CATEGORY_COLOR } from '../lib/categories'
 import { Crest } from '../components/MatchCard'
 import { LEAGUES, groupEvents, outcomeKind } from '../lib/groups'
@@ -137,6 +138,43 @@ function Resolution({ m, position, onDone }: { m: Market; position: Position; on
   )
 }
 
+function OracleStrip({ m, settlement }: { m: Market; settlement: Settlement | null }) {
+  const [live, setLive] = useState<{ price: number; time: number } | null>(null)
+  const spec = m.kind.tag === 'Price' ? m.kind.values[0] : null
+  const feed = spec ? String(spec.asset) : ''
+  useEffect(() => {
+    if (!feed || settlement) return
+    let alive = true
+    const load = () => oraclePrice(feed).then((p) => { if (alive) setLive(p) }).catch(() => {})
+    load()
+    const t = setInterval(load, 30_000)
+    return () => { alive = false; clearInterval(t) }
+  }, [feed, settlement])
+  if (!spec) return null
+  const strike = Number(spec.strike) / 1e14
+  const fmt = (v: number) => `$${v.toLocaleString('en-US', { maximumFractionDigits: v < 10 ? 4 : 2 })}`
+  const side = spec.above ? 'above' : 'below'
+  return (
+    <section aria-label="Oracle prices" className="grid gap-3 rounded-2xl bg-board p-4 text-paper sm:grid-cols-3">
+      <div><p className="text-xs text-paper/60">Resolves YES if {feed} is {side}</p><p className="num text-2xl font-bold text-amber">{fmt(strike)}</p></div>
+      {settlement && settlement.via === 'oracle' ? (
+        <>
+          <div><p className="text-xs text-paper/60">Reflector at close</p><p className="num text-2xl font-bold">{fmt(settlement.price)}</p></div>
+          <div><p className="text-xs text-paper/60">RedStone cross-check</p><p className="num text-2xl font-bold">{settlement.checkPrice ? fmt(settlement.checkPrice) : 'No fresh reading'}</p></div>
+        </>
+      ) : (
+        <div className="sm:col-span-2">
+          <p className="text-xs text-paper/60">{feed} now on Reflector</p>
+          <p className="num text-2xl font-bold">{live ? fmt(live.price) : '…'}
+            {live && <span className={`ml-2 text-sm font-semibold ${(spec.above ? live.price > strike : live.price < strike) ? 'text-yes' : 'text-no'}`}>{(spec.above ? live.price > strike : live.price < strike) ? 'YES if it closed now' : 'NO if it closed now'}</span>}
+          </p>
+          {live && <p className="text-xs text-paper/50">Updated {new Date(live.time).toLocaleTimeString()}</p>}
+        </div>
+      )}
+    </section>
+  )
+}
+
 function MatchHeader({ m }: { m: Market }) {
   const { markets } = useApp()
   const ev = useMemo(() => groupEvents((markets ?? []).filter((x) => x.group === m.group))[0], [markets, m.group])
@@ -180,6 +218,7 @@ export function MarketPage() {
   const [m, setM] = useState<Market | null>(null)
   const [trades, setTrades] = useState<TradeEvent[]>([])
   const [opening, setOpening] = useState<number | null>(null)
+  const [settlement, setSettlement] = useState<Settlement | null>(null)
   const [position, setPosition] = useState<Position>({ yes: 0n, no: 0n })
   const [err, setErr] = useState<string | null>(null)
 
@@ -188,7 +227,7 @@ export function MarketPage() {
       const mid = BigInt(id ?? '0')
       const mk = await fetchMarket(mid)
       setM(mk); setErr(null)
-      fetchHistory(mid, Number(mk.created_at)).then((h) => { setTrades(h.trades); setOpening(h.openingBps) }).catch((e) => console.warn('trade history unavailable', e))
+      fetchHistory(mid, Number(mk.created_at)).then((h) => { setTrades(h.trades); setOpening(h.openingBps); setSettlement(h.settlement) }).catch((e) => console.warn('trade history unavailable', e))
       if (wallet) setPosition((await callboard().position({ id: mid, user: wallet.publicKey })).result)
     } catch {
       setErr('This market could not be loaded. It may not exist.')
@@ -212,7 +251,10 @@ export function MarketPage() {
             <span>Closes {dateTime(m.close_time)}</span>
             {!outcome && <span>({timeLeft(m.close_time)})</span>}
           </div>
-          <h1 className="display text-3xl md:text-4xl">{m.question}</h1>
+          <div className="flex items-start justify-between gap-4">
+            <h1 className="display text-3xl md:text-4xl">{m.question}</h1>
+            <ShareButton title={m.question} path={`/m/${m.id}`} className="shrink-0 bg-paper text-ink ring-1 ring-line hover:bg-chalk" />
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-6">
           <div className="flex items-center gap-3">
@@ -225,6 +267,7 @@ export function MarketPage() {
             <div><dt className="text-ink-soft">Liquidity</dt><dd className="num font-semibold">{tusd(m.collateral, 0)} tUSD</dd></div>
           </dl>
         </div>
+        <OracleStrip m={m} settlement={settlement} />
         <div className="rounded-xl bg-paper p-4 ring-1 ring-line"><PriceChart m={m} trades={trades} openingBps={opening} /></div>
         <Resolution m={m} position={position} onDone={load} />
         <section className="rounded-xl bg-paper p-4 ring-1 ring-line">
@@ -270,7 +313,11 @@ export function MarketPage() {
           <h2 className="mb-1 font-semibold text-amber">Market creator</h2>
           <p>{shortAddr(m.creator)}</p>
           <p className="mt-2 text-paper/70">Has earned <span className="num font-semibold text-amber">{tusd(m.creator_fees)} tUSD</span> from trades on this market.</p>
-          <Link to="/create" className="mt-3 inline-block underline">Open your own market</Link>
+          <div className="mt-3 flex items-center gap-3">
+            {wallet?.publicKey === m.creator && <ShareButton title={m.question} path={`/m/${m.id}`} className="bg-amber text-board" />}
+            <Link to="/create" className="underline">Open your own market</Link>
+          </div>
+          {wallet?.publicKey === m.creator && <p className="mt-2 text-xs text-paper/60">This is your market. Share it: every trade earns you 1%.</p>}
         </div>
       </aside>
     </div>
