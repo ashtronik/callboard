@@ -12,6 +12,22 @@ for c in callboard tusd; do
     echo "// @ts-nocheck -- generated code; the app's strict lint rules don't apply."
     grep -vE '^export \* (from|as)' "$tmp/src/index.ts"
   } > "web/src/contracts/$c.ts"
+  # The generator imports some types as values, which Vite's bundler rejects.
+  python3 - "web/src/contracts/$c.ts" <<'PY'
+import re, sys
+p = sys.argv[1]; s = open(p).read()
+types = ["ClientOptions as ContractClientOptions", "MethodOptions", "Result"]
+def fix(m):
+    names = [n.strip() for n in m.group(1).replace("\n", " ").split(",") if n.strip()]
+    vals = [n for n in names if n not in types]
+    tys = [n for n in names if n in types]
+    out = 'import { ' + ', '.join(vals) + ' } from "@stellar/stellar-sdk/contract";'
+    if tys:
+        out += '\nimport type { ' + ', '.join(tys) + ' } from "@stellar/stellar-sdk/contract";'
+    return out
+s = re.sub(r'import \{([^}]*)\} from "@stellar/stellar-sdk/contract";', fix, s, count=1, flags=re.S)
+open(p, "w").write(s)
+PY
   rm -rf "$(dirname "$tmp")"
 done
 echo "bindings written to web/src/contracts/"

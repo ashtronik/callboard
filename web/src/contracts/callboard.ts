@@ -2,14 +2,8 @@
 // @ts-nocheck -- generated code; the app's strict lint rules don't apply.
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
-import {
-  AssembledTransaction,
-  Client as ContractClient,
-  ClientOptions as ContractClientOptions,
-  MethodOptions,
-  Result,
-  Spec as ContractSpec,
-} from "@stellar/stellar-sdk/contract";
+import { AssembledTransaction, Client as ContractClient, Spec as ContractSpec } from "@stellar/stellar-sdk/contract";
+import type { ClientOptions as ContractClientOptions, MethodOptions, Result } from "@stellar/stellar-sdk/contract";
 import type {
   u32,
   i32,
