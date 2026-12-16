@@ -6,7 +6,9 @@ Trade on real football and NBA fixtures, crypto prices and anything else people 
 
 **Live app: https://callboard-stellar.vercel.app** (Stellar testnet)
 
-Built for Stellar Hacks: Full Orbit (DoraHacks, Dec 2026). Runs on Stellar **testnet** with **tUSD**, a test dollar with no value. Open the app and you get a test wallet with 1,000 tUSD; no extension or sign-up needed.
+Built for Stellar Hacks: Full Orbit (DoraHacks, Dec 2026). Runs on Stellar **testnet** with **tUSD**, a test dollar with no value.
+
+**Three ways in:** sign in with Google (you get a Callboard account with an app wallet and 1,000 tUSD, once), connect your own Stellar wallet (Varial/Freighter, xBull, Albedo, Lobstr, Hana… via Stellar Wallets Kit; you sign every trade), or try as a guest (a test wallet kept in your browser).
 
 ## Who it is for
 - **Fans and traders** who want to call a match or a price and get paid if they are right.
@@ -48,19 +50,33 @@ v1 contract: `CCORRRSFBBDS2WBOYNBFYXRLVB5ENFJV5ZEL7J47YR5QLDGDO6XXPD6J` (`deploy
 Needs Node 22.12+, and for contracts Rust with the `wasm32v1-none` target plus Stellar CLI 30.0.1.
 
 ```bash
-cd web && npm install && npm run dev      # the app, against the deployed testnet contracts
+cd web && npm install && npm run dev      # the app and its API, against the deployed testnet contracts
 ```
 
-Open http://localhost:5173 and press **Start with 1,000 test dollars**. No environment variables are needed: contract IDs come from `deployments/testnet.json` (override with `VITE_*` vars, see `web/.env.example`).
+Open http://localhost:5173 and choose **Try as a guest** (no setup needed). Contract IDs come from `deployments/testnet.json`. Google sign-in and the app wallet need server secrets in `web/.env.local` (names in `web/.env.example`); with `ALLOW_DEV_LOGIN=1` a local-only test login appears.
 
 ```bash
-cargo test                                # 19 contract tests
-cd web && npm test                        # 6 web tests (formatting, match grouping)
+cargo test                                # 24 contract tests
+cd web && npm test                        # 9 web tests (formatting, match grouping, wallet-link challenge, account ids)
 cd keeper && npm test                     # 6 keeper tests (fixtures → markets, results, name matching, strikes)
 scripts/deploy.sh                         # deploy fresh contracts to testnet (writes deployments/testnet.json)
 scripts/bindings.sh                       # regenerate the web app's typed contract clients
 cd keeper && npm ci && KEEPER_SECRET=<testnet secret> node keeper.mjs   # open/settle markets once (DRY_RUN=1 to preview)
 ```
+
+## Accounts and wallets
+| Piece | How it works | Where |
+|---|---|---|
+| Account identity | Google ID token verified on the server (Google JWKS, audience, issuer, verified email); the account id is an HMAC of the Google subject with a server pepper, so no email or name goes on chain | `web/server/google.ts`, `web/server/keys.ts` |
+| Account registry (Soroban) | One record per account: app wallet, one-time grant flag, linked external wallets. Enforces one record per user, the grant exactly once, and one account per external wallet | `contracts/accounts` (5 tests), testnet `CD5KKWOD7H6ZW5WU5OXNYZMENRCGQE2IJ3ZU2JBT6ODMNT43DIZ4VRWW` |
+| App wallet | Testnet key derived on the server (HKDF of a master secret and the account id), never sent to the browser; the server signs only whitelisted actions for the signed-in user. Custodial and testnet-only, labelled as such in the app | `web/server/actions.ts`, `web/api/tx.ts` |
+| 1,000 tUSD once | `register(user, app_wallet, grant = true)` is atomic and fails if the account exists, so only the request that registered pays; re-login never pays again | `web/server/provision.ts` |
+| External wallets | Linking proves ownership: the wallet signs a SEP-10-style challenge (sequence 0, can never be submitted, 5-minute expiry, bound to the session); the server verifies the signature, then writes the link. The wallet keeps its own balance; the account balance is never replaced | `web/server/link.ts`, `web/api/wallet/*` |
+| Sessions | HttpOnly, Secure, SameSite=Lax cookie (HS256, 30 days); state-changing API calls also check the request origin | `web/server/session.ts`, `web/server/http.ts` |
+
+Server code runs as Vercel functions in `web/api` (Web Request/Response handlers); `npm run dev` serves the same handlers locally through a small Vite plugin. Secrets live only in environment variables (see `web/.env.example`).
+
+**Mainnet path (not built):** move app-wallet keys to a KMS/HSM or to per-user smart accounts with passkeys and spending policies; keep external self-custody first-class; replace tUSD with a real stablecoin such as USDC.
 
 ## How it works
 - **One contract, many markets** (`contracts/callboard`). Each market is a YES/NO question with its own pool. One tUSD mints one YES + one NO share, so every share is fully backed; the pool keeps `yes × no` from falling, so prices are `no / (yes + no)`.
