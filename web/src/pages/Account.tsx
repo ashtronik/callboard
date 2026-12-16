@@ -28,7 +28,7 @@ function WalletRow({ title, detail, address, balance, active, onUse, actions }: 
   return (
     <div className={clsx('flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between', active ? 'border-brand bg-surface' : 'border-line bg-surface')}>
       <div className="min-w-0">
-        <p className="font-semibold">{title} {active && <span className="ml-2 rounded bg-yes-soft px-1.5 py-0.5 text-xs font-semibold text-yes">Trading</span>}</p>
+        <p className="font-semibold">{title} {active && <span className="ml-2 rounded bg-yes px-1.5 py-0.5 text-xs font-bold text-on-yes">Trading</span>}</p>
         <p className="text-sm text-ink-soft">{detail}</p>
         <p className="mt-1"><Address value={address} /></p>
       </div>

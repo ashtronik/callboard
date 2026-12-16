@@ -65,7 +65,7 @@ export function SignInDialog() {
               <h2 id="signin-title" className="mt-4 text-[24px] font-bold tracking-[-0.02em]">Make your first <span className="text-accent">call</span></h2>
               <p className="mt-1.5 text-[14px] text-text-2">Sign in and trade on sports, crypto, politics and more.</p>
               <div className="mt-4 flex flex-wrap gap-2 text-[12px] font-semibold">
-                <span className="rounded-full bg-yes-soft px-2.5 py-1 text-yes">1,000 tUSD to start</span>
+                <span className="rounded-full bg-yes px-2.5 py-1 text-on-yes">1,000 tUSD to start</span>
                 <span className="rounded-full bg-brand-soft px-2.5 py-1 text-brand">Stellar testnet · test money only</span>
               </div>
             </div>

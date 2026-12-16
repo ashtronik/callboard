@@ -176,7 +176,7 @@ export function Create() {
               <span className="num flex gap-4 text-[22px] font-bold leading-none"><span className="text-yes">YES {odds}%</span><span className="text-no">NO {100 - odds}%</span></span>
             </div>
             <div className="relative mt-4 h-3 rounded-full" aria-hidden
-              style={{ background: `linear-gradient(90deg,#07a94c,#14e36f ${odds}%,#ff3d4f ${odds}%,#d0102a)`, boxShadow: '0 0 18px -6px rgb(94 162 255 / 0.6)' }} />
+              style={{ background: `linear-gradient(90deg,#07a94c,#18ec75 ${odds}%,#ff2e48 ${odds}%,#d0102a)`, boxShadow: '0 0 18px -6px rgb(94 162 255 / 0.6)' }} />
             <input type="range" min={5} max={95} value={odds} onChange={(e) => setOdds(Number(e.target.value))} aria-label="Opening chance of YES"
               className="odds-range -mt-3 w-full" />
             <span className={hint}>YES opens at {odds}¢ a share, NO at {100 - odds}¢. Pick what you honestly think; traders will move it.</span>
@@ -184,7 +184,7 @@ export function Create() {
         </Section>
 
         <div className="rounded-2xl border border-border bg-card p-5">
-          {error && <p className="mb-3 rounded-lg bg-no-soft px-3 py-2 text-[13px] text-no" role="alert">{error}</p>}
+          {error && <p className="mb-3 rounded-lg bg-no-soft px-3 py-2 text-[13px] text-[#ffc2c9] ring-1 ring-no/50" role="alert">{error}</p>}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-[13px] text-text-2">{done.every(Boolean) ? 'Ready. Opening costs your seed of ' : 'Finish the steps above. Opening costs your seed of '}<span className="num font-semibold text-text">{seed || 0} tUSD</span>.</p>
             <button disabled={!!busy} className={clsx(buttonPrimary, 'h-12 gap-2 px-8 text-[15px] shadow-[0_12px_30px_-10px_rgb(47_123_255/0.95)]')}>Open market <IconArrowRight size={16} /></button>

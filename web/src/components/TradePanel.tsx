@@ -74,11 +74,11 @@ export function TradePanel({ m, position, onDone, compact = false, initialYes = 
       </div>
       <div className="mb-4 grid grid-cols-2 gap-2">
         <button onClick={() => setYes(true)} aria-pressed={yes}
-          className={clsx('rounded-lg py-3 text-sm font-semibold ring-1 transition-colors', yes ? 'bg-yes text-[#03150d] ring-yes' : 'bg-yes-soft text-yes ring-transparent hover:ring-yes/40')}>
+          className={clsx('cursor-pointer rounded-xl py-3 text-sm font-bold ring-2 ring-inset transition-[background-color,box-shadow,transform] active:scale-[.98]', yes ? 'bg-yes text-on-yes ring-white/70 shadow-[0_8px_24px_-8px_rgb(24_236_117/0.9)]' : 'bg-yes/15 text-yes ring-yes hover:bg-yes/25')}>
           Yes {cents(p)}¢ <span className="font-normal opacity-80">· {cents(p)}%</span>
         </button>
         <button onClick={() => setYes(false)} aria-pressed={!yes}
-          className={clsx('rounded-lg py-3 text-sm font-semibold ring-1 transition-colors', !yes ? 'bg-no-strong text-white ring-no' : 'bg-no-soft text-no ring-transparent hover:ring-no/40')}>
+          className={clsx('cursor-pointer rounded-xl py-3 text-sm font-bold ring-2 ring-inset transition-[background-color,box-shadow,transform] active:scale-[.98]', !yes ? 'bg-no text-on-no ring-white/70 shadow-[0_8px_24px_-8px_rgb(255_46_72/0.9)]' : 'bg-no/15 text-no ring-no hover:bg-no/25')}>
           No {100 - cents(p)}¢ <span className="font-normal opacity-80">· {100 - cents(p)}%</span>
         </button>
       </div>
@@ -107,7 +107,7 @@ export function TradePanel({ m, position, onDone, compact = false, initialYes = 
         <div className="flex justify-between text-xs text-ink-soft"><dt>Fee</dt><dd>2%, half goes to the creator</dd></div>
       </dl>
       <button onClick={submit} disabled={!!busy || !quote || quote.out <= 0n || short}
-        className={clsx('mt-4 w-full rounded-lg py-3 text-sm font-semibold transition-colors disabled:opacity-50', yes ? 'bg-yes text-[#03150d] hover:brightness-110' : 'bg-no-strong text-white hover:brightness-110')}>
+        className={clsx('mt-4 w-full cursor-pointer rounded-xl py-3.5 text-[15px] font-bold transition-[filter,transform] active:scale-[.98] disabled:opacity-50', yes ? 'bg-yes text-on-yes shadow-[0_10px_28px_-10px_rgb(24_236_117/0.95)] hover:brightness-110' : 'bg-no text-on-no shadow-[0_10px_28px_-10px_rgb(255_46_72/0.95)] hover:brightness-110')}>
         {side === 'buy' ? `Buy ${yes ? 'Yes' : 'No'}` : `Sell ${yes ? 'Yes' : 'No'}`}
       </button>
       {short && <p className="mt-2 text-center text-xs text-no" role="alert">{side === 'sell' ? `You hold ${tusd(held)} ${yes ? 'Yes' : 'No'} shares.` : 'Not enough tUSD.'}</p>}

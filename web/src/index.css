@@ -27,14 +27,16 @@
   --color-brand-soft: #132c63;
   --color-mint: #6aa3ff;
 
-  --color-yes: #14e36f;
+  --color-yes: #18ec75;
   --color-yes-strong: #07a94c;
-  --color-yes-bar: #10d363;
-  --color-yes-soft: #073a1f;
-  --color-no: #ff3d4f;
+  --color-yes-bar: #18ec75;
+  --color-yes-soft: rgb(24 236 117 / 0.16);
+  --color-on-yes: #02160b;
+  --color-no: #ff2e48;
   --color-no-strong: #d0102a;
-  --color-no-bar: #ff2e44;
-  --color-no-soft: #43101b;
+  --color-no-bar: #ff2e48;
+  --color-no-soft: rgb(255 46 72 / 0.16);
+  --color-on-no: #2a0008;
   --color-cyan: #2ed3f0;
   --color-violet: #a98bff;
   --color-gold: #ffc23d;

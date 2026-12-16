@@ -19,10 +19,20 @@ import { Container, SectionHeader, buttonPrimary, buttonSecondary, chip, chipCou
 
 type Sort = 'trending' | 'closing' | 'new'
 
+/**
+ * Markets whose price can be trusted on the front page: ones that opened at a
+ * model estimate (snapshot on chain), hand-researched curated markets, and
+ * user-created markets. Auto-generated match and price markets from before
+ * the estimate engine opened at a fixed rule, so they are not featured.
+ */
+function trustedOdds(m: Market) {
+  if (m.rules.includes('[callboard-estimate]')) return true
+  return !(m.group || m.kind.tag === 'Price')
+}
+
 function pickBoard(open: Market[]): Market[] {
-  // Markets that opened at a model estimate (snapshot on chain) are featured first.
   const est = (m: Market) => (m.rules.includes('[callboard-estimate]') ? 1 : 0)
-  const byVol = [...open].sort((a, b) => est(b) - est(a) || Number(b.volume - a.volume) || Number(a.close_time - b.close_time))
+  const byVol = open.filter(trustedOdds).sort((a, b) => est(b) - est(a) || Number(b.volume - a.volume) || Number(a.close_time - b.close_time))
   const seen = new Set<string>()
   const first: Market[] = []
   for (const m of byVol) {
@@ -62,7 +72,7 @@ export function Home() {
       xs = (markets ?? []).filter((m) => (m.question + ' ' + displayQuestion(m)).toLowerCase().includes(needle) && (cat === 'All' || categoryOf(m) === cat))
     }
     const sorted = [...xs]
-    if (sort === 'trending') sorted.sort((a, b) => Number(b.volume - a.volume) || Number(a.close_time - b.close_time))
+    if (sort === 'trending') sorted.sort((a, b) => Number(trustedOdds(b)) - Number(trustedOdds(a)) || Number(b.volume - a.volume) || Number(a.close_time - b.close_time))
     if (sort === 'closing') sorted.sort((a, b) => Number(a.close_time - b.close_time))
     if (sort === 'new') sorted.sort((a, b) => Number(b.id - a.id))
     return [...sorted.filter(isOpen), ...sorted.filter((m) => !isOpen(m))]
@@ -103,7 +113,7 @@ export function Home() {
 
         {board.length > 0 && (
           <section aria-label="Trending markets" className="mt-10">
-            <SectionTitle icon={flame} title="Trending markets" action={seeAll('#markets')} />
+            <SectionTitle icon={flame} title="Trending markets" action={seeAll('#markets', 'See all markets')} />
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {board.slice(0, 4).map((m) => <TrendCard key={String(m.id)} m={m} trades={recent} />)}
             </div>
@@ -118,7 +128,8 @@ export function Home() {
         </section>
       </Container>
 
-      <div id="markets" className="z-30 border-y border-border bg-bg/95 backdrop-blur md:sticky md:top-14">
+      <div id="markets" aria-hidden className="h-0 scroll-mt-28 md:scroll-mt-16" />
+      <div className="z-30 border-y border-border bg-bg/95 backdrop-blur md:sticky md:top-14">
         <Container className="flex flex-col gap-2.5 py-2.5 xl:flex-row xl:items-center">
           <ScrollRow label="Categories" className="xl:flex-1">
             {['All', ...CATEGORIES].map((c) => (
@@ -131,12 +142,12 @@ export function Home() {
           <div className="flex gap-2 xl:ml-auto">
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search markets" aria-label="Search markets"
               className={clsx(inputBase, 'h-8 py-0 text-[13px] sm:max-w-72 xl:w-52')} />
-            <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort"
-              className="h-8 rounded-lg border border-border bg-surface px-2 text-[13px] text-text">
-              <option value="trending">Most traded</option>
-              <option value="closing">Closing soon</option>
-              <option value="new">Newest</option>
-            </select>
+            <div role="radiogroup" aria-label="Sort" className="inline-grid shrink-0 grid-cols-3 gap-0.5 rounded-lg border border-border bg-surface p-0.5">
+              {([['trending', 'Most traded'], ['closing', 'Closing soon'], ['new', 'Newest']] as const).map(([k, l]) => (
+                <button key={k} type="button" role="radio" aria-checked={sort === k} onClick={() => setSort(k)}
+                  className={clsx('h-8 cursor-pointer whitespace-nowrap rounded-md px-2.5 text-[12.5px] font-semibold transition-colors', sort === k ? 'bg-brand-strong text-white' : 'text-text-2 hover:text-text')}>{l}</button>
+              ))}
+            </div>
           </div>
         </Container>
       </div>

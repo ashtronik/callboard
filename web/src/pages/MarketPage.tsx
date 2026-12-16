@@ -11,7 +11,8 @@ import {
 import { config } from '../lib/config'
 import { cents, dateTime, humanRules, shortAddr, timeLeft, tusd } from '../lib/format'
 import { EstimatePanel } from '../components/EstimatePanel'
-import { buttonPrimary, buttonSmall } from '../components/ui'
+import { TONES, buttonPrimary, buttonSmall } from '../components/ui'
+import { IconWallet } from '../components/icons'
 import { TradePanel } from '../components/TradePanel'
 import type { ActionArgs, ActionName } from '../lib/actions'
 import { ShareButton } from '../components/ShareButton'
@@ -226,9 +227,12 @@ function PositionCard({ m, position, trades, me, onSell }: { m: Market; position
   }
   const sides = ([true, false] as const).filter((yes) => (yes ? position.yes : position.no) > 0n)
   return (
-    <section aria-label="Your position" className="rounded-xl border border-brand/40 bg-brand-soft/40 p-4">
-      <h2 className="text-[13px] font-semibold uppercase tracking-[0.06em] text-brand">Your position</h2>
-      <div className="mt-3 space-y-4">
+    <section aria-label="Your position" className="panel-glow relative overflow-hidden rounded-2xl border border-border-hover">
+      <div className="flex items-center justify-between border-b border-border px-4 py-3">
+        <h2 className="flex items-center gap-2 text-[15px] font-semibold"><span className="grid h-7 w-7 place-items-center rounded-lg bg-brand-strong text-white"><IconWallet size={16} /></span>Your position</h2>
+        <span className="text-[12px] text-text-2">{sides.length === 2 ? 'Both sides' : open ? 'Open' : o ? 'Resolved' : 'Closed'}</span>
+      </div>
+      <div className="divide-y divide-border">
         {sides.map((yes) => {
           const shares = yes ? position.yes : position.no
           const price = yes ? pYes : 1 - pYes
@@ -237,18 +241,36 @@ function PositionCard({ m, position, trades, me, onSell }: { m: Market; position
           const paid = flows.filter((t) => t.buy).reduce((s, t) => s + Number(t.amount), 0) - flows.filter((t) => !t.buy).reduce((s, t) => s + Number(t.amount), 0)
           const pl = value - paid
           const u = (x: number) => tusd(BigInt(Math.round(x)))
+          const pct = Math.round(price * 100)
           return (
-            <div key={String(yes)}>
-              <p className={clsx('inline-flex rounded-md px-2 py-0.5 text-[12px] font-semibold', yes ? 'bg-yes-soft text-yes' : 'bg-no-soft text-no')}>{label(yes)}</p>
-              <p className="num mt-2 text-[26px] font-bold leading-none">{tusd(shares)} <span className="text-[14px] font-medium text-text-2">shares</span></p>
-              <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[13px]">
-                <div><dt className="text-text-2">{o ? 'Payout' : 'Value now'}</dt><dd className="num font-semibold">{u(value)} tUSD</dd></div>
-                <div><dt className="text-text-2">Price now</dt><dd className="num font-semibold">{o ? '—' : `${Math.round(price * 100)}¢`}</dd></div>
-                <div><dt className="text-text-2">Pays if right</dt><dd className="num font-semibold">{tusd(shares)} tUSD</dd></div>
-                {paid > 0 && <div><dt className="text-text-2">P/L</dt><dd className={clsx('num font-semibold', pl >= 0 ? 'text-yes' : 'text-no')}>{pl >= 0 ? '+' : '−'}{u(Math.abs(pl))}</dd></div>}
-              </dl>
+            <div key={String(yes)} className="relative p-4">
+              <span aria-hidden className={clsx('absolute inset-y-0 left-0 w-1', yes ? 'bg-yes' : 'bg-no')} />
+              <div className="flex items-start justify-between gap-3">
+                <span className={clsx('inline-flex rounded-md px-2 py-0.5 text-[12px] font-bold', yes ? 'bg-yes text-on-yes' : 'bg-no text-on-no')}>{label(yes)}</span>
+                {paid > 0 && (
+                  <span className={clsx('num rounded-md px-2 py-0.5 text-[13px] font-bold ring-1 ring-inset', pl >= 0 ? 'bg-yes/15 text-yes ring-yes/50' : 'bg-no/15 text-no ring-no/50')}>
+                    {pl >= 0 ? '▲ +' : '▼ −'}{u(Math.abs(pl))}
+                  </span>
+                )}
+              </div>
+              <div className="mt-3 flex items-end justify-between gap-3">
+                <div>
+                  <p className="text-[12px] text-text-2">{o ? 'Payout' : 'Value now'}</p>
+                  <p className="num text-[28px] font-bold leading-none tracking-[-0.02em]">{u(value)}<span className="ml-1 text-[13px] font-medium text-text-2">tUSD</span></p>
+                </div>
+                <p className="num text-right text-[12px] text-text-2"><span className="block text-[15px] font-semibold text-text">{tusd(shares)}</span>shares</p>
+              </div>
+              {!o && (
+                <div className="mt-3">
+                  <div className="prob-track h-2 overflow-hidden rounded-full" aria-hidden>
+                    <div className={clsx('prob-fill h-full rounded-full', yes ? TONES.yes.fill : TONES.no.fill)} style={{ width: `${Math.max(pct, 2)}%`, ['--glow' as string]: yes ? TONES.yes.glow : TONES.no.glow }} />
+                  </div>
+                  <p className="num mt-1.5 flex justify-between text-[12px] text-text-2"><span>Price now {pct}¢</span><span>Pays {tusd(shares)} tUSD if right</span></p>
+                </div>
+              )}
               {open && (
-                <button type="button" onClick={() => onSell(yes)} className="mt-3 w-full rounded-lg border border-border-hover bg-surface py-2 text-[13px] font-semibold text-text hover:border-brand hover:text-brand">
+                <button type="button" onClick={() => onSell(yes)}
+                  className={clsx('mt-4 w-full cursor-pointer rounded-xl py-2.5 text-[14px] font-bold transition-[filter,transform] hover:brightness-110 active:scale-[.98]', yes ? 'bg-yes text-on-yes shadow-[0_8px_22px_-10px_rgb(24_236_117/0.9)]' : 'bg-no text-on-no shadow-[0_8px_22px_-10px_rgb(255_46_72/0.9)]')}>
                   Sell {yes ? 'YES' : 'NO'} shares
                 </button>
               )}
@@ -349,11 +371,11 @@ export function MarketPage() {
               const pct = yes ? cents(p) : 100 - cents(p)
               const won = outcome === (yes ? 'Yes' : 'No')
               return (
-                <div key={String(yes)} className={clsx('rounded-lg px-4 py-3', yes ? 'bg-yes-soft' : 'bg-no-soft')}>
+                <div key={String(yes)} className={clsx('rounded-xl px-4 py-3 ring-1 ring-inset', yes ? 'bg-[linear-gradient(140deg,rgb(24_236_117/0.26),rgb(24_236_117/0.06))] ring-yes/60' : 'bg-[linear-gradient(140deg,rgb(255_46_72/0.26),rgb(255_46_72/0.06))] ring-no/60')}>
                   <p className={clsx('flex items-center gap-2 text-[13px] font-semibold', yes ? 'text-yes' : 'text-no')}>
                     {yes ? 'YES' : 'NO'}{won && <span className="rounded bg-surface px-1.5 text-[11px]">Won</span>}
                   </p>
-                  <p className="num mt-1 text-[28px] font-bold leading-none md:text-[32px]">{pct}%<span className="ml-1.5 text-[13px] font-medium text-text-2">chance</span></p>
+                  <p className={clsx('num mt-1 text-[28px] font-bold leading-none md:text-[32px]', yes ? 'text-yes' : 'text-no')}>{pct}%<span className="ml-1.5 text-[13px] font-medium text-text-2">chance</span></p>
                   <p className="num mt-1.5 text-[13px] text-text-2">{pct}¢ per share</p>
                 </div>
               )

@@ -20,6 +20,17 @@ export function crestOfMarket(m: Market) {
   return k === 'home' ? m.image || crestFor(home) : k === 'away' ? m.image || crestFor(away) : ''
 }
 
+/** The crypto asset a market is about, if any: from the price feed, else from the question. */
+export function assetOf(m: Market): string | null {
+  if (m.kind.tag === 'Price') return m.kind.values[0].asset
+  const q = m.question
+  if (/\b(BTC|Bitcoin)\b/i.test(q)) return 'BTC'
+  if (/\b(ETH|Ethereum)\b/i.test(q)) return 'ETH'
+  if (/\b(XLM|Lumens?)\b/.test(q)) return 'XLM'
+  if (/\bUSDC\b/.test(q)) return 'USDC'
+  return null
+}
+
 /* ---------- Hero art ---------- */
 
 /** Decorative scene: a rising probability line over a board grid, a ball, and one live market chip. */
@@ -133,7 +144,7 @@ export function TrendCard({ m, trades }: { m: Market; trades: TradeEvent[] | nul
   return (
     <Link to={`/m/${m.id}`} className="lift group flex flex-col rounded-2xl border border-border bg-card p-4">
       <div className="flex items-start justify-between gap-3">
-        <CategoryIcon category={categoryOf(m)} img={crest || undefined} size={40} />
+        <CategoryIcon category={categoryOf(m)} img={crest || undefined} asset={assetOf(m)} size={40} />
         <span className="text-[12px] text-text-2">{timeLeft(m.close_time, now)}</span>
       </div>
       <p className="mt-3 line-clamp-2 min-h-[2.6em] text-[15px] font-semibold leading-snug">{displayQuestion(m)}</p>
@@ -160,8 +171,17 @@ export function SectionTitle({ icon, title, action }: { icon?: React.ReactNode; 
   )
 }
 
-export const seeAll = (to: string, label = 'See all') => (
-  <Link to={to} className="inline-flex items-center gap-1 text-[13px] font-semibold text-brand hover:underline">{label}<IconArrowRight size={14} /></Link>
+const seeAllClass = 'inline-flex cursor-pointer items-center gap-1 text-[13px] font-semibold text-brand hover:underline'
+/** "See all" link. A '#id' target scrolls to that section on this page; anything else is a route. */
+export const seeAll = (to: string, label = 'See all') => to.startsWith('#') ? (
+  <a href={to} className={seeAllClass} onClick={(e) => {
+    const el = document.getElementById(to.slice(1))
+    if (!el) return
+    e.preventDefault()
+    el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
+  }}>{label}<IconArrowRight size={14} /></a>
+) : (
+  <Link to={to} className={seeAllClass}>{label}<IconArrowRight size={14} /></Link>
 )
 
 export const flame = <IconFlame size={20} className="text-[#ff9b4a]" />
@@ -195,7 +215,7 @@ export function PortfolioSnapshot({ rows }: { rows: PositionRow[] | null }) {
         <span className="num text-[30px] font-bold leading-tight tracking-[-0.02em]">{total === null ? '…' : tusd(total)}</span>
         <span className="text-[14px] text-text-2">tUSD</span>
         {rows && rows.length > 0 && (
-          <span className={clsx('num rounded-md px-1.5 py-0.5 text-[12px] font-semibold', net >= 0n ? 'bg-yes-soft text-yes' : 'bg-no-soft text-no')}>
+          <span className={clsx('num rounded-md px-1.5 py-0.5 text-[12px] font-semibold', net >= 0n ? 'bg-yes text-on-yes' : 'bg-no text-on-no')}>
             {net >= 0n ? '+' : '−'}{tusd(net < 0n ? -net : net)}
           </span>
         )}
@@ -226,22 +246,23 @@ export function TopPosition({ rows }: { rows: PositionRow[] | null }) {
   const pl = v + top.received - top.paid
   const crest = crestOfMarket(top.m)
   return (
-    <div className="flex flex-col rounded-2xl border border-border bg-card p-5">
-      <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-text-2">Your position</p>
+    <div className="lift relative flex flex-col overflow-hidden rounded-2xl border border-border bg-card p-5">
+      <span aria-hidden className={clsx('absolute inset-x-0 top-0 h-1', yes ? 'bg-yes' : 'bg-no')} />
+      <p className="flex items-center justify-between text-[13px] font-semibold">Your biggest position<span className={clsx('rounded-md px-2 py-0.5 text-[11px] font-bold', yes ? 'bg-yes text-on-yes' : 'bg-no text-on-no')}>{yes ? 'YES' : 'NO'}</span></p>
       <div className="mt-3 flex items-start gap-3">
-        <CategoryIcon category={categoryOf(top.m)} img={crest || undefined} size={40} />
+        <CategoryIcon category={categoryOf(top.m)} img={crest || undefined} asset={assetOf(top.m)} size={44} />
         <div className="min-w-0">
           <Link to={`/m/${top.m.id}`} className="line-clamp-2 text-[14px] font-semibold leading-snug hover:underline">{displayQuestion(top.m)}</Link>
-          <p className="num mt-1 text-[12px] text-text-2"><span className={yes ? 'font-semibold text-yes' : 'font-semibold text-no'}>{yes ? 'YES' : 'NO'}</span> · {tusd(shares)} shares · {price}¢</p>
+          <p className="num mt-1 text-[12px] text-text-2">{tusd(shares)} shares · price now {price}¢</p>
         </div>
       </div>
       <div className="mt-auto flex items-end justify-between gap-3 pt-4">
         <div>
           <p className="text-[12px] text-text-2">Current value</p>
           <p className="num text-[20px] font-bold leading-tight">{tusd(v)} <span className="text-[12px] font-medium text-text-2">tUSD</span></p>
-          {top.paid > 0n && <p className={clsx('num text-[12px] font-semibold', pl >= 0n ? 'text-yes' : 'text-no')}>{pl >= 0n ? '▲ +' : '▼ −'}{tusd(pl < 0n ? -pl : pl)}</p>}
+          {top.paid > 0n && <p className={clsx('num mt-1 inline-flex rounded-md px-1.5 py-0.5 text-[12px] font-bold ring-1 ring-inset', pl >= 0n ? 'bg-yes/15 text-yes ring-yes/50' : 'bg-no/15 text-no ring-no/50')}>{pl >= 0n ? '▲ +' : '▼ −'}{tusd(pl < 0n ? -pl : pl)}</p>}
         </div>
-        <Link to={`/m/${top.m.id}`} className="rounded-lg bg-brand-strong px-4 py-2 text-[13px] font-semibold text-white hover:bg-brand-hover">Sell</Link>
+        <Link to={`/m/${top.m.id}`} className={clsx('rounded-xl px-5 py-2.5 text-[14px] font-bold transition-[filter] hover:brightness-110', yes ? 'bg-yes text-on-yes shadow-[0_8px_22px_-10px_rgb(24_236_117/0.9)]' : 'bg-no text-on-no shadow-[0_8px_22px_-10px_rgb(255_46_72/0.9)]')}>Sell</Link>
       </div>
     </div>
   )

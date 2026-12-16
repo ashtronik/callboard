@@ -99,7 +99,7 @@ export function Portfolio() {
                       <Link to={`/m/${r.m.id}`} className="text-[15px] font-semibold leading-snug hover:underline">{displayQuestion(r.m)}</Link>
                       <div className="mt-1.5 flex flex-wrap gap-2">
                         {sides.map((sd) => (
-                          <span key={String(sd.yes)} className={`num rounded-md px-2 py-0.5 text-[12px] font-semibold ${sd.yes ? 'bg-yes-soft text-yes' : 'bg-no-soft text-no'}`}>
+                          <span key={String(sd.yes)} className={`num rounded-md px-2 py-0.5 text-[12px] font-semibold ${sd.yes ? 'bg-yes text-on-yes' : 'bg-no text-on-no'}`}>
                             {sd.yes ? 'YES' : 'NO'} · {tusd(sd.shares)} shares{!o && ` · now ${sd.price}¢`}
                           </span>
                         ))}

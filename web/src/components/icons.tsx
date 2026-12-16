@@ -24,13 +24,13 @@ export const IconChevronLeft = (p: P) => <Svg {...p}><path d="m15 6-6 6 6 6" /><
 export const IconChevronRight = (p: P) => <Svg {...p}><path d="m9 6 6 6-6 6" /></Svg>
 export const IconSpark = (p: P) => <Svg {...p}><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6" /></Svg>
 export const IconBallot = (p: P) => <Svg {...p}><path d="M4 13h16v7H4z" /><path d="m8 9 3 3 5-6" /><path d="M7 13V5h10v8" /></Svg>
-export const IconCoin = (p: P) => <Svg {...p}><circle cx="12" cy="12" r="9" /><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zM9.5 12h4.5a2 2 0 0 1 0 4H9.5zM9.5 8v8M11 6.5v1.5M11 16v1.5" /></Svg>
+export const IconCoin = (p: P) => <Svg {...p}><ellipse cx="12" cy="6.5" rx="7" ry="2.8" /><path d="M5 6.5v5c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8v-5" /><path d="M5 11.5v5c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8v-5" /></Svg>
 export const IconChip = (p: P) => <Svg {...p}><rect x="6" y="6" width="12" height="12" rx="2" /><path d="M9.5 9.5h5v5h-5zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" /></Svg>
 export const IconDevice = (p: P) => <Svg {...p}><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></Svg>
 export const IconBriefcase = (p: P) => <Svg {...p}><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18" /></Svg>
 export const IconFilm = (p: P) => <Svg {...p}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4" /></Svg>
 export const IconGlobe = (p: P) => <Svg {...p}><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z" /></Svg>
-export const IconOrbit = (p: P) => <Svg {...p}><circle cx="12" cy="12" r="3" /><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-25 12 12)" /></Svg>
+export const IconStar = (p: P) => <Svg {...p}><path d="M12 2.5l2.4 6.1 6.6.4-5.1 4.2 1.7 6.4L12 16l-5.6 3.6 1.7-6.4L3 9l6.6-.4z" /></Svg>
 export const IconGoogle = ({ size = 18 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
     <path fill="#4285F4" d="M22.6 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h5.9a5 5 0 0 1-2.2 3.3v2.7h3.6c2.1-1.9 3.3-4.8 3.3-8Z" />
@@ -42,18 +42,46 @@ export const IconGoogle = ({ size = 18 }: { size?: number }) => (
 
 const CATEGORY_ICON: Record<string, (p: P) => ReactNode> = {
   Politics: IconBallot, Sports: IconBall, Crypto: IconCoin, AI: IconChip, Technology: IconDevice, Tech: IconDevice,
-  Business: IconBriefcase, Culture: IconFilm, World: IconGlobe, Stellar: IconOrbit,
+  Business: IconBriefcase, Culture: IconFilm, World: IconGlobe, Stellar: IconStar,
 }
 
 /** Tinted tile per category, so a card says what it is about at a glance. */
 const CATEGORY_TINT: Record<string, string> = {
-  Politics: 'bg-[#2a1f4d] text-[#b9a6ff]', Sports: 'bg-[#123a2c] text-[#6fe0a8]', Crypto: 'bg-[#3d2c0c] text-[#f6c25b]',
+  Politics: 'bg-[#2a1f4d] text-[#b9a6ff]', Sports: 'bg-[#123a2c] text-[#6fe0a8]', Crypto: 'bg-[#3a2a06] text-[#ffc23d]',
   AI: 'bg-[#11314a] text-[#7cc8ff]', Technology: 'bg-[#1b2a52] text-[#8fb0ff]', Tech: 'bg-[#1b2a52] text-[#8fb0ff]',
   Business: 'bg-[#26324a] text-[#c3d0e6]', Culture: 'bg-[#40172c] text-[#ff9ac3]', World: 'bg-[#0f3540] text-[#6ad8e8]',
-  Stellar: 'bg-[#172b4f] text-[#9cc2ff]',
+  Stellar: 'bg-[#1b2650] text-[#c7d6ff]',
 }
 
-export function CategoryIcon({ category, size = 36, img }: { category: string; size?: number; img?: string }) {
+/** Recognizable coin marks for the assets Callboard prices. */
+export function AssetLogo({ asset, size = 36 }: { asset: string; size?: number }) {
+  const common = { width: size, height: size, viewBox: '0 0 32 32', role: 'img' as const, 'aria-label': asset }
+  if (asset === 'BTC') return (
+    <svg {...common}><circle cx="16" cy="16" r="16" fill="#f7931a" />
+      <text x="16" y="22.5" textAnchor="middle" fontSize="19" fontWeight="800" fill="#fff" fontFamily="system-ui" transform="rotate(14 16 16)">₿</text></svg>
+  )
+  if (asset === 'ETH') return (
+    <svg {...common}><circle cx="16" cy="16" r="16" fill="#627eea" />
+      <path d="M16 4.5v8.6l7.2 3.2z" fill="#fff" fillOpacity=".6" /><path d="M16 4.5 8.8 16.3l7.2-3.2z" fill="#fff" />
+      <path d="M16 21.9v5.6l7.2-10z" fill="#fff" fillOpacity=".6" /><path d="M16 27.5v-5.6l-7.2-4.4z" fill="#fff" />
+      <path d="m16 20.6 7.2-4.3-7.2-3.2z" fill="#fff" fillOpacity=".2" /><path d="m8.8 16.3 7.2 4.3v-7.5z" fill="#fff" fillOpacity=".6" /></svg>
+  )
+  if (asset === 'USDC') return (
+    <svg {...common}><circle cx="16" cy="16" r="16" fill="#2775ca" />
+      <path d="M12.5 7.6a9 9 0 0 0 0 16.8M19.5 7.6a9 9 0 0 1 0 16.8" fill="none" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" />
+      <text x="16" y="21" textAnchor="middle" fontSize="13" fontWeight="800" fill="#fff" fontFamily="system-ui">$</text></svg>
+  )
+  if (asset === 'XLM') return (
+    <svg {...common}><circle cx="16" cy="16" r="16" fill="#0b0e14" />
+      <path d="M22.6 9.9A8 8 0 0 0 9.2 19.3" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" />
+      <path d="M9.4 22.1a8 8 0 0 0 13.4-9.4" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" />
+      <path d="M6 18.6 26 9.4M6 22.6 26 13.4" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" /></svg>
+  )
+  return null
+}
+
+export function CategoryIcon({ category, size = 36, img, asset }: { category: string; size?: number; img?: string; asset?: string | null }) {
+  if (asset && ['BTC', 'ETH', 'XLM', 'USDC'].includes(asset)) return <span className="shrink-0 rounded-full shadow-[0_6px_16px_-6px_rgb(0_0_0/0.8)]"><AssetLogo asset={asset} size={size} /></span>
   const Icon = CATEGORY_ICON[category] ?? IconMarkets
   return (
     <span className={`grid shrink-0 place-items-center rounded-xl ring-1 ring-white/5 ${CATEGORY_TINT[category] ?? 'bg-elevated text-text-2'}`} style={{ width: size, height: size }}>

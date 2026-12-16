@@ -36,7 +36,7 @@ export function CategoryTag({ children }: { children: ReactNode }) {
 export function Status({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'yes' | 'no' }) {
   return (
     <span className={clsx('rounded-md px-1.5 py-0.5 text-[11px] font-semibold',
-      tone === 'yes' ? 'bg-yes-soft text-yes' : tone === 'no' ? 'bg-no-soft text-no' : 'bg-elevated text-text-2')}>
+      tone === 'yes' ? 'bg-yes text-on-yes' : tone === 'no' ? 'bg-no text-on-no' : 'bg-elevated text-text-2')}>
       {children}
     </span>
   )
@@ -95,12 +95,12 @@ export type OutcomeTone = Tone | 'blue' | 'cyan' | 'violet'
 
 /** Bar fill, glow, number and button colors per outcome tone. Buy is always colored, not only on hover. */
 export const TONES: Record<string, { fill: string; glow: string; num: string; btn: string }> = {
-  yes: { fill: 'bg-[linear-gradient(90deg,#07a94c,#14e36f)]', glow: 'rgb(20 227 111 / 0.7)', num: 'text-yes', btn: 'bg-yes/12 text-yes ring-yes/40 hover:bg-yes hover:text-[#03150d]' },
-  no: { fill: 'bg-[linear-gradient(90deg,#d0102a,#ff3d4f)]', glow: 'rgb(255 46 68 / 0.7)', num: 'text-no', btn: 'bg-no/12 text-no ring-no/40 hover:bg-no hover:text-[#1d0308]' },
-  blue: { fill: 'bg-[linear-gradient(90deg,#1f5fe0,#5ea2ff)]', glow: 'rgb(94 162 255 / 0.75)', num: 'text-brand', btn: 'bg-brand/12 text-brand ring-brand/40 hover:bg-brand hover:text-[#04112b]' },
-  cyan: { fill: 'bg-[linear-gradient(90deg,#0b97b8,#2ed3f0)]', glow: 'rgb(46 211 240 / 0.7)', num: 'text-cyan', btn: 'bg-cyan/12 text-cyan ring-cyan/40 hover:bg-cyan hover:text-[#021a20]' },
-  violet: { fill: 'bg-[linear-gradient(90deg,#6c4fe0,#a98bff)]', glow: 'rgb(169 139 255 / 0.7)', num: 'text-violet', btn: 'bg-violet/12 text-violet ring-violet/40 hover:bg-violet hover:text-[#120731]' },
-  neutral: { fill: 'bg-[linear-gradient(90deg,#1f5fe0,#5ea2ff)]', glow: 'rgb(94 162 255 / 0.75)', num: 'text-text', btn: 'bg-brand/12 text-brand ring-brand/40 hover:bg-brand hover:text-[#04112b]' },
+  yes: { fill: 'bg-[linear-gradient(90deg,#0bbf58,#18ec75)]', glow: 'rgb(24 236 117 / 0.8)', num: 'text-yes', btn: 'bg-yes text-on-yes shadow-[0_6px_16px_-6px_rgb(24_236_117/0.8)] hover:brightness-110' },
+  no: { fill: 'bg-[linear-gradient(90deg,#e0102e,#ff2e48)]', glow: 'rgb(255 46 72 / 0.8)', num: 'text-no', btn: 'bg-no text-on-no shadow-[0_6px_16px_-6px_rgb(255_46_72/0.8)] hover:brightness-110' },
+  blue: { fill: 'bg-[linear-gradient(90deg,#1f5fe0,#5ea2ff)]', glow: 'rgb(94 162 255 / 0.75)', num: 'text-brand', btn: 'bg-brand text-[#04112b] shadow-[0_6px_16px_-6px_rgb(94_162_255/0.8)] hover:brightness-110' },
+  cyan: { fill: 'bg-[linear-gradient(90deg,#0b97b8,#2ed3f0)]', glow: 'rgb(46 211 240 / 0.7)', num: 'text-cyan', btn: 'bg-cyan text-[#021a20] shadow-[0_6px_16px_-6px_rgb(46_211_240/0.8)] hover:brightness-110' },
+  violet: { fill: 'bg-[linear-gradient(90deg,#6c4fe0,#a98bff)]', glow: 'rgb(169 139 255 / 0.7)', num: 'text-violet', btn: 'bg-violet text-[#120731] shadow-[0_6px_16px_-6px_rgb(169_139_255/0.8)] hover:brightness-110' },
+  neutral: { fill: 'bg-[linear-gradient(90deg,#1f5fe0,#5ea2ff)]', glow: 'rgb(94 162 255 / 0.75)', num: 'text-text', btn: 'bg-brand text-[#04112b] shadow-[0_6px_16px_-6px_rgb(94_162_255/0.8)] hover:brightness-110' },
 }
 
 export function OutcomeRow({ label, pct, tone = 'neutral', onBuy, won, lost, closed, lead }: {
@@ -113,7 +113,7 @@ export function OutcomeRow({ label, pct, tone = 'neutral', onBuy, won, lost, clo
       <div className="min-w-0">
         <div className="flex items-center gap-2">
           <span className={clsx('min-w-0 break-words text-[14px] leading-snug', lead ? 'font-semibold text-text' : 'font-medium text-text-2')}>{label}</span>
-          {won && <span className="shrink-0 rounded bg-yes-soft px-1.5 text-[11px] font-semibold text-yes">Won</span>}
+          {won && <span className="shrink-0 rounded bg-yes px-1.5 text-[11px] font-bold text-on-yes">Won</span>}
         </div>
         <div className="prob-track mt-2 h-2 w-full overflow-hidden rounded-full" aria-hidden>
           <div className={clsx('prob-fill bar-in h-full rounded-full', t.fill)} style={{ width: `${Math.max(p, 2)}%`, ['--glow' as string]: t.glow }} />
@@ -123,7 +123,7 @@ export function OutcomeRow({ label, pct, tone = 'neutral', onBuy, won, lost, clo
       {onBuy && !closed ? (
         <button type="button" onClick={onBuy} aria-label={`Buy ${typeof label === 'string' ? label : 'this outcome'} at ${p} cents a share`}
           title="Price of one share in tUSD cents. A share pays 1 tUSD if this outcome happens."
-          className={clsx('num relative z-10 h-9 cursor-pointer rounded-lg text-[13px] font-bold ring-1 ring-inset transition-[background-color,color,transform] duration-150 active:scale-95', t.btn)}>
+          className={clsx('num relative z-10 h-9 cursor-pointer rounded-lg text-[13px] font-bold transition-[filter,transform] duration-150 active:scale-95', t.btn)}>
           Buy {p}¢
         </button>
       ) : (
