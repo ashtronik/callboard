@@ -32,6 +32,8 @@ pub const ORACLE_SETTLE_WINDOW: u64 = 12 * 60 * 60;
 const MAX_QUESTION: u32 = 200;
 const MAX_RULES: u32 = 1_200;
 const MAX_SOURCE: u32 = 300;
+const MAX_GROUP: u32 = 160;
+const MAX_IMAGE: u32 = 300;
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
@@ -143,6 +145,11 @@ pub struct Market {
     pub category: Symbol,
     pub rules: String,
     pub source: String,
+    /// Markets with the same non-empty group belong to one event, e.g. the
+    /// home / draw / away markets of a football match.
+    pub group: String,
+    /// Optional image URL (team crest, logo) shown by the app.
+    pub image: String,
     pub created_at: u64,
     pub close_time: u64,
     pub kind: Kind,
@@ -379,6 +386,8 @@ impl Callboard {
         category: Symbol,
         rules: String,
         source: String,
+        group: String,
+        image: String,
         close_time: u64,
         kind: Kind,
         seed: i128,
@@ -390,6 +399,8 @@ impl Callboard {
         check_len(&e, &question, MAX_QUESTION);
         check_len(&e, &rules, MAX_RULES);
         check_len(&e, &source, MAX_SOURCE);
+        check_len(&e, &group, MAX_GROUP);
+        check_len(&e, &image, MAX_IMAGE);
         if question.len() == 0 || close_time <= now + 60 || !(500..=9_500).contains(&yes_bps) {
             panic_with_error!(&e, Error::BadInput);
         }
@@ -421,6 +432,8 @@ impl Callboard {
             category: category.clone(),
             rules,
             source,
+            group,
+            image,
             created_at: now,
             close_time,
             kind,

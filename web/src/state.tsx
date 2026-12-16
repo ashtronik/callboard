@@ -51,6 +51,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (wallet) setBalance(await balanceOf(wallet.publicKey).catch(() => null))
   }, [wallet])
 
+  // A saved wallet with 0 tUSD (e.g. after a contract redeploy) gets its
+  // starter 1,000 tUSD once per session.
+  const [autoFauceted, setAutoFauceted] = useState(false)
+  useEffect(() => {
+    if (!wallet || balance !== 0n || autoFauceted) return
+    setAutoFauceted(true)
+    tusdToken(wallet).faucet({ to: wallet.publicKey })
+      .then((tx) => tx.signAndSend())
+      .then(() => balanceOf(wallet.publicKey).then(setBalance))
+      .catch(() => {})
+  }, [wallet, balance, autoFauceted])
+
   useEffect(() => {
     refresh()
     const t = setInterval(refresh, 12_000)

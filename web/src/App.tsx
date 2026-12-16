@@ -6,6 +6,7 @@ import { MarketPage } from './pages/MarketPage'
 import { Create } from './pages/Create'
 import { Portfolio } from './pages/Portfolio'
 import { Leaderboard } from './pages/Leaderboard'
+import { Sports } from './pages/Sports'
 import { config } from './lib/config'
 import { contractLink } from './lib/chain'
 
@@ -17,6 +18,7 @@ export default function App() {
         <main className="min-h-[70vh]">
           <Routes>
             <Route path="/" element={<Home />} />
+            <Route path="/sports" element={<Sports />} />
             <Route path="/m/:id" element={<MarketPage />} />
             <Route path="/create" element={<Create />} />
             <Route path="/portfolio" element={<Portfolio />} />

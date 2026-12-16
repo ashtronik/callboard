@@ -9,6 +9,7 @@
 // Env: KEEPER_SECRET (testnet secret key). Optional: DRY_RUN=1.
 import { readFileSync } from 'node:fs'
 import { Keypair, contract } from '@stellar/stellar-sdk'
+import { LEAGUES, crests, fixtures, marketsFor, matchGroup, resultFor } from './sports.mjs'
 
 const dep = JSON.parse(readFileSync(new URL('../deployments/testnet.json', import.meta.url)))
 const curated = JSON.parse(readFileSync(new URL('../markets/curated.json', import.meta.url)))
@@ -16,6 +17,10 @@ const DRY = process.env.DRY_RUN === '1'
 const UNIT = 10_000_000n
 const DEC14 = 100_000_000_000_000n
 const DAILY_FEEDS = ['BTC', 'ETH', 'XLM']
+// Open match markets this many days ahead, at most this many new markets per run.
+const HORIZON_DAYS = Number(process.env.HORIZON_DAYS ?? 7)
+const MAX_NEW = Number(process.env.MAX_NEW ?? 45)
+const MATCH_SEED = 300n
 
 if (!process.env.KEEPER_SECRET) throw new Error('KEEPER_SECRET is not set')
 const kp = Keypair.fromSecret(process.env.KEEPER_SECRET)
@@ -77,6 +82,7 @@ async function publishCurated(markets) {
     await ensureSeedBalance(BigInt(c.seed ?? 300) * UNIT)
     await send(`create curated: ${c.question}`, await cb.create_market({
       creator: kp.publicKey(), question: c.question, category: c.category, rules: c.rules, source: c.source,
+      group: c.group ?? '', image: c.image ?? '',
       close_time: BigInt(c.close_time), kind: { tag: 'Event', values: undefined },
       seed: BigInt(c.seed ?? 300) * UNIT, yes_bps: BigInt(c.yes_bps ?? 5000),
     }))
@@ -103,6 +109,7 @@ async function dailyPriceMarkets(markets) {
       category: 'Crypto',
       rules: `Resolves YES if the Reflector ${feed}/USD price for ${day} 20:00 UTC is above $${fmtUsd(strike)}, cross-checked with RedStone (refused if they differ by more than 1%). If no fresh price exists within 12 hours of close, the market resolves Invalid.`,
       source: 'https://reflector.network',
+      group: '', image: '',
       close_time: BigInt(close),
       kind: { tag: 'Price', values: [{ asset: feed, strike: BigInt(Math.round(strike * 1e6)) * (DEC14 / 1_000_000n), above: true }] },
       seed: 500n * UNIT, yes_bps: 5000n,
@@ -123,9 +130,70 @@ async function settleAndFinalize(markets) {
   }
 }
 
+/** Which outcome a match market is about, from its question pattern. */
+function matchOutcome(q) {
+  if (q.includes(' ends in a draw?')) return 'draw'
+  if (q.includes(' win at ')) return 'away'
+  return 'home' // "X win vs Y?" and NBA "X beat the Y?"
+}
+
+async function sportsMarkets(markets) {
+  const groups = new Set(markets.map((m) => m.group).filter(Boolean))
+  let created = 0
+  const horizon = now() + HORIZON_DAYS * 86400
+  // Soonest matches first, across all leagues.
+  const queue = []
+  for (const league of LEAGUES) {
+    let fx, crestOf
+    try { [fx, crestOf] = await Promise.all([fixtures(league), crests(league)]) } catch (e) { log('feed error', league.slug, e.message); continue }
+    for (const f of fx) if (f.kickoff > now() + 3600 && f.kickoff < horizon) queue.push({ league, f, crestOf })
+  }
+  queue.sort((a, b) => a.f.kickoff - b.f.kickoff)
+  for (const { league, f, crestOf } of queue) {
+    if (created >= MAX_NEW) break
+    if (groups.has(matchGroup(league, f))) continue
+    const ms = marketsFor(league, f, crestOf)
+    await ensureSeedBalance(MATCH_SEED * UNIT * BigInt(ms.length))
+    for (const m of ms) {
+      const id = await send(`create ${league.short} ${m.question}`, await cb.create_market({
+        creator: kp.publicKey(), question: m.question, category: 'Sports', rules: m.rules, source: m.source,
+        group: m.group, image: m.image, close_time: BigInt(m.close), kind: { tag: 'Event', values: undefined },
+        seed: MATCH_SEED * UNIT, yes_bps: BigInt(m.yes_bps),
+      }))
+      if (id !== null || DRY) created++
+    }
+  }
+  log(`sports: ${created} new markets (queue ${queue.length})`)
+}
+
+/** Propose results for finished matches (anyone can dispute within the window). */
+async function proposeSportsResults(markets) {
+  const cfg = (await cb.get_config()).result
+  const pending = markets.filter((m) => m.group && m.resolution.tag === 'Pending' && m.status.tag === 'Open' &&
+    Number(m.close_time) + 2.5 * 3600 < now())
+  if (!pending.length) return
+  const byLeague = new Map()
+  for (const league of LEAGUES) {
+    try { byLeague.set(league.short, { league, fx: await fixtures(league) }) } catch (e) { log('feed error', league.slug, e.message) }
+  }
+  for (const m of pending) {
+    const short = m.group.split('|')[0]
+    const entry = byLeague.get(short)
+    if (!entry) continue
+    const f = entry.fx.find((x) => matchGroup(entry.league, x) === m.group)
+    let outcome = f ? resultFor(matchOutcome(m.question), f) : null
+    if (!outcome && Number(m.close_time) + 48 * 3600 < now()) outcome = 'Invalid'
+    if (!outcome) continue
+    await ensureSeedBalance(cfg.bond)
+    await send(`propose #${m.id} ${outcome}`, await cb.propose({ proposer: kp.publicKey(), id: m.id, outcome: { tag: outcome, values: undefined } }))
+  }
+}
+
 const markets = await allMarkets()
 log(`markets on chain: ${markets.length}, keeper ${kp.publicKey()}`)
 await settleAndFinalize(markets)
+await proposeSportsResults(markets)
 await publishCurated(markets)
 await dailyPriceMarkets(markets)
+await sportsMarkets(markets)
 log('done')

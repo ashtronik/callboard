@@ -56,6 +56,12 @@
                   "string": "https://nimet.gov.ng"
                 },
                 {
+                  "string": ""
+                },
+                {
+                  "string": ""
+                },
+                {
                   "u64": "1800003600"
                 },
                 {
@@ -664,10 +670,26 @@
                   },
                   {
                     "key": {
+                      "symbol": "group"
+                    },
+                    "val": {
+                      "string": ""
+                    }
+                  },
+                  {
+                    "key": {
                       "symbol": "id"
                     },
                     "val": {
                       "u64": "1"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "image"
+                    },
+                    "val": {
+                      "string": ""
                     }
                   },
                   {

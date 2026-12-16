@@ -54,7 +54,7 @@ export function Create() {
     }
     const id = await run('Opening your market', 'Market is live. You earn 1% of every trade.', async (w) => {
       const sent = await (await callboard(w).create_market({
-        creator: w.publicKey, question: question.trim(), category, rules: finalRules, source: source.trim(),
+        creator: w.publicKey, question: question.trim(), category, rules: finalRules, source: source.trim(), group: '', image: '',
         close_time: BigInt(closeSec), kind, seed: seedUnits, yes_bps: BigInt(odds * 100),
       })).signAndSend()
       return { result: sent.result, hash: sent.sendTransactionResponse?.hash }

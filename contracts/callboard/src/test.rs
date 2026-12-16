@@ -103,6 +103,8 @@ fn event_market(t: &T, close_in: u64) -> u64 {
         &symbol_short!("World"),
         &s(&t.e, "YES if NiMet reports rain."),
         &s(&t.e, "https://nimet.gov.ng"),
+        &s(&t.e, ""),
+        &s(&t.e, ""),
         &(now + close_in),
         &Kind::Event,
         &(1_000 * U),
@@ -118,6 +120,8 @@ fn price_market(t: &T, close_in: u64, strike_usd: i128) -> u64 {
         &symbol_short!("Crypto"),
         &s(&t.e, "Reflector BTC/USD at close."),
         &s(&t.e, "https://reflector.network"),
+        &s(&t.e, ""),
+        &s(&t.e, ""),
         &(now + close_in),
         &Kind::Price(PriceSpec { asset: Symbol::new(&t.e, "BTC"), strike: strike_usd * DEC14, above: true }),
         &(1_000 * U),
@@ -178,22 +182,45 @@ fn bad_inputs_are_refused() {
     let t = setup();
     let now = t.e.ledger().timestamp();
     let too_small = t.cb.try_create_market(
-        &t.creator, &s(&t.e, "Q?"), &symbol_short!("World"), &s(&t.e, "r"), &s(&t.e, "src"),
+        &t.creator, &s(&t.e, "Q?"), &symbol_short!("World"), &s(&t.e, "r"), &s(&t.e, "src"), &s(&t.e, ""), &s(&t.e, ""),
         &(now + 3_600), &Kind::Event, &(10 * U), &5_000,
     );
     assert_eq!(too_small.unwrap_err().unwrap(), Error::SeedTooSmall.into());
     let bad_feed = t.cb.try_create_market(
-        &t.creator, &s(&t.e, "Q?"), &symbol_short!("Crypto"), &s(&t.e, "r"), &s(&t.e, "src"),
+        &t.creator, &s(&t.e, "Q?"), &symbol_short!("Crypto"), &s(&t.e, "r"), &s(&t.e, "src"), &s(&t.e, ""), &s(&t.e, ""),
         &(now + 3_600),
         &Kind::Price(PriceSpec { asset: Symbol::new(&t.e, "DOGE"), strike: DEC14, above: true }),
         &(1_000 * U), &5_000,
     );
     assert_eq!(bad_feed.unwrap_err().unwrap(), Error::UnknownFeed.into());
     let past = t.cb.try_create_market(
-        &t.creator, &s(&t.e, "Q?"), &symbol_short!("World"), &s(&t.e, "r"), &s(&t.e, "src"),
+        &t.creator, &s(&t.e, "Q?"), &symbol_short!("World"), &s(&t.e, "r"), &s(&t.e, "src"), &s(&t.e, ""), &s(&t.e, ""),
         &(now + 10), &Kind::Event, &(1_000 * U), &5_000,
     );
     assert_eq!(past.unwrap_err().unwrap(), Error::BadInput.into());
+}
+
+#[test]
+fn grouped_match_markets_keep_their_group() {
+    let t = setup();
+    let now = t.e.ledger().timestamp();
+    let g = s(&t.e, "EPL|2026-12-20|Arsenal|Man Utd");
+    let mut ids = std::vec::Vec::new();
+    for (q, odds) in [("Arsenal win?", 4_200), ("Draw?", 2_700), ("Man Utd win?", 3_100)] {
+        ids.push(t.cb.create_market(
+            &t.creator, &s(&t.e, q), &symbol_short!("Sports"), &s(&t.e, "Full time result."), &s(&t.e, "src"),
+            &g, &s(&t.e, "https://example.com/crest.png"), &(now + 3_600), &Kind::Event, &(300 * U), &odds,
+        ));
+    }
+    for id in ids {
+        assert_eq!(t.cb.get_market(&id).group, g);
+    }
+    let long = String::from_str(&t.e, &"x".repeat(200));
+    let r = t.cb.try_create_market(
+        &t.creator, &s(&t.e, "Q?"), &symbol_short!("Sports"), &s(&t.e, "r"), &s(&t.e, "src"),
+        &long, &s(&t.e, ""), &(now + 3_600), &Kind::Event, &(300 * U), &5_000,
+    );
+    assert_eq!(r.unwrap_err().unwrap(), Error::BadInput.into());
 }
 
 #[test]
@@ -201,7 +228,7 @@ fn opening_odds_are_respected() {
     let t = setup();
     let now = t.e.ledger().timestamp();
     let id = t.cb.create_market(
-        &t.creator, &s(&t.e, "Favourite wins?"), &symbol_short!("Sports"), &s(&t.e, "r"), &s(&t.e, "src"),
+        &t.creator, &s(&t.e, "Favourite wins?"), &symbol_short!("Sports"), &s(&t.e, "r"), &s(&t.e, "src"), &s(&t.e, ""), &s(&t.e, ""),
         &(now + 3_600), &Kind::Event, &(1_000 * U), &7_000,
     );
     assert!((t.cb.price_yes(&id) - 7_000).abs() <= 1);

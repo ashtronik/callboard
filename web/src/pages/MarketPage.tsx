@@ -11,7 +11,9 @@ import {
 import { config } from '../lib/config'
 import { cents, dateTime, shortAddr, timeLeft, toUnits, tusd } from '../lib/format'
 import { SplitFlap } from '../components/SplitFlap'
-import { categoryOf } from '../components/MarketCard'
+import { categoryOf, CATEGORY_COLOR } from '../components/MarketCard'
+import { Crest } from '../components/MatchCard'
+import { LEAGUES, groupEvents, outcomeKind } from '../lib/groups'
 
 type Position = { yes: bigint; no: bigint }
 
@@ -231,6 +233,43 @@ function Resolution({ m, position, onDone }: { m: Market; position: Position; on
   )
 }
 
+function MatchHeader({ m }: { m: Market }) {
+  const { markets } = useApp()
+  const ev = useMemo(() => groupEvents((markets ?? []).filter((x) => x.group === m.group))[0], [markets, m.group])
+  if (!ev) return null
+  const league = LEAGUES[ev.league]
+  const mine = outcomeKind(m)
+  const tabs = [
+    { k: 'home', label: `${ev.home} win`, mk: ev.homeMkt },
+    { k: 'draw', label: 'Draw', mk: ev.drawMkt },
+    { k: 'away', label: `${ev.away} win`, mk: ev.awayMkt },
+  ].filter((t) => t.mk)
+  return (
+    <section className="overflow-hidden rounded-2xl text-paper shadow-lg" style={{ background: `linear-gradient(135deg, ${league?.color ?? '#2f6bff'}, #171a45)` }}>
+      <div className="flex items-center justify-between px-5 pt-4 text-xs text-paper/80">
+        <span className="font-semibold">{league?.name ?? ev.league}</span>
+        <span>Kick-off {new Date(ev.kickoff * 1000).toLocaleString('en-US', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+      </div>
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-5 py-5">
+        <div className="flex items-center gap-3"><Crest src={ev.homeImg} name={ev.home} size={52} /><span className="display text-2xl md:text-3xl">{ev.home}</span></div>
+        <span className="text-sm text-paper/70">vs</span>
+        <div className="flex items-center justify-end gap-3"><span className="display text-right text-2xl md:text-3xl">{ev.away}</span><Crest src={ev.awayImg} name={ev.away} size={52} /></div>
+      </div>
+      {tabs.length > 1 && (
+        <nav className="grid border-t border-paper/15" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }} aria-label="Match outcomes">
+          {tabs.map((t) => (
+            <Link key={t.k} to={`/m/${t.mk!.id}`} aria-current={t.k === mine ? 'page' : undefined}
+              className={clsx('flex flex-col items-center py-3 text-sm', t.k === mine ? 'bg-paper/15 font-semibold' : 'text-paper/75 hover:bg-paper/10')}>
+              <span className="truncate">{t.label}</span>
+              <span className="num text-lg font-bold">{Math.round(priceYesBps(t.mk!) / 100)}%</span>
+            </Link>
+          ))}
+        </nav>
+      )}
+    </section>
+  )
+}
+
 export function MarketPage() {
   const { id } = useParams()
   const { wallet } = useApp()
@@ -263,12 +302,13 @@ export function MarketPage() {
       <div className="space-y-6">
         <div>
           <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-ink-soft">
-            <span className="rounded bg-paper px-1.5 py-0.5 font-medium text-ink ring-1 ring-line">{categoryOf(m)}</span>
+            <span className="rounded-full px-2 py-0.5 font-semibold text-paper" style={{ background: CATEGORY_COLOR[categoryOf(m)] ?? '#12153a' }}>{categoryOf(m)}</span>
             <span>Closes {dateTime(m.close_time)}</span>
             {!outcome && <span>({timeLeft(m.close_time)})</span>}
           </div>
           <h1 className="display text-3xl md:text-4xl">{m.question}</h1>
         </div>
+        {m.group && <MatchHeader m={m} />}
         <div className="flex flex-wrap items-center gap-6">
           <div className="flex items-center gap-3">
             <SplitFlap value={cents(p)} size="lg" />

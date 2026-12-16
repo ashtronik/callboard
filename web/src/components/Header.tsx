@@ -5,6 +5,7 @@ import { shortAddr, tusd } from '../lib/format'
 
 const nav = [
   { to: '/', label: 'Markets' },
+  { to: '/sports', label: 'Sports' },
   { to: '/create', label: 'Open a market' },
   { to: '/portfolio', label: 'Portfolio' },
   { to: '/leaderboard', label: 'Leaderboard' },
@@ -36,12 +37,13 @@ export function Header() {
               </button>
               <div className="rounded-md bg-paper px-3 py-1.5 text-sm ring-1 ring-line" title={wallet.publicKey}>
                 <span className="num font-semibold">{balance === null ? '…' : tusd(balance)}</span>
-                <span className="text-ink-soft"> tUSD · {shortAddr(wallet.publicKey)}</span>
+                <span className="text-ink-soft"> tUSD</span>
+                <span className="ml-2 hidden text-ink-soft sm:inline">{shortAddr(wallet.publicKey)}</span>
               </div>
             </>
           ) : (
             <button onClick={() => ensureWallet()} disabled={!!busy}
-              className="rounded-md bg-ink px-4 py-2 text-sm font-semibold text-paper hover:bg-ink/90 disabled:opacity-50">
+              className="rounded-full bg-gradient-to-r from-sports to-stellar px-4 py-2 text-sm font-semibold text-paper shadow-md hover:brightness-110 disabled:opacity-50">
               Start with 1,000 test dollars
             </button>
           )}
