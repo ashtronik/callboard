@@ -1,0 +1,89 @@
+// Callboard icon set: 24px line icons (1.8 stroke) plus a few filled marks.
+// Drawn here so the app needs no icon dependency.
+import type { ReactNode, SVGProps } from 'react'
+
+type P = SVGProps<SVGSVGElement> & { size?: number }
+
+function Svg({ size = 18, children, ...rest }: P & { children: ReactNode }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden {...rest}>
+      {children}
+    </svg>
+  )
+}
+
+export const IconMarkets = (p: P) => <Svg {...p}><path d="M3 3v18h18" /><path d="m7 14 4-4 3 3 5-6" /></Svg>
+export const IconBall = (p: P) => <Svg {...p}><circle cx="12" cy="12" r="9" /><path d="m12 7 4 3-1.5 4.5h-5L8 10z" /><path d="M12 3v4M16 10l4.5-1.5M14.5 14.5l2.5 4M9.5 14.5 7 18.5M8 10 3.5 8.5" /></Svg>
+export const IconPlus = (p: P) => <Svg {...p}><rect x="3" y="3" width="18" height="18" rx="5" /><path d="M12 8v8M8 12h8" /></Svg>
+export const IconWallet = (p: P) => <Svg {...p}><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H18a1 1 0 0 1 1 1v2" /><path d="M3 7.5v10A2.5 2.5 0 0 0 5.5 20H20a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H5.5A2.5 2.5 0 0 1 3 7.5Z" /><circle cx="16.5" cy="14.5" r="1.2" fill="currentColor" /></Svg>
+export const IconTrophy = (p: P) => <Svg {...p}><path d="M8 4h8v5a4 4 0 0 1-8 0z" /><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4" /><path d="M12 13v4M8.5 20h7M10 17h4" /></Svg>
+export const IconFlame = (p: P) => <Svg {...p}><path d="M12 21c-3.9 0-6.5-2.6-6.5-6.2 0-3.4 2.6-5.6 3.9-8.3.5 1.8 1.6 3 2.9 3.6.2-2.6 1.4-4.9 3.2-6.6.1 3.3 4 5.9 4 10 0 4.4-3.2 7.5-7.5 7.5Z" /></Svg>
+export const IconArrowRight = (p: P) => <Svg {...p}><path d="M5 12h14M13 6l6 6-6 6" /></Svg>
+export const IconChevronLeft = (p: P) => <Svg {...p}><path d="m15 6-6 6 6 6" /></Svg>
+export const IconChevronRight = (p: P) => <Svg {...p}><path d="m9 6 6 6-6 6" /></Svg>
+export const IconSpark = (p: P) => <Svg {...p}><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6" /></Svg>
+export const IconBallot = (p: P) => <Svg {...p}><path d="M4 13h16v7H4z" /><path d="m8 9 3 3 5-6" /><path d="M7 13V5h10v8" /></Svg>
+export const IconCoin = (p: P) => <Svg {...p}><circle cx="12" cy="12" r="9" /><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zM9.5 12h4.5a2 2 0 0 1 0 4H9.5zM9.5 8v8M11 6.5v1.5M11 16v1.5" /></Svg>
+export const IconChip = (p: P) => <Svg {...p}><rect x="6" y="6" width="12" height="12" rx="2" /><path d="M9.5 9.5h5v5h-5zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" /></Svg>
+export const IconDevice = (p: P) => <Svg {...p}><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></Svg>
+export const IconBriefcase = (p: P) => <Svg {...p}><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18" /></Svg>
+export const IconFilm = (p: P) => <Svg {...p}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4" /></Svg>
+export const IconGlobe = (p: P) => <Svg {...p}><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z" /></Svg>
+export const IconOrbit = (p: P) => <Svg {...p}><circle cx="12" cy="12" r="3" /><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-25 12 12)" /></Svg>
+export const IconGoogle = ({ size = 18 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
+    <path fill="#4285F4" d="M22.6 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h5.9a5 5 0 0 1-2.2 3.3v2.7h3.6c2.1-1.9 3.3-4.8 3.3-8Z" />
+    <path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.8c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.8A11 11 0 0 0 12 23Z" />
+    <path fill="#FBBC05" d="M5.8 14.1a6.6 6.6 0 0 1 0-4.2V7.1H2.1a11 11 0 0 0 0 9.8z" />
+    <path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2A11 11 0 0 0 2.1 7.1l3.7 2.8C6.7 7.3 9.1 5.4 12 5.4Z" />
+  </svg>
+)
+
+const CATEGORY_ICON: Record<string, (p: P) => ReactNode> = {
+  Politics: IconBallot, Sports: IconBall, Crypto: IconCoin, AI: IconChip, Technology: IconDevice, Tech: IconDevice,
+  Business: IconBriefcase, Culture: IconFilm, World: IconGlobe, Stellar: IconOrbit,
+}
+
+/** Tinted tile per category, so a card says what it is about at a glance. */
+const CATEGORY_TINT: Record<string, string> = {
+  Politics: 'bg-[#2a1f4d] text-[#b9a6ff]', Sports: 'bg-[#123a2c] text-[#6fe0a8]', Crypto: 'bg-[#3d2c0c] text-[#f6c25b]',
+  AI: 'bg-[#11314a] text-[#7cc8ff]', Technology: 'bg-[#1b2a52] text-[#8fb0ff]', Tech: 'bg-[#1b2a52] text-[#8fb0ff]',
+  Business: 'bg-[#26324a] text-[#c3d0e6]', Culture: 'bg-[#40172c] text-[#ff9ac3]', World: 'bg-[#0f3540] text-[#6ad8e8]',
+  Stellar: 'bg-[#172b4f] text-[#9cc2ff]',
+}
+
+export function CategoryIcon({ category, size = 36, img }: { category: string; size?: number; img?: string }) {
+  const Icon = CATEGORY_ICON[category] ?? IconMarkets
+  return (
+    <span className={`grid shrink-0 place-items-center rounded-xl ring-1 ring-white/5 ${CATEGORY_TINT[category] ?? 'bg-elevated text-text-2'}`} style={{ width: size, height: size }}>
+      {img ? <img src={img} alt="" className="object-contain" style={{ width: size * 0.62, height: size * 0.62 }} /> : <Icon size={Math.round(size * 0.5)} />}
+    </span>
+  )
+}
+
+/** Gold / silver / bronze trophy, filled, for ranks 1–3. */
+const METAL = [
+  { a: '#ffe58a', b: '#f0b429', c: '#a86b06', name: 'Gold' },
+  { a: '#f4f7fb', b: '#b9c3d1', c: '#6b778a', name: 'Silver' },
+  { a: '#ffc89a', b: '#d9844a', c: '#8a4a1f', name: 'Bronze' },
+]
+export function Trophy({ rank, size = 40 }: { rank: 1 | 2 | 3; size?: number }) {
+  const m = METAL[rank - 1]
+  const id = `metal-${rank}`
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" role="img" aria-label={`${m.name} trophy`}>
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor={m.a} /><stop offset="0.55" stopColor={m.b} /><stop offset="1" stopColor={m.c} />
+        </linearGradient>
+      </defs>
+      <path d="M14 8h20v10a10 10 0 0 1-20 0z" fill={`url(#${id})`} />
+      <path d="M14 11H8a7 7 0 0 0 7.5 8M34 11h6a7 7 0 0 1-7.5 8" fill="none" stroke={`url(#${id})`} strokeWidth="3" strokeLinecap="round" />
+      <path d="M21 27h6v7h-6z" fill={m.c} />
+      <path d="M15 34h18a2 2 0 0 1 2 2v4H13v-4a2 2 0 0 1 2-2Z" fill={`url(#${id})`} />
+      <path d="M19 12.5c1 0 1.5 6 4 8" fill="none" stroke="#fff" strokeOpacity=".55" strokeWidth="1.6" strokeLinecap="round" />
+      <text x="24" y="21" textAnchor="middle" fontSize="9" fontWeight="800" fill={m.c} fontFamily="Geist Variable, system-ui">{rank}</text>
+    </svg>
+  )
+}

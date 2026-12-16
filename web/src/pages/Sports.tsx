@@ -1,3 +1,4 @@
+import { ScrollRow } from '../components/ScrollRow'
 import { useMemo, useState } from 'react'
 import { useApp } from '../state'
 import { LEAGUES, groupEvents } from '../lib/groups'
@@ -63,14 +64,14 @@ export function Sports() {
 
       <div className="z-30 border-y border-border bg-bg/95 backdrop-blur md:sticky md:top-14">
         <Container className="flex flex-col gap-2 py-2.5 md:flex-row md:items-center md:gap-4">
-          <div className="no-scrollbar -mx-4 flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto px-4 md:mx-0 md:px-0" role="tablist" aria-label="League">
+          <ScrollRow label="Leagues" className="flex-1">
             {['All', ...Object.keys(LEAGUES)].map((k) => (
               <button key={k} role="tab" aria-selected={league === k} onClick={() => setLeague(k)} className={chip(league === k)}>
                 {k === 'All' ? 'All leagues' : LEAGUES[k].name}
                 {k !== 'All' && counts[k] ? <span className={chipCount(league === k)}>{counts[k]}</span> : null}
               </button>
             ))}
-          </div>
+          </ScrollRow>
           <div className="flex items-center gap-1.5 md:border-l md:border-border md:pl-4" role="tablist" aria-label="Match status">
             {PHASES.map((x) => (
               <button key={x.k} role="tab" aria-selected={phase === x.k} onClick={() => setPhase(x.k)} className={chip(phase === x.k)}>

@@ -4,6 +4,7 @@ import { fetchTrades, type TradeEvent } from '../lib/chain'
 import { config } from '../lib/config'
 import { shortAddr, tusd } from '../lib/format'
 import { PageTitle } from '../components/ui'
+import { Trophy } from '../components/icons'
 import deployment from '../../../deployments/testnet.json'
 
 
@@ -47,26 +48,33 @@ export function Leaderboard() {
       <PageTitle title="Leaderboard" sub="Creators earn 1% of every trade on the markets they open. Traders rank by volume." />
 
       {traders.length > 0 && (
-        <section aria-label="Top traders" className="grid gap-3 md:grid-cols-[1.4fr_1fr]">
-          <div className="rounded-2xl border border-brand/40 bg-surface p-5 md:p-6">
-            <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-brand">#1 trader · last 7 days</p>
-            <p className="mt-3 truncate text-[22px] font-semibold md:text-[26px]">{name(traders[0][0])}</p>
-            <div className="mt-4 flex flex-wrap gap-x-8 gap-y-3">
-              <div><p className="num text-[30px] font-bold leading-none tracking-[-0.02em]">{tusd(traders[0][1].volume, 0)}</p><p className="mt-1 text-[12px] text-text-2">tUSD traded</p></div>
-              <div><p className="num text-[30px] font-bold leading-none">{traders[0][1].count}</p><p className="mt-1 text-[12px] text-text-2">trades</p></div>
-              <div><p className="num text-[30px] font-bold leading-none">{share(traders[0][1].volume)}%</p><p className="mt-1 text-[12px] text-text-2">of all volume</p></div>
-            </div>
-          </div>
-          <div className="grid gap-3">
-            {[1, 2].map((i) => traders[i] && (
-              <div key={traders[i][0]} className="flex items-center justify-between gap-4 rounded-xl border border-border bg-card px-5 py-4">
-                <div className="flex min-w-0 items-center gap-4">
-                  <span className="num text-[22px] font-bold text-text-2">#{i + 1}</span>
-                  <div className="min-w-0"><p className="truncate font-semibold">{name(traders[i][0])}</p><p className="num text-[12px] text-text-2">{traders[i][1].count} trades · {share(traders[i][1].volume)}% of volume</p></div>
+        <section aria-label="Top three traders" className="panel-glow relative overflow-hidden rounded-3xl border border-border px-4 pb-0 pt-8 md:px-10">
+          <p className="text-center text-[12px] font-semibold uppercase tracking-[0.12em] text-text-2">Top traders · last 7 days</p>
+          <div className="mx-auto mt-6 grid max-w-[880px] grid-cols-3 items-end gap-2 md:gap-5">
+            {[1, 0, 2].map((i) => {
+              const t = traders[i]
+              if (!t) return <div key={`empty-${i}`} aria-hidden />
+              const rank = (i + 1) as 1 | 2 | 3
+              const style = [
+                { h: 'h-[150px] md:h-[190px]', ring: 'ring-[#f0b429]/60', glow: 'shadow-[0_-20px_60px_-20px_rgb(240_180_41/0.55)]', col: 'from-[#f0b429]/25', text: 'text-[#ffd666]' },
+                { h: 'h-[110px] md:h-[140px]', ring: 'ring-[#b9c3d1]/50', glow: 'shadow-[0_-20px_50px_-24px_rgb(185_195_209/0.45)]', col: 'from-[#b9c3d1]/20', text: 'text-[#dfe6ef]' },
+                { h: 'h-[90px] md:h-[110px]', ring: 'ring-[#d9844a]/55', glow: 'shadow-[0_-20px_50px_-24px_rgb(217_132_74/0.45)]', col: 'from-[#d9844a]/22', text: 'text-[#f3b07c]' },
+              ][i]
+              return (
+                <div key={t[0]} className="flex flex-col items-center text-center">
+                  <Trophy rank={rank} size={rank === 1 ? 64 : 48} />
+                  <span className={`mt-2 grid h-11 w-11 place-items-center rounded-full bg-elevated text-[13px] font-bold ring-2 md:h-14 md:w-14 md:text-[15px] ${style.ring} ${style.text}`}>
+                    {name(t[0]) === 'You' ? 'You' : t[0].slice(0, 2)}
+                  </span>
+                  <p className="mt-2 max-w-full truncate text-[13px] font-semibold md:text-[15px]">{name(t[0])}</p>
+                  <p className="num text-[15px] font-bold md:text-[20px]">{tusd(t[1].volume, 0)} <span className="text-[11px] font-medium text-text-2">tUSD</span></p>
+                  <p className="num text-[11px] text-text-2 md:text-[12px]">{t[1].count} trades · {share(t[1].volume)}%</p>
+                  <div className={`mt-3 w-full rounded-t-xl border border-b-0 border-white/10 bg-gradient-to-b to-transparent ${style.col} ${style.h} ${style.glow} flex items-start justify-center pt-3`}>
+                    <span className={`num text-[30px] font-black md:text-[44px] ${style.text}`}>{rank}</span>
+                  </div>
                 </div>
-                <p className="num shrink-0 text-[18px] font-semibold">{tusd(traders[i][1].volume, 0)}</p>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </section>
       )}
@@ -98,7 +106,7 @@ function Board({ title, sub, rows, empty, digits = 0 }: { title: string; sub: st
           <li key={r.key} className="px-5 py-3">
             <div className="flex items-center justify-between gap-3 text-[14px]">
               <span className="flex min-w-0 items-center gap-3">
-                <span className={`num w-6 shrink-0 font-semibold ${i < 3 ? 'text-text' : 'text-text-2'}`}>{i + 1}</span>
+                {i < 3 ? <span className="w-6 shrink-0"><Trophy rank={(i + 1) as 1 | 2 | 3} size={24} /></span> : <span className="num w-6 shrink-0 text-center font-semibold text-text-2">{i + 1}</span>}
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{r.who}</span>
                   <span className="block truncate text-[12px] text-text-2">{r.detail}</span>

@@ -4,15 +4,22 @@ import clsx from 'clsx'
 import { useApp } from '../state'
 import { shortAddr, tusd } from '../lib/format'
 import { Logo } from './Logo'
-import { Container, buttonPrimary, chip, inputBase } from './ui'
+import { Container, buttonPrimary, inputBase } from './ui'
+import { IconBall, IconMarkets, IconPlus, IconTrophy, IconWallet } from './icons'
 
 const nav = [
-  { to: '/', label: 'Markets' },
-  { to: '/sports', label: 'Sports' },
-  { to: '/create', label: 'Create' },
-  { to: '/portfolio', label: 'Portfolio' },
-  { to: '/leaderboard', label: 'Leaderboard' },
+  { to: '/', label: 'Markets', Icon: IconMarkets },
+  { to: '/sports', label: 'Sports', Icon: IconBall },
+  { to: '/create', label: 'Create', Icon: IconPlus },
+  { to: '/portfolio', label: 'Portfolio', Icon: IconWallet },
+  { to: '/leaderboard', label: 'Leaderboard', Icon: IconTrophy },
 ]
+
+/** Desktop nav item: icon + label; the current page is a filled blue pill. */
+const navItem = ({ isActive }: { isActive: boolean }) => clsx(
+  'group inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-lg px-3 text-[14px] font-medium transition-colors',
+  isActive ? 'bg-brand-strong/20 text-white ring-1 ring-inset ring-brand/40' : 'text-text-2 hover:bg-elevated hover:text-text',
+)
 
 function AccountChip() {
   const { me, tradingWith, address, balance, meLoading, openSignIn } = useApp()
@@ -42,7 +49,7 @@ function Search() {
   const [params] = useSearchParams()
   const [q, setQ] = useState(params.get('q') ?? '')
   return (
-    <form role="search" className="hidden lg:block" onSubmit={(e) => { e.preventDefault(); nav(q.trim() ? `/?q=${encodeURIComponent(q.trim())}` : '/') }}>
+    <form role="search" className="hidden xl:block" onSubmit={(e) => { e.preventDefault(); nav(q.trim() ? `/?q=${encodeURIComponent(q.trim())}` : '/') }}>
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search markets" aria-label="Search markets"
         className={clsx(inputBase, 'h-9 w-56 py-0 text-[13px]')} />
     </form>
@@ -51,14 +58,13 @@ function Search() {
 
 export function Header() {
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-surface/95 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-border/80 bg-bg/80 backdrop-blur-xl">
       <Container className="flex h-14 items-center gap-3 lg:gap-6">
         <Link to="/" aria-label="Callboard home"><Logo /></Link>
         <nav className="hidden items-center gap-0.5 md:flex lg:gap-1" aria-label="Main">
-          {nav.map((n) => (
-            <NavLink key={n.to} to={n.to} end={n.to === '/'}
-              className={({ isActive }) => chip(isActive)}>
-              {n.label}
+          {nav.map(({ to, label, Icon }) => (
+            <NavLink key={to} to={to} end={to === '/'} className={navItem}>
+              {({ isActive }) => <><Icon size={16} className={clsx('hidden lg:block', isActive ? 'text-brand' : 'text-muted group-hover:text-text-2')} />{label}</>}
             </NavLink>
           ))}
         </nav>
@@ -67,11 +73,11 @@ export function Header() {
           <AccountChip />
         </div>
       </Container>
-      <nav className="flex justify-between gap-0.5 px-2 pb-2 md:hidden" aria-label="Main mobile">
-        {nav.map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.to === '/'}
-            className={({ isActive }) => clsx('inline-flex h-9 items-center whitespace-nowrap rounded-full border px-2 text-[12.5px] font-medium transition-colors', isActive ? 'border-brand/25 bg-brand-soft text-brand' : 'border-transparent text-text-2')}>
-            {n.label}
+      <nav className="grid grid-cols-5 gap-1 px-2 pb-2 md:hidden" aria-label="Main mobile">
+        {nav.map(({ to, label, Icon }) => (
+          <NavLink key={to} to={to} end={to === '/'}
+            className={({ isActive }) => clsx('flex flex-col items-center justify-center gap-0.5 rounded-lg py-1.5 text-[11px] font-medium transition-colors', isActive ? 'bg-brand-strong/20 text-white ring-1 ring-inset ring-brand/40' : 'text-text-2')}>
+            {({ isActive }) => <><Icon size={18} className={isActive ? 'text-brand' : 'text-muted'} />{label}</>}
           </NavLink>
         ))}
       </nav>

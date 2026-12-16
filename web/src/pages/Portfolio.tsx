@@ -2,22 +2,11 @@ import { displayQuestion } from '../lib/groups'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useApp } from '../state'
-import { callboard, fetchTrades, outcomeOf, priceYesBps, type Market } from '../lib/chain'
+import { callboard, outcomeOf, priceYesBps, type Market } from '../lib/chain'
+import { usePositions, useRecentTrades, valueOf } from '../lib/recent'
 import { tusd } from '../lib/format'
 import { crestFor, outcomeKind } from '../lib/groups'
 import { PageTitle, buttonPrimary } from '../components/ui'
-
-interface Row { m: Market; yes: bigint; no: bigint; paid: bigint; received: bigint }
-
-/** What a position is worth now: payout if resolved, otherwise shares × current price. */
-function valueOf(r: Row): bigint {
-  const o = outcomeOf(r.m)
-  if (o === 'Yes') return r.yes
-  if (o === 'No') return r.no
-  if (o === 'Invalid') return (r.yes + r.no) / 2n
-  const p = BigInt(priceYesBps(r.m))
-  return (r.yes * p + r.no * (10000n - p)) / 10000n
-}
 
 function crestOf(m: Market) {
   if (!m.group) return ''
@@ -28,33 +17,14 @@ function crestOf(m: Market) {
 
 export function Portfolio() {
   const { address, markets, balance, openSignIn, run, busy } = useApp()
-  const [rows, setRows] = useState<Row[] | null>(null)
+  const all = useRecentTrades(markets)
+  const rows = usePositions(address, markets, all)
   const [stats, setStats] = useState<{ markets: number; earned: bigint; claimable: bigint } | null>(null)
 
   useEffect(() => {
-    if (!address || !markets) return
+    if (!address) return
     let alive = true
-    const cb = callboard()
-    const since = Math.min(...markets.map((m) => Number(m.created_at)))
-    // Only markets this wallet traded or created can hold its shares.
-    fetchTrades(undefined, since).then((trades) => {
-      const flows = new Map<string, { paid: bigint; received: bigint }>()
-      for (const t of trades) {
-        if (t.trader !== address) continue
-        const f = flows.get(String(t.id)) ?? { paid: 0n, received: 0n }
-        if (t.buy) f.paid += t.amount; else f.received += t.amount
-        flows.set(String(t.id), f)
-      }
-      const ids = new Set(flows.keys())
-      for (const m of markets) if (m.creator === address) ids.add(String(m.id))
-      return Promise.all(markets.filter((m) => ids.has(String(m.id))).map(async (m) => {
-        const p = (await cb.position({ id: m.id, user: address })).result
-        const f = flows.get(String(m.id)) ?? { paid: 0n, received: 0n }
-        return { m, yes: p.yes, no: p.no, ...f }
-      }))
-    }).then((all) => { if (alive) setRows(all.filter((r) => r.yes > 0n || r.no > 0n)) })
-      .catch(() => { if (alive) setRows([]) })
-    cb.creator_stats({ creator: address }).then((t) => { if (alive) setStats(t.result) })
+    callboard().creator_stats({ creator: address }).then((t) => { if (alive) setStats(t.result) })
     return () => { alive = false }
   }, [address, markets])
 

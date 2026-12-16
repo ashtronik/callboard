@@ -4,9 +4,9 @@
 /*
  * Callboard design tokens. Deep slate/navy foundation in layers (bg →
  * surface → card → elevated), one blue accent with a job (primary action,
- * active nav, selected filters, featured, charts, focus), and restrained
- * green/red that only mean YES/NO. Flat colors: no gradients, no glow.
- * Text colors meet WCAG AA on every surface they sit on.
+ * active nav, selected filters, featured, charts, focus), and green/red that
+ * only mean YES/NO. Depth comes from light, not decoration: a soft top sheen
+ * on cards, blue light behind featured areas. Text meets WCAG AA.
  */
 @theme {
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
@@ -61,7 +61,51 @@ html {
 body {
   font-size: 15px;
   line-height: 1.5;
+  /* Blue light falling from the top of the page. */
+  background:
+    radial-gradient(1100px 520px at 78% -8%, rgb(47 111 232 / 0.16), transparent 62%),
+    radial-gradient(800px 420px at 0% 0%, rgb(56 189 248 / 0.06), transparent 60%),
+    var(--color-bg);
+  background-attachment: fixed;
 }
+
+/* Every card catches a little light at the top edge and sits on a shadow. */
+.bg-card {
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.035), rgb(255 255 255 / 0) 42%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 12px 32px -18px rgb(0 0 0 / 0.7);
+}
+
+/* Featured panels: blue light in one corner. */
+.panel-glow {
+  background:
+    radial-gradient(520px 260px at 100% 0%, rgb(47 111 232 / 0.22), transparent 70%),
+    linear-gradient(180deg, rgb(255 255 255 / 0.04), rgb(255 255 255 / 0) 45%),
+    var(--color-surface);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 20px 48px -24px rgb(0 0 0 / 0.8);
+}
+
+/* A word set in light blue, for headlines. */
+.text-accent {
+  background: linear-gradient(92deg, #9cc2ff 0%, #4f8cff 55%, #38bdf8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Cards that respond to the pointer. */
+.lift {
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+.lift:hover {
+  transform: translateY(-2px);
+  border-color: rgb(106 163 255 / 0.45);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 18px 40px -18px rgb(47 111 232 / 0.45);
+}
+
+/* Horizontal rows that scroll: fade the edge that has more content. */
+.fade-right { mask-image: linear-gradient(90deg, #000 85%, transparent); }
+.fade-left { mask-image: linear-gradient(90deg, transparent, #000 15%); }
+.fade-both { mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
 
 .display {
   font-weight: 700;
