@@ -33,16 +33,30 @@ const tusd = await contract.Client.from({ ...base, contractId: dep.tusd })
 const now = () => Math.floor(Date.now() / 1000)
 const log = (...a) => console.log(new Date().toISOString(), ...a)
 
-async function send(label, tx) {
+/**
+ * Sends a contract call. `tx` may be a built transaction or a function that
+ * builds one; a builder is retried (rebuilt and re-simulated) when the
+ * network rejects it because state changed after simulation, e.g. another
+ * account created a market and took the next market id.
+ */
+async function send(label, tx, tries = 3) {
   if (DRY) { log('[dry-run]', label); return null }
-  try {
-    const sent = await tx.signAndSend()
-    log('ok', label, sent.sendTransactionResponse?.hash ?? '')
-    return sent.result
-  } catch (e) {
-    log('fail', label, String(e.message ?? e).split('\n')[0].slice(0, 200))
-    return null
+  for (let i = 0; i < tries; i++) {
+    try {
+      const built = typeof tx === 'function' ? await tx() : tx
+      const sent = await built.signAndSend()
+      log('ok', label, sent.sendTransactionResponse?.hash ?? '')
+      return sent.result ?? true
+    } catch (e) {
+      const msg = String(e.message ?? e).split('\n')[0].slice(0, 200)
+      if (typeof tx !== 'function' || msg.includes('Error(Contract') || i === tries - 1) {
+        log('fail', label, msg)
+        return null
+      }
+      await new Promise((res) => setTimeout(res, 2000))
+    }
   }
+  return null
 }
 
 async function allMarkets() {
@@ -83,7 +97,7 @@ async function publishCurated(markets) {
     if (existing.has(c.question)) continue
     if (c.close_time <= now() + 3600) continue
     await ensureSeedBalance(BigInt(c.seed ?? 2000) * UNIT)
-    await send(`create curated: ${c.question}`, await cb.create_market({
+    await send(`create curated: ${c.question}`, () => cb.create_market({
       creator: kp.publicKey(), question: c.question, category: c.category, rules: c.rules, source: c.source,
       group: c.group ?? '', image: c.image ?? '',
       close_time: BigInt(c.close_time), kind: { tag: 'Event', values: undefined },
@@ -106,7 +120,7 @@ async function dailyPriceMarkets(markets) {
     const close = Math.floor(d.getTime() / 1000)
     const day = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
     await ensureSeedBalance(PRICE_SEED * UNIT)
-    await send(`create daily ${feed}`, await cb.create_market({
+    await send(`create daily ${feed}`, () => cb.create_market({
       creator: kp.publicKey(),
       question: `${feed} above $${fmtUsd(strike)} on ${day} at 20:00 UTC?`,
       category: 'Crypto',
@@ -143,7 +157,7 @@ async function yearEndLadders(markets) {
       // Opening odds lean with distance from today's price.
       const yes = Math.max(1500, Math.min(8500, Math.round(5000 - st * 12000)))
       await ensureSeedBalance(PRICE_SEED * UNIT)
-      await send(`create ladder ${question}`, await cb.create_market({
+      await send(`create ladder ${question}`, () => cb.create_market({
         creator: kp.publicKey(), question, category: sp.category,
         rules: `Resolves YES if the Reflector ${sp.feed}/USD price for Dec 31, 2026 20:00 UTC is above $${fmtUsd(strike)}, cross-checked with RedStone (refused if they differ by more than 1%). If no fresh price exists within 12 hours of close, the market resolves Invalid.`,
         source: 'https://reflector.network', group: '', image: '', close_time: BigInt(close),
@@ -155,7 +169,7 @@ async function yearEndLadders(markets) {
   const depeg = 'USDC below $0.995 on Dec 31 at 20:00 UTC?'
   if (!existing.has(depeg)) {
     await ensureSeedBalance(PRICE_SEED * UNIT)
-    await send(`create ${depeg}`, await cb.create_market({
+    await send(`create ${depeg}`, () => cb.create_market({
       creator: kp.publicKey(), question: depeg, category: 'Stellar',
       rules: 'Resolves YES if the Reflector USDC/USD price for Dec 31, 2026 20:00 UTC is below $0.995 (a depeg), cross-checked with RedStone. If no fresh price exists within 12 hours of close, the market resolves Invalid.',
       source: 'https://reflector.network', group: '', image: '', close_time: BigInt(close),
@@ -186,7 +200,7 @@ function matchOutcome(q) {
 }
 
 async function sportsMarkets(markets) {
-  const groups = new Set(markets.map((m) => m.group).filter(Boolean))
+  const questions = new Set(markets.map((m) => m.question))
   let created = 0
   const horizon = now() + HORIZON_DAYS * 86400
   // Soonest matches first, across all leagues.
@@ -199,15 +213,17 @@ async function sportsMarkets(markets) {
   queue.sort((a, b) => a.f.kickoff - b.f.kickoff)
   for (const { league, f, crestOf } of queue) {
     if (created >= MAX_NEW) break
-    if (groups.has(matchGroup(league, f))) continue
-    const ms = marketsFor(league, f, crestOf)
+    // Per-market check, so a match missing one of its markets gets it next run.
+    const ms = marketsFor(league, f, crestOf).filter((m) => !questions.has(m.question))
+    if (!ms.length) continue
     await ensureSeedBalance(MATCH_SEED * UNIT * BigInt(ms.length))
     for (const m of ms) {
-      const id = await send(`create ${league.short} ${m.question}`, await cb.create_market({
+      const id = await send(`create ${league.short} ${m.question}`, () => cb.create_market({
         creator: kp.publicKey(), question: m.question, category: 'Sports', rules: m.rules, source: m.source,
         group: m.group, image: m.image, close_time: BigInt(m.close), kind: { tag: 'Event', values: undefined },
         seed: MATCH_SEED * UNIT, yes_bps: BigInt(m.yes_bps),
       }))
+      if (id !== null) questions.add(m.question)
       if (id !== null || DRY) created++
     }
   }
