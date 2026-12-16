@@ -11,3 +11,6 @@ dist/
 !.env.example
 .DS_Store
 .vercel
+
+# keeper odds snapshots (kept in the GitHub Actions cache)
+keeper/.cache/
