@@ -23,6 +23,16 @@ export async function dailyCloses(asset, fetchImpl = fetch) {
   return { closes: rows.slice(-91).map((x) => Number(x[4])), source: 'Kraken daily closes (90 days)' }
 }
 
+/** Latest USD price from CoinGecko (used by the web API; the keeper uses Reflector). */
+export async function spotPrice(asset, fetchImpl = fetch) {
+  const id = COINGECKO_ID[asset]
+  const r = await fetchImpl(`https://api.coingecko.com/api/v3/simple/price?ids=${id}&vs_currencies=usd`)
+  if (!r.ok) throw new Error(`coingecko price ${asset} → ${r.status}`)
+  const v = (await r.json())[id]?.usd
+  if (!(v > 0)) throw new Error(`no price for ${asset}`)
+  return v
+}
+
 /** Annualized volatility of daily log returns (crypto trades every day). */
 export function annualVol(closes) {
   const r = []

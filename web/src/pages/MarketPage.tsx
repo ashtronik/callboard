@@ -9,7 +9,8 @@ import {
   type Market, type TradeEvent,
 } from '../lib/chain'
 import { config } from '../lib/config'
-import { cents, dateTime, shortAddr, timeLeft, tusd } from '../lib/format'
+import { cents, dateTime, humanRules, shortAddr, timeLeft, tusd } from '../lib/format'
+import { EstimatePanel } from '../components/EstimatePanel'
 import { buttonPrimary, buttonSmall } from '../components/ui'
 import { TradePanel } from '../components/TradePanel'
 import type { ActionArgs, ActionName } from '../lib/actions'
@@ -285,12 +286,13 @@ export function MarketPage() {
             <div><dt className="text-text-2">Liquidity</dt><dd className="num font-semibold">{tusd(m.collateral, 0)} tUSD</dd></div>
           </dl>
         </section>
+        <EstimatePanel m={m} />
         <OracleStrip m={m} settlement={settlement} />
         <div className="rounded-xl border border-border bg-card p-4 "><PriceChart m={m} trades={trades} openingBps={opening} /></div>
         <Resolution m={m} position={position} onDone={load} />
         <section className="rounded-xl border border-border bg-card p-4 ">
           <h2 className="mb-2 font-semibold">Rules</h2>
-          {m.rules ? <p className="whitespace-pre-line text-sm leading-relaxed">{m.rules}</p> : <div className="space-y-2" aria-label="Loading rules"><div className="h-3 w-full animate-pulse rounded bg-chalk" /><div className="h-3 w-4/5 animate-pulse rounded bg-chalk" /></div>}
+          {m.rules ? <p className="whitespace-pre-line text-sm leading-relaxed">{humanRules(m.rules)}</p> : <div className="space-y-2" aria-label="Loading rules"><div className="h-3 w-full animate-pulse rounded bg-chalk" /><div className="h-3 w-4/5 animate-pulse rounded bg-chalk" /></div>}
           {m.source && <p className="mt-2 text-sm">Resolution source: <a className="underline" href={m.source} target="_blank" rel="noreferrer">{m.source}</a></p>}
           <p className="mt-2 text-xs text-ink-soft">
             {m.kind.tag === 'Price' ? 'Settles automatically from Reflector with a RedStone cross-check.' : 'Resolved by proposal, dispute window, and council ruling on disputes.'}{' '}

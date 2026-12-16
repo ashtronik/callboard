@@ -4,14 +4,9 @@
 // the keeper only uses them to open markets and to *propose* results, which
 // anyone can dispute on chain.
 import { norm } from '../estimate/teams.mjs'
+import { LEAGUES, fetchResults, outcomeOf, parseGroup, previousSlug } from '../estimate/leagues.mjs'
 
-export const LEAGUES = [
-  { slug: 'epl-2026', name: 'Premier League', short: 'EPL', sport: 'soccer', espn: 'soccer/eng.1' },
-  { slug: 'la-liga-2026', name: 'La Liga', short: 'LaLiga', sport: 'soccer', espn: 'soccer/esp.1' },
-  { slug: 'serie-a-2026', name: 'Serie A', short: 'SerieA', sport: 'soccer', espn: 'soccer/ita.1' },
-  { slug: 'bundesliga-2026', name: 'Bundesliga', short: 'BL', sport: 'soccer', espn: 'soccer/ger.1' },
-  { slug: 'nba-2026', name: 'NBA', short: 'NBA', sport: 'basketball', espn: 'basketball/nba' },
-]
+export { LEAGUES, outcomeOf, parseGroup, previousSlug }
 
 export const resultsUrl = (slug) => `https://fixturedownload.com/results/${slug}`
 
@@ -39,20 +34,8 @@ export async function crests(league) {
   }
 }
 
-/** Last season's feed slug, e.g. epl-2026 → epl-2025. */
-export const previousSlug = (slug) => slug.replace(/(\d{4})$/, (y) => String(Number(y) - 1))
-
-/** Fixtures of a league as { home, away, kickoff (unix s), homeScore, awayScore }. */
-export async function fixtures(league, slug = league.slug) {
-  const rows = await json(`https://fixturedownload.com/feed/json/${slug}`)
-  return rows.map((r) => ({
-    home: r.HomeTeam,
-    away: r.AwayTeam,
-    kickoff: Math.floor(Date.parse(r.DateUtc.replace(' ', 'T')) / 1000),
-    homeScore: r.HomeTeamScore,
-    awayScore: r.AwayTeamScore,
-  }))
-}
+/** Fixtures of a league (this season by default) as { home, away, kickoff, homeScore, awayScore }. */
+export const fixtures = (league, slug = league.slug) => fetchResults(slug)
 
 /** Group key shared by every market of one match. */
 export function matchGroup(league, f) {
@@ -60,10 +43,6 @@ export function matchGroup(league, f) {
   return `${league.short}|${day}|${f.home}|${f.away}`
 }
 
-export function parseGroup(g) {
-  const [short, day, home, away] = g.split('|')
-  return { short, day, home, away }
-}
 
 /**
  * Markets to open for a fixture. Football: home / draw / away; basketball: one
@@ -100,19 +79,6 @@ export function questionFor(outcome, f, league) {
   if (league.sport === 'basketball') return `Will the ${f.home} beat the ${f.away}?`
   if (outcome === 'draw') return `Will ${f.home} vs ${f.away} end in a draw?`
   return outcome === 'home' ? `Will ${f.home} beat ${f.away}?` : `Will ${f.away} beat ${f.home}?`
-}
-
-/**
- * Which outcome a match market is about. Understands the current wording and
- * the older one ("X win vs Y?", "Y win at X?", "X vs Y ends in a draw?",
- * "X beat the Y?"), so markets opened before the change still settle.
- */
-export function outcomeOf(question, group) {
-  if (/ ends? in a draw\?$/.test(question)) return 'draw'
-  if (question.includes(' win at ')) return 'away'
-  const away = group ? parseGroup(group).away : null
-  if (away && question.startsWith(`Will ${away} beat `)) return 'away'
-  return 'home'
 }
 
 /** Outcome for one market of a finished match, or null if no result yet. */

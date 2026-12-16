@@ -10,7 +10,8 @@ import { probAbove, sigmas } from './price.mjs'
 
 export { norm, sameTeam } from './teams.mjs'
 export { fetchLeagueOdds, ODDS_SPORT } from './odds.mjs'
-export { dailyCloses, annualVol } from './price.mjs'
+export { dailyCloses, annualVol, spotPrice } from './price.mjs'
+export { LEAGUES, leagueData, previousSlug, parseGroup, outcomeOf } from './leagues.mjs'
 
 const pct = (x) => `${Math.round(x * 100)}%`
 const ord = (n) => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th')
