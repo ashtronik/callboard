@@ -1,0 +1,74 @@
+[
+ {
+  "question": "Will The Odyssey win Best Motion Picture – Drama at the 2027 Golden Globes?",
+  "category": "Culture",
+  "rules": "Resolves YES if The Odyssey is announced as the winner of Best Motion Picture – Drama at the 84th Golden Globes (scheduled for January 10, 2027). Resolves NO if any other nominee wins. If the ceremony or category is postponed past January 31, 2027, the market resolves Invalid. Nominees per the Dec 7, 2026 announcement: All of a Sudden, Club Kid, Fjord, La Bola Negra, The Odyssey, Possible Love.",
+  "source": "https://goldenglobes.com/nominations/2027",
+  "close_time": 1799622000,
+  "seed": 2000,
+  "yes_bps": 3400
+ },
+ {
+  "question": "Will La Bola Negra win Best Motion Picture – Drama at the 2027 Golden Globes?",
+  "category": "Culture",
+  "rules": "Resolves YES if La Bola Negra is announced as the winner of Best Motion Picture – Drama at the 84th Golden Globes (scheduled for January 10, 2027). Resolves NO if any other nominee wins. If the ceremony or category is postponed past January 31, 2027, the market resolves Invalid. Nominees per the Dec 7, 2026 announcement: All of a Sudden, Club Kid, Fjord, La Bola Negra, The Odyssey, Possible Love.",
+  "source": "https://goldenglobes.com/nominations/2027",
+  "close_time": 1799622000,
+  "seed": 2000,
+  "yes_bps": 2000
+ },
+ {
+  "question": "Will Club Kid win Best Motion Picture – Drama at the 2027 Golden Globes?",
+  "category": "Culture",
+  "rules": "Resolves YES if Club Kid is announced as the winner of Best Motion Picture – Drama at the 84th Golden Globes (scheduled for January 10, 2027). Resolves NO if any other nominee wins. If the ceremony or category is postponed past January 31, 2027, the market resolves Invalid. Nominees per the Dec 7, 2026 announcement: All of a Sudden, Club Kid, Fjord, La Bola Negra, The Odyssey, Possible Love.",
+  "source": "https://goldenglobes.com/nominations/2027",
+  "close_time": 1799622000,
+  "seed": 2000,
+  "yes_bps": 1300
+ },
+ {
+  "question": "Will All of a Sudden win Best Motion Picture – Drama at the 2027 Golden Globes?",
+  "category": "Culture",
+  "rules": "Resolves YES if All of a Sudden is announced as the winner of Best Motion Picture – Drama at the 84th Golden Globes (scheduled for January 10, 2027). Resolves NO if any other nominee wins. If the ceremony or category is postponed past January 31, 2027, the market resolves Invalid. Nominees per the Dec 7, 2026 announcement: All of a Sudden, Club Kid, Fjord, La Bola Negra, The Odyssey, Possible Love.",
+  "source": "https://goldenglobes.com/nominations/2027",
+  "close_time": 1799622000,
+  "seed": 2000,
+  "yes_bps": 1100
+ },
+ {
+  "question": "Will Fjord win Best Motion Picture – Drama at the 2027 Golden Globes?",
+  "category": "Culture",
+  "rules": "Resolves YES if Fjord is announced as the winner of Best Motion Picture – Drama at the 84th Golden Globes (scheduled for January 10, 2027). Resolves NO if any other nominee wins. If the ceremony or category is postponed past January 31, 2027, the market resolves Invalid. Nominees per the Dec 7, 2026 announcement: All of a Sudden, Club Kid, Fjord, La Bola Negra, The Odyssey, Possible Love.",
+  "source": "https://goldenglobes.com/nominations/2027",
+  "close_time": 1799622000,
+  "seed": 2000,
+  "yes_bps": 1100
+ },
+ {
+  "question": "Will Possible Love win Best Motion Picture – Drama at the 2027 Golden Globes?",
+  "category": "Culture",
+  "rules": "Resolves YES if Possible Love is announced as the winner of Best Motion Picture – Drama at the 84th Golden Globes (scheduled for January 10, 2027). Resolves NO if any other nominee wins. If the ceremony or category is postponed past January 31, 2027, the market resolves Invalid. Nominees per the Dec 7, 2026 announcement: All of a Sudden, Club Kid, Fjord, La Bola Negra, The Odyssey, Possible Love.",
+  "source": "https://goldenglobes.com/nominations/2027",
+  "close_time": 1799622000,
+  "seed": 2000,
+  "yes_bps": 1000
+ },
+ {
+  "question": "Will Stellar Hacks: Full Orbit have more than 300 builds at the submission deadline?",
+  "category": "Stellar",
+  "rules": "Resolves YES if the Builds count on the Stellar Hacks: Full Orbit DoraHacks page shows more than 300 submissions after the deadline of December 29, 2026 20:00 UTC. It showed 241 on December 16, 2026.",
+  "source": "https://dorahacks.io/hackathon/stellar-hacks-full-orbit/build",
+  "close_time": 1798570800,
+  "seed": 2000,
+  "yes_bps": 5500
+ },
+ {
+  "question": "Will a Stellar protocol upgrade vote (Protocol 31) happen on mainnet before Feb 1, 2027?",
+  "category": "Tech",
+  "rules": "Resolves YES if validators on Stellar mainnet vote to upgrade to Protocol 31 (the network's protocol version becomes 31) before February 1, 2027 00:00 UTC, as shown on stellar.org/protocol-upgrades or the network itself. Otherwise NO. Mainnet ran Protocol 30 (Bell) as of December 16, 2026.",
+  "source": "https://stellar.org/protocol-upgrades",
+  "close_time": 1801436400,
+  "seed": 2000,
+  "yes_bps": 800
+ }
+]

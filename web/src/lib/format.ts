@@ -1,0 +1,44 @@
+// tUSD has 7 decimals; prices from the contract are basis points.
+export const UNIT = 10_000_000n
+
+export function toUnits(tusd: string | number): bigint {
+  const [whole, frac = ''] = String(tusd).trim().split('.')
+  const f = (frac + '0000000').slice(0, 7)
+  return BigInt(whole || '0') * UNIT + BigInt(f || '0')
+}
+
+export function tusd(units: bigint | number, digits = 2): string {
+  const v = Number(units) / Number(UNIT)
+  return v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+}
+
+export function compact(units: bigint | number): string {
+  const v = Number(units) / Number(UNIT)
+  return v.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 1 })
+}
+
+/** Basis points (0..10000) to whole cents, e.g. 5466 -> 55. */
+export function cents(bps: bigint | number): number {
+  return Math.round(Number(bps) / 100)
+}
+
+export function shortAddr(a: string): string {
+  return `${a.slice(0, 4)}…${a.slice(-4)}`
+}
+
+export function timeLeft(closeSec: bigint | number, nowMs = Date.now()): string {
+  const s = Number(closeSec) - Math.floor(nowMs / 1000)
+  if (s <= 0) return 'Closed'
+  const d = Math.floor(s / 86400)
+  const h = Math.floor((s % 86400) / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  if (d > 0) return `${d}d ${h}h left`
+  if (h > 0) return `${h}h ${m}m left`
+  return `${Math.max(m, 1)}m left`
+}
+
+export function dateTime(sec: bigint | number): string {
+  return new Date(Number(sec) * 1000).toLocaleString('en-US', {
+    month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short',
+  })
+}

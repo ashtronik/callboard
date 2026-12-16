@@ -1,0 +1,191 @@
+// Everything the app reads from or writes to Stellar goes through here.
+import { rpc, scValToNative, nativeToScVal, xdr } from '@stellar/stellar-sdk'
+import { Client as CallboardClient, type Market, type Kind, type Outcome } from '../contracts/callboard'
+import { Client as TusdClient } from '../contracts/tusd'
+import { config } from './config'
+import type { Wallet } from './wallet'
+
+export type { Market, Kind, Outcome }
+
+export const server = new rpc.Server(config.rpcUrl)
+
+// Read-only calls are simulated, so any valid account id works as source.
+const READ_ONLY = 'GACRFYLZHWJLHAOIIFUV5OWNTNK5SHP4YRAZQ7UIK4Z6Q64EWXUR3IQ6'
+
+function opts(wallet?: Wallet | null) {
+  return {
+    contractId: '',
+    networkPassphrase: config.networkPassphrase,
+    rpcUrl: config.rpcUrl,
+    publicKey: wallet?.publicKey ?? READ_ONLY,
+    signTransaction: wallet?.signTransaction,
+    signAuthEntry: wallet?.signAuthEntry,
+  }
+}
+
+export const callboard = (w?: Wallet | null) => new CallboardClient({ ...opts(w), contractId: config.callboardId })
+export const tusdToken = (w?: Wallet | null) => new TusdClient({ ...opts(w), contractId: config.tusdId })
+
+/** All markets, newest first. */
+export async function fetchMarkets(): Promise<Market[]> {
+  const cb = callboard()
+  const count = Number((await cb.market_count()).result)
+  const pages: Promise<Market[]>[] = []
+  for (let start = 1; start <= count; start += 50) {
+    pages.push(cb.markets({ start: BigInt(start), limit: 50 }).then((t) => t.result))
+  }
+  return (await Promise.all(pages)).flat().reverse()
+}
+
+export async function fetchMarket(id: bigint): Promise<Market> {
+  return (await callboard().get_market({ id })).result
+}
+
+export function priceYesBps(m: Market): number {
+  const y = Number(m.pool_yes)
+  const n = Number(m.pool_no)
+  return y + n === 0 ? 5000 : Math.round((n * 10000) / (y + n))
+}
+
+export function outcomeOf(m: Market): Outcome['tag'] | null {
+  return m.resolution.tag === 'Final' ? m.resolution.values[0].tag : null
+}
+
+export async function balanceOf(addr: string): Promise<bigint> {
+  return (await tusdToken().balance({ id: addr })).result
+}
+
+// ---------- trade history from contract events ----------
+
+export interface TradeEvent {
+  id: bigint
+  trader: string
+  buy: boolean
+  yes: boolean
+  amount: bigint
+  shares: bigint
+  priceYesBps: number
+  ledger: number
+  time: number
+  txHash: string
+}
+
+const TRADE = xdr.ScVal.scvSymbol('trade')
+const CREATED = xdr.ScVal.scvSymbol('created')
+
+/**
+ * Trade events since `sinceSec` (unix seconds), limited to the RPC retention
+ * window (about 7 days on testnet). RPC scans a bounded ledger range per
+ * call, so we keep following the cursor until we reach the latest ledger.
+ */
+export async function fetchTrades(marketId?: bigint, sinceSec?: number): Promise<TradeEvent[]> {
+  return (await fetchHistory(marketId, sinceSec)).trades
+}
+
+/** Trades plus, for a single market, its opening YES price from the `created` event. */
+export async function fetchHistory(marketId?: bigint, sinceSec?: number): Promise<{ trades: TradeEvent[]; openingBps: number | null }> {
+  let openingBps: number | null = null
+  const latest = await server.getLatestLedger()
+  const topics = marketId === undefined
+    ? [[TRADE.toXDR('base64'), '*', '*']]
+    : [
+        [TRADE.toXDR('base64'), nativeToScVal(marketId, { type: 'u64' }).toXDR('base64'), '*'],
+        [CREATED.toXDR('base64'), nativeToScVal(marketId, { type: 'u64' }).toXDR('base64'), '*'],
+      ]
+  const filters = [{ type: 'contract' as const, contractIds: [config.callboardId], topics }]
+  const ageLedgers = sinceSec ? Math.ceil((Date.now() / 1000 - sinceSec) / 5) + 120 : 17280 * 7
+  let startLedger = Math.max(latest.sequence - ageLedgers, 1)
+  const out: TradeEvent[] = []
+  let cursor: string | undefined
+  for (let page = 0; page < 40; page++) {
+    let res: rpc.Api.GetEventsResponse
+    try {
+      res = cursor
+        ? await server.getEvents({ filters, cursor, limit: 1000 })
+        : await server.getEvents({ filters, startLedger, limit: 1000 })
+    } catch (e) {
+      // Start ledger is older than what RPC keeps: retry from the oldest kept ledger.
+      const m = /ledger range: (\d+)/.exec(String(e))
+      if (!cursor && m) { startLedger = Number(m[1]); continue }
+      throw e
+    }
+    for (const ev of res.events) {
+      const v = scValToNative(ev.value) as Record<string, unknown>
+      if (scValToNative(ev.topic[0]) === 'created') { openingBps = Number(v.price_yes_bps); continue }
+      out.push({
+        id: scValToNative(ev.topic[1]) as bigint,
+        trader: scValToNative(ev.topic[2]) as string,
+        buy: v.buy as boolean,
+        yes: v.yes as boolean,
+        amount: v.amount as bigint,
+        shares: v.shares as bigint,
+        priceYesBps: Number(v.price_yes_bps),
+        ledger: ev.ledger,
+        time: Date.parse(ev.ledgerClosedAt),
+        txHash: ev.txHash,
+      })
+    }
+    // Cursor ids start with the ledger's TOID (ledger << 32).
+    const cursorLedger = Number(BigInt(res.cursor.split('-')[0]) >> 32n)
+    if (!res.cursor || cursorLedger >= res.latestLedger) break
+    cursor = res.cursor
+  }
+  return { trades: out, openingBps }
+}
+
+/**
+ * Builds, signs and sends a contract call, rebuilding it if the network
+ * rejects it because state changed after simulation (e.g. another market was
+ * created first and took the next market id).
+ */
+export async function sendWithRetry<T>(
+  build: () => Promise<{ signAndSend: () => Promise<{ result: T; sendTransactionResponse?: { hash: string } }> }>,
+  tries = 3,
+): Promise<{ result: T; hash?: string }> {
+  let last: unknown
+  for (let i = 0; i < tries; i++) {
+    try {
+      const sent = await (await build()).signAndSend()
+      return { result: sent.result, hash: sent.sendTransactionResponse?.hash }
+    } catch (e) {
+      last = e
+      const msg = String((e as Error)?.message ?? e)
+      // Contract errors are final; only retry failed submissions.
+      if (msg.includes('Error(Contract')) break
+      await new Promise((r) => setTimeout(r, 1500))
+    }
+  }
+  throw last
+}
+
+export function txLink(hash: string) {
+  return `${config.explorer}/tx/${hash}`
+}
+
+export function contractLink(id: string) {
+  return `${config.explorer}/contract/${id}`
+}
+
+/** Turns a contract error into a sentence a person can act on. */
+export function explainError(e: unknown): string {
+  const s = String((e as Error)?.message ?? e)
+  const known: Record<string, string> = {
+    // #3 is also tUSD's InsufficientBalance; the UI checks the seed minimum before sending.
+    '#3': 'Not enough tUSD. Use the faucet to get more.',
+    '#4': 'This market is closed for trading.',
+    '#5': 'This market has not closed yet.',
+    '#6': 'This action is not available at the market’s current stage.',
+    '#8': 'The price moved before your trade went through. Try again.',
+    '#9': 'You don’t hold that many shares.',
+    '#10': 'The oracle has no fresh price for the close time yet. Try again in a few minutes.',
+    '#11': 'The two price oracles disagree by more than 1%, so the market refuses to settle.',
+    '#12': 'The dispute window is still open.',
+    '#13': 'The dispute window has closed.',
+    '#15': 'Nothing to claim yet.',
+    '#16': 'Price markets support BTC, ETH, XLM and USDC.',
+  }
+  for (const [code, msg] of Object.entries(known)) {
+    if (s.includes(`Error(Contract, ${code})`)) return msg
+  }
+  return 'The transaction failed. Check your balance and try again.'
+}

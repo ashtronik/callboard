@@ -1,0 +1,76 @@
+@import "@fontsource-variable/archivo/wdth.css";
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-chalk: #f1f3fb;
+  --color-paper: #ffffff;
+  --color-ink: #12153a;
+  --color-ink-soft: #565b82;
+  --color-line: #dfe2f1;
+  --color-board: #171a45;
+  --color-board-edge: #2b2f6b;
+  --color-amber: #ffc53d;
+  --color-yes: #12b76a;
+  --color-yes-soft: #dcfae9;
+  --color-no: #f04461;
+  --color-no-soft: #ffe4e9;
+  --color-draw: #8a8fb8;
+  --color-draw-soft: #eceefa;
+  --color-sports: #2f6bff;
+  --color-crypto: #ff8a00;
+  --color-stellar: #7b5cff;
+  --color-tech: #00b3a4;
+  --color-culture: #ff4f8b;
+  --color-world: #1fa84f;
+}
+
+html {
+  background:
+    radial-gradient(1200px 500px at 85% -120px, #dfe6ff 0, transparent 70%),
+    radial-gradient(900px 420px at -10% -80px, #ffe9d6 0, transparent 65%),
+    var(--color-chalk);
+  background-attachment: fixed;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "tnum" 1;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Condensed display headings: Archivo's width axis. */
+.display {
+  font-stretch: 72%;
+  font-weight: 760;
+  letter-spacing: -0.01em;
+  line-height: 1.02;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-amber);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Split-flap tile. */
+.flap {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  background: linear-gradient(#22265c 0 49%, #0d0f2b 49% 51%, #1c2052 51%);
+  color: var(--color-amber);
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--color-board-edge);
+  font-stretch: 85%;
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
