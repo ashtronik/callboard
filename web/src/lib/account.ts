@@ -36,7 +36,8 @@ export const accountApi = {
   config: () => api<{ googleClientId: string; accounts: string; network: string; devLogin: boolean }>('/api/config'),
   me: async (): Promise<Me | null> => {
     const r = await api<Me | { signedIn: false }>('/api/me')
-    return r.signedIn ? (r as Me) : null
+    // Only a complete account (with its app wallet) counts as signed in.
+    return r.signedIn && (r as Me).appWallet ? (r as Me) : null
   },
   signInWithGoogle: (credential: string) => api<{ newAccount: boolean; granted: boolean; appWallet: string }>('/api/auth/google', { credential }),
   devSignIn: (name: string) => api<{ newAccount: boolean; granted: boolean; appWallet: string }>('/api/auth/dev', { name }),

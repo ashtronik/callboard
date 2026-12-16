@@ -32,22 +32,16 @@ function PriceChart({ m, trades, openingBps }: { m: Market; trades: TradeEvent[]
     <div className="h-56 w-full">
       <ResponsiveContainer>
         <AreaChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
-          <defs>
-            <linearGradient id="yesFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#1f9d55" stopOpacity={0.25} />
-              <stop offset="100%" stopColor="#1f9d55" stopOpacity={0} />
-            </linearGradient>
-          </defs>
-          <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} scale="time" tick={{ fontSize: 11, fill: '#4a5875' }}
+          <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} scale="time" tick={{ fontSize: 11, fill: '#68717c' }} stroke="rgba(255,255,255,0.08)"
             tickFormatter={(v) => {
               const short = now - Number(m.created_at) * 1000 < 2 * 86400_000
               return short
                 ? new Date(v).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
                 : new Date(v).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
             }} />
-          <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#4a5875' }} tickFormatter={(v) => `${v}%`} />
-          <Tooltip formatter={(v) => [`${Number(v).toFixed(1)}%`, 'Yes']} labelFormatter={(v) => new Date(v as number).toLocaleString()} />
-          <Area type="stepAfter" dataKey="p" stroke="#1f9d55" strokeWidth={2} fill="url(#yesFill)" isAnimationActive={false} />
+          <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#68717c' }} stroke="rgba(255,255,255,0.08)" tickFormatter={(v) => `${v}%`} />
+          <Tooltip contentStyle={{ background: '#191e24', border: '1px solid rgba(255,255,255,0.14)', borderRadius: 8, color: '#f4f5f6', fontSize: 12 }} labelStyle={{ color: '#9ba3ad' }} itemStyle={{ color: '#35c98a' }} cursor={{ stroke: 'rgba(255,255,255,0.14)' }} formatter={(v) => [`${Number(v).toFixed(1)}%`, 'Yes']} labelFormatter={(v) => new Date(v as number).toLocaleString()} />
+          <Area type="stepAfter" dataKey="p" stroke="#35c98a" strokeWidth={2} fill="#35c98a" fillOpacity={0.08} isAnimationActive={false} />
         </AreaChart>
       </ResponsiveContainer>
     </div>

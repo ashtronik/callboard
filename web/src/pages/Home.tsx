@@ -42,7 +42,7 @@ function Board({ markets }: { markets: Market[] }) {
                     {crest && <img src={crest} alt="" className="h-3.5 w-3.5 object-contain" />}
                     {categoryOf(m)} <span aria-hidden>/</span> {timeLeft(m.close_time, now)}
                   </span>
-                  <span className="line-clamp-1 text-[14px] font-medium">{m.question}</span>
+                  <span className="line-clamp-2 text-[14px] font-medium md:line-clamp-1">{m.question}</span>
                 </span>
                 <SplitFlap value={Math.round(priceYesBps(m) / 100)} size="sm" />
               </Link>
