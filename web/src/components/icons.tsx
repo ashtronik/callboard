@@ -87,3 +87,29 @@ export function Trophy({ rank, size = 40 }: { rank: 1 | 2 | 3; size?: number }) 
     </svg>
   )
 }
+
+/**
+ * Identicon: a 5×5 mirrored pixel pattern in two colors derived from the
+ * address, so each trader has a stable, recognizable face.
+ */
+function hashOf(s: string) {
+  let h = 2166136261
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) }
+  return h >>> 0
+}
+export function Avatar({ address, size = 40, ring }: { address: string; size?: number; ring?: string }) {
+  const h = hashOf(address)
+  const hue = h % 360, hue2 = (hue + 40 + ((h >> 9) % 80)) % 360
+  const cells: [number, number][] = []
+  for (let y = 0; y < 5; y++) for (let x = 0; x < 3; x++) {
+    if ((hashOf(address + x + ':' + y) & 1) === 1) { cells.push([x, y]); if (x < 2) cells.push([4 - x, y]) }
+  }
+  return (
+    <span className="avatar-ring grid shrink-0 place-items-center overflow-hidden rounded-full"
+      style={{ width: size, height: size, background: `linear-gradient(140deg, hsl(${hue} 70% 22%), hsl(${hue2} 75% 12%))`, ['--ring' as string]: ring ?? 'rgb(94 162 255 / 0.35)' }}>
+      <svg viewBox="-1 -1 7 7" width={size * 0.62} height={size * 0.62} aria-hidden>
+        {cells.map(([x, y]) => <rect key={`${x}-${y}`} x={x} y={y} width="1.02" height="1.02" rx="0.18" fill={`hsl(${hue2} 90% 68%)`} />)}
+      </svg>
+    </span>
+  )
+}

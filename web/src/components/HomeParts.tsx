@@ -134,7 +134,7 @@ export function TrendCard({ m, trades }: { m: Market; trades: TradeEvent[] | nul
     <Link to={`/m/${m.id}`} className="lift group flex flex-col rounded-2xl border border-border bg-card p-4">
       <div className="flex items-start justify-between gap-3">
         <CategoryIcon category={categoryOf(m)} img={crest || undefined} size={40} />
-        <span className="text-[11px] text-text-2">{timeLeft(m.close_time, now)}</span>
+        <span className="text-[12px] text-text-2">{timeLeft(m.close_time, now)}</span>
       </div>
       <p className="mt-3 line-clamp-2 min-h-[2.6em] text-[15px] font-semibold leading-snug">{displayQuestion(m)}</p>
       <div className="mt-3 flex items-baseline gap-4">
@@ -143,7 +143,7 @@ export function TrendCard({ m, trades }: { m: Market; trades: TradeEvent[] | nul
         <span className="ml-auto text-[11px] text-text-2">YES · NO</span>
       </div>
       <Sparkline points={trades === null ? [] : mine} current={p} className="mt-3" />
-      <div className="mt-2 flex items-center justify-between text-[11px] text-text-2">
+      <div className="mt-2 flex items-center justify-between text-[12px] text-text-2">
         <span>{categoryOf(m)}</span>
         <span className="num">{compact(m.volume)} tUSD vol</span>
       </div>

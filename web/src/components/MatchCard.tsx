@@ -4,7 +4,7 @@ import { LEAGUES, eventPrices, isTwoWay, type MatchEvent } from '../lib/groups'
 import { compact } from '../lib/format'
 import { useApp } from '../state'
 import type { Pick } from './QuickTrade'
-import { CategoryTag, OutcomeHead, OutcomeRow, Status } from './ui'
+import { CategoryTag, OutcomeHead, OutcomeRow, type OutcomeTone, Status } from './ui'
 
 export function Crest({ src, name, size = 28 }: { src: string; name: string; size?: number }) {
   if (src) return <img src={src} alt="" width={size} height={size} loading="lazy" className="shrink-0 object-contain" style={{ width: size, height: size }} />
@@ -29,8 +29,8 @@ function kickoffLabel(sec: number, now: number) {
 function Matchup({ ev }: { ev: MatchEvent }) {
   return (
     <span className="flex shrink-0 items-center -space-x-1.5" aria-hidden>
-      <span className="grid h-8 w-8 place-items-center rounded-full border border-border bg-surface"><Crest src={ev.homeImg} name={ev.home} size={22} /></span>
-      <span className="grid h-8 w-8 place-items-center rounded-full border border-border bg-surface"><Crest src={ev.awayImg} name={ev.away} size={22} /></span>
+      <span className="grid h-10 w-10 place-items-center rounded-full bg-[radial-gradient(circle_at_30%_30%,#1c3263,#0b1326)] ring-1 ring-brand/30"><Crest src={ev.homeImg} name={ev.home} size={26} /></span>
+      <span className="grid h-10 w-10 place-items-center rounded-full bg-[radial-gradient(circle_at_30%_30%,#123d4a,#0b1326)] ring-1 ring-cyan/30"><Crest src={ev.awayImg} name={ev.away} size={26} /></span>
     </span>
   )
 }
@@ -44,17 +44,19 @@ export function MatchCard({ ev, onPick }: { ev: MatchEvent; onPick?: (p: Pick) =
   const started = ev.kickoff * 1000 <= now
   const closed = ev.resolved || started
   const total = p.home !== null && p.draw !== null && p.away !== null ? p.home + p.draw + p.away : null
-  const row = (m: Market | undefined, label: string, pct: number | null, yes: boolean, title: string, crest?: string) => {
+  const lead = Math.max(p.home ?? -1, two ? 100 - (p.home ?? 0) : -1, p.draw ?? -1, p.away ?? -1)
+  const row = (m: Market | undefined, label: string, pct: number | null, yes: boolean, title: string, crest?: string, tone: OutcomeTone = 'blue') => {
     if (!m || pct === null) return null
     const o = outcomeOf(m)
     const won = o === (yes ? 'Yes' : 'No')
     return (
-      <OutcomeRow key={label} label={label} pct={pct} won={won} lost={!!o && !won} closed={closed || !!o}
+      <OutcomeRow key={label} label={label} pct={pct} tone={tone} lead={pct === lead} won={won} lost={!!o && !won} closed={closed || !!o}
         onBuy={onPick && !closed && !o ? () => onPick({ m, yes, title, crest }) : undefined} />
     )
   }
   return (
-    <article className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 transition-[border-color,box-shadow] duration-200 hover:border-border-hover">
+    <article className="lift relative flex flex-col gap-4 overflow-hidden rounded-2xl border border-border bg-card p-5">
+      <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,#5ea2ff,#2ed3f0,transparent)] opacity-70" />
       <header className="flex items-center justify-between gap-2">
         <CategoryTag>{league?.name ?? ev.league}</CategoryTag>
         {ev.resolved ? <Status>Full time</Status> : started ? <Status>Awaiting result</Status> : <span className="text-[12px] text-text-2">{kickoffLabel(ev.kickoff, now)}</span>}
@@ -70,13 +72,13 @@ export function MatchCard({ ev, onPick }: { ev: MatchEvent; onPick?: (p: Pick) =
         {two ? (
           <>
             {row(ev.homeMkt, ev.home, p.home, true, `Will the ${ev.home} beat the ${ev.away}?`, ev.homeImg)}
-            {row(ev.homeMkt, ev.away, p.home === null ? null : 100 - p.home, false, `Will the ${ev.away} beat the ${ev.home}? (No on the home market)`, ev.awayImg)}
+            {row(ev.homeMkt, ev.away, p.home === null ? null : 100 - p.home, false, `Will the ${ev.away} beat the ${ev.home}? (No on the home market)`, ev.awayImg, 'cyan')}
           </>
         ) : (
           <>
             {row(ev.homeMkt, ev.home, p.home, true, `Will ${ev.home} beat ${ev.away}?`, ev.homeImg)}
-            {row(ev.drawMkt, 'Draw', p.draw, true, `Will ${ev.home} vs ${ev.away} end in a draw?`)}
-            {row(ev.awayMkt, ev.away, p.away, true, `Will ${ev.away} beat ${ev.home}?`, ev.awayImg)}
+            {row(ev.drawMkt, 'Draw', p.draw, true, `Will ${ev.home} vs ${ev.away} end in a draw?`, undefined, 'violet')}
+            {row(ev.awayMkt, ev.away, p.away, true, `Will ${ev.away} beat ${ev.home}?`, ev.awayImg, 'cyan')}
           </>
         )}
       </div>

@@ -20,7 +20,9 @@ import { Container, SectionHeader, buttonPrimary, buttonSecondary, chip, chipCou
 type Sort = 'trending' | 'closing' | 'new'
 
 function pickBoard(open: Market[]): Market[] {
-  const byVol = [...open].sort((a, b) => Number(b.volume - a.volume) || Number(a.close_time - b.close_time))
+  // Markets that opened at a model estimate (snapshot on chain) are featured first.
+  const est = (m: Market) => (m.rules.includes('[callboard-estimate]') ? 1 : 0)
+  const byVol = [...open].sort((a, b) => est(b) - est(a) || Number(b.volume - a.volume) || Number(a.close_time - b.close_time))
   const seen = new Set<string>()
   const first: Market[] = []
   for (const m of byVol) {
