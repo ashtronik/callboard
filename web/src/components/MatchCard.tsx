@@ -49,15 +49,15 @@ export function MatchCard({ ev }: { ev: MatchEvent }) {
         <span className="rounded-full px-2 py-0.5 font-semibold text-paper" style={{ background: league?.color ?? '#2f6bff' }}>{league?.name ?? ev.league}</span>
         <span className="text-ink-soft">{ev.resolved ? 'Full time' : kickoffLabel(ev.kickoff)}</span>
       </header>
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <Crest src={ev.homeImg} name={ev.home} />
-          <span className="truncate font-semibold">{ev.home}</span>
+      <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2">
+        <div className="flex min-w-0 flex-col items-center gap-1.5 text-center">
+          <Crest src={ev.homeImg} name={ev.home} size={40} />
+          <span className="line-clamp-2 text-sm font-semibold leading-tight">{ev.home}</span>
         </div>
-        <span className="text-xs font-semibold text-ink-soft">vs</span>
-        <div className="flex min-w-0 items-center justify-end gap-2">
-          <span className="truncate text-right font-semibold">{ev.away}</span>
-          <Crest src={ev.awayImg} name={ev.away} />
+        <span className="mt-3 text-xs font-semibold text-ink-soft">vs</span>
+        <div className="flex min-w-0 flex-col items-center gap-1.5 text-center">
+          <Crest src={ev.awayImg} name={ev.away} size={40} />
+          <span className="line-clamp-2 text-sm font-semibold leading-tight">{ev.away}</span>
         </div>
       </div>
       {two ? (

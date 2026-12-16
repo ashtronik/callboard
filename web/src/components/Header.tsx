@@ -15,10 +15,10 @@ export function Header() {
   const { wallet, balance, ensureWallet, faucet, busy } = useApp()
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-chalk/90 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center gap-6 px-4 py-3">
+      <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 md:gap-6">
         <Link to="/" className="flex items-center gap-2" aria-label="Callboard home">
           <span className="flap h-8 w-8 text-lg">C</span>
-          <span className="display text-2xl">Callboard</span>
+          <span className="display hidden text-2xl min-[400px]:inline">Callboard</span>
         </Link>
         <nav className="hidden gap-1 md:flex" aria-label="Main">
           {nav.map((n) => (
@@ -32,10 +32,11 @@ export function Header() {
           {wallet ? (
             <>
               <button onClick={faucet} disabled={!!busy}
-                className="rounded-md px-3 py-1.5 text-sm font-medium text-ink-soft ring-1 ring-line hover:text-ink disabled:opacity-50">
-                Get tUSD
+                className="whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm font-medium text-ink-soft ring-1 ring-line hover:text-ink disabled:opacity-50"
+                aria-label="Get 1,000 test dollars">
+                <span className="sm:hidden">+ tUSD</span><span className="hidden sm:inline">Get tUSD</span>
               </button>
-              <div className="rounded-md bg-paper px-3 py-1.5 text-sm ring-1 ring-line" title={wallet.publicKey}>
+              <div className="whitespace-nowrap rounded-md bg-paper px-2.5 py-1.5 text-sm ring-1 ring-line" title={wallet.publicKey}>
                 <span className="num font-semibold">{balance === null ? '…' : tusd(balance)}</span>
                 <span className="text-ink-soft"> tUSD</span>
                 <span className="ml-2 hidden text-ink-soft sm:inline">{shortAddr(wallet.publicKey)}</span>
