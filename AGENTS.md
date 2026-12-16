@@ -56,3 +56,10 @@ The sample `hello_world` contract exposes `hello(to: String) -> Vec<String>`. Re
 
 - https://developers.stellar.org/docs/build/smart-contracts/overview
 - https://github.com/stellar/soroban-examples
+
+## Callboard specifics
+
+- Contracts: `contracts/tusd` (test dollar + faucet), `contracts/callboard` (all markets). After changing a contract interface, run `scripts/bindings.sh` so `web/src/contracts/*.ts` match.
+- Deploy: `scripts/deploy.sh` (testnet, key alias `callboard-admin`), writes `deployments/testnet.json`, which the web app and keeper read.
+- Web: `cd web && npm install && npm run dev`; checks: `npx tsc --noEmit -p tsconfig.app.json && npm run build`.
+- Keeper: `cd keeper && KEEPER_SECRET=... node keeper.mjs` (`DRY_RUN=1` previews). Never commit secrets.

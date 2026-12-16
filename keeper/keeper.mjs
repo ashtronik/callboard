@@ -20,7 +20,8 @@ const DAILY_FEEDS = ['BTC', 'ETH', 'XLM']
 // Open match markets this many days ahead, at most this many new markets per run.
 const HORIZON_DAYS = Number(process.env.HORIZON_DAYS ?? 7)
 const MAX_NEW = Number(process.env.MAX_NEW ?? 45)
-const MATCH_SEED = 300n
+const MATCH_SEED = 2_000n
+const PRICE_SEED = 3_000n
 
 if (!process.env.KEEPER_SECRET) throw new Error('KEEPER_SECRET is not set')
 const kp = Keypair.fromSecret(process.env.KEEPER_SECRET)
@@ -55,7 +56,9 @@ async function allMarkets() {
 
 async function ensureSeedBalance(need) {
   const bal = (await tusd.balance({ id: kp.publicKey() })).result
-  if (bal < need) await send(`mint ${need / UNIT} tUSD for seeds`, await tusd.mint({ to: kp.publicKey(), amount: need * 2n }))
+  // Mint in large batches so a run doesn't mint before every market.
+  const batch = 250_000n * UNIT > need * 2n ? 250_000n * UNIT : need * 2n
+  if (bal < need) await send(`mint ${batch / UNIT} tUSD for seeds`, await tusd.mint({ to: kp.publicKey(), amount: batch }))
 }
 
 /** Reflector's latest price for a feed, as a JS number in USD. */
@@ -79,12 +82,12 @@ async function publishCurated(markets) {
   for (const c of curated) {
     if (existing.has(c.question)) continue
     if (c.close_time <= now() + 3600) continue
-    await ensureSeedBalance(BigInt(c.seed ?? 300) * UNIT)
+    await ensureSeedBalance(BigInt(c.seed ?? 2000) * UNIT)
     await send(`create curated: ${c.question}`, await cb.create_market({
       creator: kp.publicKey(), question: c.question, category: c.category, rules: c.rules, source: c.source,
       group: c.group ?? '', image: c.image ?? '',
       close_time: BigInt(c.close_time), kind: { tag: 'Event', values: undefined },
-      seed: BigInt(c.seed ?? 300) * UNIT, yes_bps: BigInt(c.yes_bps ?? 5000),
+      seed: BigInt(c.seed ?? 2000) * UNIT, yes_bps: BigInt(c.yes_bps ?? 5000),
     }))
   }
 }
@@ -102,7 +105,7 @@ async function dailyPriceMarkets(markets) {
     while (d.getTime() / 1000 < now() + 12 * 3600) d.setUTCDate(d.getUTCDate() + 1)
     const close = Math.floor(d.getTime() / 1000)
     const day = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
-    await ensureSeedBalance(500n * UNIT)
+    await ensureSeedBalance(PRICE_SEED * UNIT)
     await send(`create daily ${feed}`, await cb.create_market({
       creator: kp.publicKey(),
       question: `${feed} above $${fmtUsd(strike)} on ${day} at 20:00 UTC?`,
@@ -112,7 +115,52 @@ async function dailyPriceMarkets(markets) {
       group: '', image: '',
       close_time: BigInt(close),
       kind: { tag: 'Price', values: [{ asset: feed, strike: BigInt(Math.round(strike * 1e6)) * (DEC14 / 1_000_000n), above: true }] },
-      seed: 500n * UNIT, yes_bps: 5000n,
+      seed: PRICE_SEED * UNIT, yes_bps: 5000n,
+    }))
+  }
+}
+
+/**
+ * Year-end ladders: several strikes for the same close time, so the board
+ * shows a spread of probabilities. All settle from Reflector + RedStone.
+ */
+async function yearEndLadders(markets) {
+  const close = Math.floor(Date.UTC(2026, 11, 31, 20, 0, 0) / 1000)
+  if (close < now() + 6 * 3600) return
+  const existing = new Set(markets.map((m) => m.question))
+  const specs = [
+    { feed: 'BTC', category: 'Crypto', steps: [-0.15, -0.05, 0.05, 0.15] },
+    { feed: 'ETH', category: 'Crypto', steps: [-0.15, -0.05, 0.05, 0.15] },
+    { feed: 'XLM', category: 'Stellar', steps: [-0.2, -0.1, 0.1, 0.2] },
+  ]
+  for (const sp of specs) {
+    const px = await latestPrice(sp.feed)
+    if (!px) continue
+    for (const st of sp.steps) {
+      const strike = roundStrike(px * (1 + st))
+      const question = `${sp.feed} above $${fmtUsd(strike)} on Dec 31 at 20:00 UTC?`
+      if (existing.has(question)) continue
+      // Opening odds lean with distance from today's price.
+      const yes = Math.max(1500, Math.min(8500, Math.round(5000 - st * 12000)))
+      await ensureSeedBalance(PRICE_SEED * UNIT)
+      await send(`create ladder ${question}`, await cb.create_market({
+        creator: kp.publicKey(), question, category: sp.category,
+        rules: `Resolves YES if the Reflector ${sp.feed}/USD price for Dec 31, 2026 20:00 UTC is above $${fmtUsd(strike)}, cross-checked with RedStone (refused if they differ by more than 1%). If no fresh price exists within 12 hours of close, the market resolves Invalid.`,
+        source: 'https://reflector.network', group: '', image: '', close_time: BigInt(close),
+        kind: { tag: 'Price', values: [{ asset: sp.feed, strike: BigInt(Math.round(strike * 1e6)) * (DEC14 / 1_000_000n), above: true }] },
+        seed: PRICE_SEED * UNIT, yes_bps: BigInt(yes),
+      }))
+    }
+  }
+  const depeg = 'USDC below $0.995 on Dec 31 at 20:00 UTC?'
+  if (!existing.has(depeg)) {
+    await ensureSeedBalance(PRICE_SEED * UNIT)
+    await send(`create ${depeg}`, await cb.create_market({
+      creator: kp.publicKey(), question: depeg, category: 'Stellar',
+      rules: 'Resolves YES if the Reflector USDC/USD price for Dec 31, 2026 20:00 UTC is below $0.995 (a depeg), cross-checked with RedStone. If no fresh price exists within 12 hours of close, the market resolves Invalid.',
+      source: 'https://reflector.network', group: '', image: '', close_time: BigInt(close),
+      kind: { tag: 'Price', values: [{ asset: 'USDC', strike: 99_500_000_000_000n, above: false }] },
+      seed: PRICE_SEED * UNIT, yes_bps: 600n,
     }))
   }
 }
@@ -195,5 +243,6 @@ await settleAndFinalize(markets)
 await proposeSportsResults(markets)
 await publishCurated(markets)
 await dailyPriceMarkets(markets)
+await yearEndLadders(markets)
 await sportsMarkets(markets)
 log('done')

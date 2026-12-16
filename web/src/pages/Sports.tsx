@@ -5,15 +5,15 @@ import { LEAGUES, groupEvents } from '../lib/groups'
 import { MatchCard } from '../components/MatchCard'
 
 export function Sports() {
-  const { markets } = useApp()
+  const { markets, now } = useApp()
   const [league, setLeague] = useState<string>('All')
   const [showFinished, setShowFinished] = useState(false)
 
   const events = useMemo(() => groupEvents(markets ?? []), [markets])
   const filtered = useMemo(() => events
     .filter((e) => league === 'All' || e.league === league)
-    .filter((e) => (showFinished ? e.resolved || e.kickoff * 1000 < Date.now() : !e.resolved && e.kickoff * 1000 > Date.now()))
-    .sort((a, b) => (showFinished ? b.kickoff - a.kickoff : a.kickoff - b.kickoff)), [events, league, showFinished])
+    .filter((e) => (showFinished ? e.resolved || e.kickoff * 1000 < now : !e.resolved && e.kickoff * 1000 > now))
+    .sort((a, b) => (showFinished ? b.kickoff - a.kickoff : a.kickoff - b.kickoff)), [events, league, showFinished, now])
 
   const byDay = useMemo(() => {
     const map = new Map<string, typeof filtered>()
@@ -26,9 +26,9 @@ export function Sports() {
 
   const counts = useMemo(() => {
     const c: Record<string, number> = {}
-    for (const e of events) if (!e.resolved && e.kickoff * 1000 > Date.now()) c[e.league] = (c[e.league] ?? 0) + 1
+    for (const e of events) if (!e.resolved && e.kickoff * 1000 > now) c[e.league] = (c[e.league] ?? 0) + 1
     return c
-  }, [events])
+  }, [events, now])
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">

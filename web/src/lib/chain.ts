@@ -71,6 +71,7 @@ export interface TradeEvent {
 }
 
 const TRADE = xdr.ScVal.scvSymbol('trade')
+const CREATED = xdr.ScVal.scvSymbol('created')
 
 /**
  * Trade events since `sinceSec` (unix seconds), limited to the RPC retention
@@ -78,10 +79,19 @@ const TRADE = xdr.ScVal.scvSymbol('trade')
  * call, so we keep following the cursor until we reach the latest ledger.
  */
 export async function fetchTrades(marketId?: bigint, sinceSec?: number): Promise<TradeEvent[]> {
+  return (await fetchHistory(marketId, sinceSec)).trades
+}
+
+/** Trades plus, for a single market, its opening YES price from the `created` event. */
+export async function fetchHistory(marketId?: bigint, sinceSec?: number): Promise<{ trades: TradeEvent[]; openingBps: number | null }> {
+  let openingBps: number | null = null
   const latest = await server.getLatestLedger()
   const topics = marketId === undefined
     ? [[TRADE.toXDR('base64'), '*', '*']]
-    : [[TRADE.toXDR('base64'), nativeToScVal(marketId, { type: 'u64' }).toXDR('base64'), '*']]
+    : [
+        [TRADE.toXDR('base64'), nativeToScVal(marketId, { type: 'u64' }).toXDR('base64'), '*'],
+        [CREATED.toXDR('base64'), nativeToScVal(marketId, { type: 'u64' }).toXDR('base64'), '*'],
+      ]
   const filters = [{ type: 'contract' as const, contractIds: [config.callboardId], topics }]
   const ageLedgers = sinceSec ? Math.ceil((Date.now() / 1000 - sinceSec) / 5) + 120 : 17280 * 7
   let startLedger = Math.max(latest.sequence - ageLedgers, 1)
@@ -101,6 +111,7 @@ export async function fetchTrades(marketId?: bigint, sinceSec?: number): Promise
     }
     for (const ev of res.events) {
       const v = scValToNative(ev.value) as Record<string, unknown>
+      if (scValToNative(ev.topic[0]) === 'created') { openingBps = Number(v.price_yes_bps); continue }
       out.push({
         id: scValToNative(ev.topic[1]) as bigint,
         trader: scValToNative(ev.topic[2]) as string,
@@ -119,7 +130,7 @@ export async function fetchTrades(marketId?: bigint, sinceSec?: number): Promise
     if (!res.cursor || cursorLedger >= res.latestLedger) break
     cursor = res.cursor
   }
-  return out
+  return { trades: out, openingBps }
 }
 
 export function txLink(hash: string) {

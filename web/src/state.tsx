@@ -11,6 +11,8 @@ interface AppState {
   markets: Market[] | null
   marketsError: string | null
   busy: string | null
+  /** Wall clock (ms), refreshed with the data so renders stay pure. */
+  now: number
   ensureWallet: () => Promise<Wallet>
   refresh: () => Promise<void>
   faucet: () => Promise<void>
@@ -33,6 +35,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [markets, setMarkets] = useState<Market[] | null>(null)
   const [marketsError, setMarketsError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  const [now, setNow] = useState(() => Date.now())
   const [toasts, setToasts] = useState<Toast[]>([])
 
   const toast = useCallback((t: Omit<Toast, 'id'>) => {
@@ -42,6 +45,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const refresh = useCallback(async () => {
+    setNow(Date.now())
     try {
       setMarkets(await fetchMarkets())
       setMarketsError(null)
@@ -112,8 +116,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [run])
 
   const value = useMemo(
-    () => ({ wallet, balance, markets, marketsError, busy, ensureWallet, refresh, faucet, run, toast }),
-    [wallet, balance, markets, marketsError, busy, ensureWallet, refresh, faucet, run, toast],
+    () => ({ wallet, balance, markets, marketsError, busy, now, ensureWallet, refresh, faucet, run, toast }),
+    [wallet, balance, markets, marketsError, busy, now, ensureWallet, refresh, faucet, run, toast],
   )
 
   return (

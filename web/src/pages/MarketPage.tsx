@@ -5,13 +5,13 @@ import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'rec
 import clsx from 'clsx'
 import { useApp } from '../state'
 import {
-  callboard, contractLink, fetchMarket, fetchTrades, outcomeOf, priceYesBps, txLink,
+  callboard, contractLink, fetchHistory, fetchMarket, outcomeOf, priceYesBps, txLink,
   type Market, type TradeEvent,
 } from '../lib/chain'
 import { config } from '../lib/config'
 import { cents, dateTime, shortAddr, timeLeft, toUnits, tusd } from '../lib/format'
 import { SplitFlap } from '../components/SplitFlap'
-import { categoryOf, CATEGORY_COLOR } from '../components/MarketCard'
+import { categoryOf, CATEGORY_COLOR } from '../lib/categories'
 import { Crest } from '../components/MatchCard'
 import { LEAGUES, groupEvents, outcomeKind } from '../lib/groups'
 
@@ -21,13 +21,14 @@ function hashOf(sent: { sendTransactionResponse?: { hash: string } }) {
   return sent.sendTransactionResponse?.hash
 }
 
-function PriceChart({ m, trades }: { m: Market; trades: TradeEvent[] }) {
+function PriceChart({ m, trades, openingBps }: { m: Market; trades: TradeEvent[]; openingBps: number | null }) {
+  const { now } = useApp()
   const data = useMemo(() => {
-    const opening = { t: Number(m.created_at) * 1000, p: openingBps(m, trades) / 100 }
+    const opening = { t: Number(m.created_at) * 1000, p: (openingBps ?? (trades.length ? 5000 : priceYesBps(m))) / 100 }
     const pts = trades.map((t) => ({ t: t.time, p: t.priceYesBps / 100 }))
-    const now = { t: Math.max(opening.t, Math.min(Date.now(), Number(m.close_time) * 1000)), p: priceYesBps(m) / 100 }
-    return [opening, ...pts, now]
-  }, [m, trades])
+    const latest = { t: Math.max(opening.t, Math.min(now, Number(m.close_time) * 1000)), p: priceYesBps(m) / 100 }
+    return [opening, ...pts, latest]
+  }, [m, trades, openingBps, now])
   return (
     <div className="h-56 w-full">
       <ResponsiveContainer>
@@ -39,7 +40,12 @@ function PriceChart({ m, trades }: { m: Market; trades: TradeEvent[] }) {
             </linearGradient>
           </defs>
           <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} scale="time" tick={{ fontSize: 11, fill: '#4a5875' }}
-            tickFormatter={(v) => new Date(v).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} />
+            tickFormatter={(v) => {
+              const short = now - Number(m.created_at) * 1000 < 2 * 86400_000
+              return short
+                ? new Date(v).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+                : new Date(v).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+            }} />
           <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#4a5875' }} tickFormatter={(v) => `${v}%`} />
           <Tooltip formatter={(v) => [`${Number(v).toFixed(1)}%`, 'Yes']} labelFormatter={(v) => new Date(v as number).toLocaleString()} />
           <Area type="stepAfter" dataKey="p" stroke="#1f9d55" strokeWidth={2} fill="url(#yesFill)" isAnimationActive={false} />
@@ -49,19 +55,13 @@ function PriceChart({ m, trades }: { m: Market; trades: TradeEvent[] }) {
   )
 }
 
-// The chart starts at the opening price: the current price if nobody has
-// traded yet, otherwise 50% (the default opening odds).
-function openingBps(m: Market, trades: TradeEvent[]) {
-  return trades.length === 0 ? priceYesBps(m) : 5000
-}
-
 function TradePanel({ m, position, onDone }: { m: Market; position: Position; onDone: () => void }) {
-  const { run, busy, balance } = useApp()
+  const { run, busy, balance, now } = useApp()
   const [side, setSide] = useState<'buy' | 'sell'>('buy')
   const [yes, setYes] = useState(true)
   const [amount, setAmount] = useState('25')
   const [quote, setQuote] = useState<{ out: bigint; after: number } | null>(null)
-  const open = m.resolution.tag === 'Pending' && m.status.tag === 'Open' && Number(m.close_time) * 1000 > Date.now()
+  const open = m.resolution.tag === 'Pending' && m.status.tag === 'Open' && Number(m.close_time) * 1000 > now
   const p = priceYesBps(m)
   const held = yes ? position.yes : position.no
 
@@ -153,8 +153,8 @@ function TradePanel({ m, position, onDone }: { m: Market; position: Position; on
 }
 
 function Resolution({ m, position, onDone }: { m: Market; position: Position; onDone: () => void }) {
-  const { run, busy, wallet } = useApp()
-  const closed = Number(m.close_time) * 1000 <= Date.now()
+  const { run, busy, wallet, now } = useApp()
+  const closed = Number(m.close_time) * 1000 <= now
   const outcome = outcomeOf(m)
   const [cfg, setCfg] = useState<{ bond: bigint; window: bigint } | null>(null)
   useEffect(() => { callboard().get_config().then((t) => setCfg({ bond: t.result.bond, window: t.result.dispute_window })).catch(() => {}) }, [])
@@ -195,9 +195,9 @@ function Resolution({ m, position, onDone }: { m: Market; position: Position; on
         </>
       ) : m.status.tag === 'Proposed' && prop ? (
         <>
-          <p className="text-sm">Proposed <strong>{prop.outcome.tag}</strong> by {shortAddr(prop.proposer)}. {Date.now() < windowEnds ? `Dispute window ends ${new Date(windowEnds).toLocaleTimeString()}.` : 'Dispute window is over.'}</p>
+          <p className="text-sm">Proposed <strong>{prop.outcome.tag}</strong> by {shortAddr(prop.proposer)}. {now < windowEnds ? `Dispute window ends ${new Date(windowEnds).toLocaleTimeString()}.` : 'Dispute window is over.'}</p>
           <div className="mt-3 flex gap-2">
-            {Date.now() < windowEnds ? (
+            {now < windowEnds ? (
               <button disabled={!!busy} onClick={() => act('Disputing', 'Dispute filed. The council will rule.', async (w) => {
                 const sent = await (await callboard(w).dispute({ disputer: w.publicKey, id: m.id })).signAndSend()
                 return { result: sent.result, hash: hashOf(sent) }
@@ -275,6 +275,7 @@ export function MarketPage() {
   const { wallet } = useApp()
   const [m, setM] = useState<Market | null>(null)
   const [trades, setTrades] = useState<TradeEvent[]>([])
+  const [opening, setOpening] = useState<number | null>(null)
   const [position, setPosition] = useState<Position>({ yes: 0n, no: 0n })
   const [err, setErr] = useState<string | null>(null)
 
@@ -283,7 +284,7 @@ export function MarketPage() {
       const mid = BigInt(id ?? '0')
       const mk = await fetchMarket(mid)
       setM(mk); setErr(null)
-      fetchTrades(mid, Number(mk.created_at)).then(setTrades).catch((e) => console.warn('trade history unavailable', e))
+      fetchHistory(mid, Number(mk.created_at)).then((h) => { setTrades(h.trades); setOpening(h.openingBps) }).catch((e) => console.warn('trade history unavailable', e))
       if (wallet) setPosition((await callboard().position({ id: mid, user: wallet.publicKey })).result)
     } catch {
       setErr('This market could not be loaded. It may not exist.')
@@ -300,6 +301,7 @@ export function MarketPage() {
   return (
     <div className="mx-auto grid max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[1fr_340px]">
       <div className="space-y-6">
+        {m.group && <MatchHeader m={m} />}
         <div>
           <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-ink-soft">
             <span className="rounded-full px-2 py-0.5 font-semibold text-paper" style={{ background: CATEGORY_COLOR[categoryOf(m)] ?? '#12153a' }}>{categoryOf(m)}</span>
@@ -308,7 +310,6 @@ export function MarketPage() {
           </div>
           <h1 className="display text-3xl md:text-4xl">{m.question}</h1>
         </div>
-        {m.group && <MatchHeader m={m} />}
         <div className="flex flex-wrap items-center gap-6">
           <div className="flex items-center gap-3">
             <SplitFlap value={cents(p)} size="lg" />
@@ -320,7 +321,7 @@ export function MarketPage() {
             <div><dt className="text-ink-soft">Liquidity</dt><dd className="num font-semibold">{tusd(m.collateral, 0)} tUSD</dd></div>
           </dl>
         </div>
-        <div className="rounded-xl bg-paper p-4 ring-1 ring-line"><PriceChart m={m} trades={trades} /></div>
+        <div className="rounded-xl bg-paper p-4 ring-1 ring-line"><PriceChart m={m} trades={trades} openingBps={opening} /></div>
         <Resolution m={m} position={position} onDone={load} />
         <section className="rounded-xl bg-paper p-4 ring-1 ring-line">
           <h2 className="mb-2 font-semibold">Rules</h2>

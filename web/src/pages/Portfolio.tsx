@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useApp } from '../state'
-import { callboard, outcomeOf, priceYesBps, type Market } from '../lib/chain'
+import { callboard, fetchTrades, outcomeOf, priceYesBps, type Market } from '../lib/chain'
 import { cents, tusd } from '../lib/format'
 
 interface Row { m: Market; yes: bigint; no: bigint }
@@ -15,10 +15,17 @@ export function Portfolio() {
     if (!wallet || !markets) return
     let alive = true
     const cb = callboard()
-    Promise.all(markets.map(async (m) => {
+    // Only markets this wallet traded or created can hold its shares.
+    const since = Math.min(...markets.map((m) => Number(m.created_at)))
+    fetchTrades(undefined, since).then((trades) => {
+      const ids = new Set(trades.filter((t) => t.trader === wallet.publicKey).map((t) => String(t.id)))
+      for (const m of markets) if (m.creator === wallet.publicKey) ids.add(String(m.id))
+      return Promise.all(markets.filter((m) => ids.has(String(m.id))).map(async (m) => {
       const p = (await cb.position({ id: m.id, user: wallet.publicKey })).result
       return { m, yes: p.yes, no: p.no }
-    })).then((all) => { if (alive) setRows(all.filter((r) => r.yes > 0n || r.no > 0n)) })
+      }))
+    }).then((all) => { if (alive) setRows(all.filter((r) => r.yes > 0n || r.no > 0n)) })
+      .catch(() => { if (alive) setRows([]) })
     cb.creator_stats({ creator: wallet.publicKey }).then((t) => { if (alive) setStats(t.result) })
     return () => { alive = false }
   }, [wallet, markets])

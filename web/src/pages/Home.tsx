@@ -4,7 +4,8 @@ import clsx from 'clsx'
 import { useApp } from '../state'
 import { outcomeOf, priceYesBps, type Market } from '../lib/chain'
 import { cents, compact } from '../lib/format'
-import { CATEGORIES, CATEGORY_COLOR, MarketCard, categoryOf } from '../components/MarketCard'
+import { MarketCard } from '../components/MarketCard'
+import { CATEGORIES, CATEGORY_COLOR, categoryOf } from '../lib/categories'
 import { MatchCard } from '../components/MatchCard'
 import { crestFor, groupEvents } from '../lib/groups'
 import { SplitFlap } from '../components/SplitFlap'
@@ -53,13 +54,13 @@ function pickBoard(open: Market[]): Market[] {
 }
 
 export function Home() {
-  const { markets, marketsError } = useApp()
+  const { markets, marketsError, now } = useApp()
   const [cat, setCat] = useState<string>('All')
   const [sort, setSort] = useState<Sort>('trending')
   const [q, setQ] = useState('')
   const navigate = useNavigate()
 
-  const open = useMemo(() => (markets ?? []).filter((m) => !outcomeOf(m) && Number(m.close_time) * 1000 > Date.now()), [markets])
+  const open = useMemo(() => (markets ?? []).filter((m) => !outcomeOf(m) && Number(m.close_time) * 1000 > now), [markets, now])
   const board = useMemo(() => pickBoard(open), [open])
 
   const list = useMemo(() => {
@@ -67,16 +68,16 @@ export function Home() {
     let xs = (markets ?? []).filter((m) => !m.group)
     if (cat !== 'All') xs = xs.filter((m) => categoryOf(m) === cat)
     if (q.trim()) xs = xs.filter((m) => m.question.toLowerCase().includes(q.trim().toLowerCase()))
-    const isOpen = (m: Market) => !outcomeOf(m) && Number(m.close_time) * 1000 > Date.now()
+    const isOpen = (m: Market) => !outcomeOf(m) && Number(m.close_time) * 1000 > now
     const sorted = [...xs]
     if (sort === 'trending') sorted.sort((a, b) => Number(b.volume - a.volume))
     if (sort === 'closing') sorted.sort((a, b) => Number(a.close_time - b.close_time))
     if (sort === 'new') sorted.sort((a, b) => Number(b.id - a.id))
     return [...sorted.filter(isOpen), ...sorted.filter((m) => !isOpen(m))]
-  }, [markets, cat, q, sort])
+  }, [markets, cat, q, sort, now])
 
-  const matches = useMemo(() => groupEvents(markets ?? []).filter((e) => !e.resolved && e.kickoff * 1000 > Date.now())
-    .sort((a, b) => a.kickoff - b.kickoff).slice(0, 6), [markets])
+  const matches = useMemo(() => groupEvents(markets ?? []).filter((e) => !e.resolved && e.kickoff * 1000 > now)
+    .sort((a, b) => a.kickoff - b.kickoff).slice(0, 6), [markets, now])
 
   const catCounts = useMemo(() => {
     const c: Record<string, number> = {}

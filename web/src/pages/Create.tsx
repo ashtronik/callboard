@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useApp } from '../state'
 import { callboard, type Kind } from '../lib/chain'
 import { toUnits, tusd } from '../lib/format'
-import { CATEGORIES } from '../components/MarketCard'
+import { CATEGORIES } from '../lib/categories'
 
 const FEEDS = ['BTC', 'ETH', 'XLM', 'USDC'] as const
 
