@@ -40,3 +40,11 @@ test('team names normalize across sources', () => {
   assert.equal(norm('Atlético de Madrid'), norm('Atletico Madrid'))
   assert.equal(norm('1. FC Köln'), 'cologne')
 })
+
+test('ladder strikes are readable and distinct', async () => {
+  const { roundStrike } = await import('../strikes.mjs')
+  const eth = [-0.15, -0.05, 0.05, 0.15].map((s) => roundStrike(1372 * (1 + s)))
+  assert.deepEqual(eth, [1150, 1300, 1450, 1600])
+  assert.equal(new Set(eth).size, 4)
+  assert.equal(roundStrike(0.1146 * 1.1), 0.125)
+})
