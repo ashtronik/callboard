@@ -80,7 +80,7 @@ cd keeper && npm ci && KEEPER_SECRET=<testnet secret> node keeper.mjs   # open/s
 - Binary markets only; a football match is three linked binary markets, so its three prices need not sum to exactly 100%.
 - No outside liquidity providers (only the creator's seed).
 - Trade history in the app is limited to the RPC event window (about 7 days on testnet).
-- An early keeper run opened two ETH year-end markets twice (same strikes, $1,250 and $1,500); markets can't be deleted, so both copies trade. Fixed in `keeper/strikes.mjs`.
+- Early keeper runs opened extra year-end ladder markets (two duplicate ETH strikes, then a second set of BTC/ETH/XLM strikes at the next run's prices). Markets can't be deleted, so they all trade normally. Fixed: strikes in `keeper/strikes.mjs`, one ladder per coin in `keeper/keeper.mjs` `yearEndLadders`.
 - Sports results are proposed from one public feed; a wrong result can be disputed but the dispute is ruled by the council.
 
 ## License
