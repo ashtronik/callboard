@@ -4,6 +4,8 @@
 
 Trade on real football and NBA fixtures, crypto prices and anything else people open a market on. Prices are live probabilities set by a trading pool; price markets settle themselves from oracles, and everything else is resolved by a propose → dispute → council process on chain.
 
+**Live app: https://callboard-stellar.vercel.app** (Stellar testnet)
+
 Built for Stellar Hacks: Full Orbit (DoraHacks, Dec 2026). Runs on Stellar **testnet** with **tUSD**, a test dollar with no value. Open the app and you get a test wallet with 1,000 tUSD; no extension or sign-up needed.
 
 ## Who it is for
