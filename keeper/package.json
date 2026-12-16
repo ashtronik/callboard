@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "node keeper.mjs",
-    "test": "node --test test/"
+    "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.4.0"
