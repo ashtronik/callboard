@@ -6,6 +6,7 @@ import { balanceOf, fetchTrades, txLink, type TradeEvent } from '../lib/chain'
 import { externalNetwork } from '../lib/externalWallet'
 import { config } from '../lib/config'
 import { shortAddr, tusd } from '../lib/format'
+import { PageTitle, buttonPrimary } from '../components/ui'
 
 function Address({ value }: { value: string }) {
   const [copied, setCopied] = useState(false)
@@ -24,13 +25,13 @@ function WalletRow({ title, detail, address, balance, active, onUse, actions }: 
   title: string; detail: string; address: string; balance: bigint | null; active: boolean; onUse?: () => void; actions?: React.ReactNode
 }) {
   return (
-    <div className={clsx('flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between', active ? 'border-ink-soft' : 'border-line')}>
+    <div className={clsx('flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between', active ? 'border-brand bg-surface' : 'border-line bg-surface')}>
       <div className="min-w-0">
         <p className="font-semibold">{title} {active && <span className="ml-2 rounded bg-yes-soft px-1.5 py-0.5 text-xs font-semibold text-yes">Trading</span>}</p>
         <p className="text-sm text-ink-soft">{detail}</p>
         <p className="mt-1"><Address value={address} /></p>
       </div>
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <span className="num text-lg font-semibold">{balance === null ? '…' : tusd(balance)} <span className="text-sm font-normal text-ink-soft">tUSD</span></span>
         {onUse && !active && <button onClick={onUse} className="rounded-md border border-line px-3 py-1.5 text-sm font-medium hover:border-ink-soft">Trade with this</button>}
         {actions}
@@ -76,18 +77,18 @@ export function Account() {
   if (meLoading) return <div className="mx-auto max-w-3xl px-4 py-10"><div className="h-40 animate-pulse rounded-xl border border-border bg-card" /></div>
 
   return (
-    <div className="mx-auto max-w-3xl space-y-8 px-4 py-8">
-      <h1 className="display text-4xl">Account</h1>
+    <div className="page-in mx-auto max-w-3xl space-y-8 px-4 py-10">
+      <PageTitle title="Account" />
 
       <section aria-labelledby="profile" className="rounded-xl border border-line bg-paper p-5">
         <h2 id="profile" className="mb-3 text-lg font-semibold">Profile</h2>
         {me ? (
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex min-w-0 items-center gap-3">
               {me.user.picture ? <img src={me.user.picture} alt="" className="h-12 w-12 rounded-full" referrerPolicy="no-referrer" /> : <span className="grid h-12 w-12 place-items-center rounded-full bg-chalk font-semibold">{me.user.name[0]}</span>}
               <div>
                 <p className="font-semibold">{me.user.name}</p>
-                <p className="text-sm text-ink-soft">{me.user.email} · {me.user.provider === 'dev' ? 'Local test account' : 'Signed in with Google'}</p>
+                <p className="break-all text-sm text-ink-soft">{me.user.email} · {me.user.provider === 'dev' ? 'Local test account' : 'Signed in with Google'}</p>
                 <p className="text-xs text-ink-soft">Member since {new Date(me.createdAt * 1000).toLocaleDateString()}</p>
               </div>
             </div>
@@ -96,7 +97,7 @@ export function Account() {
         ) : (
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-ink-soft">You are not signed in. A Callboard account keeps your balance, positions and linked wallets across devices.</p>
-            <button onClick={openSignIn} className="rounded-md bg-ink px-4 py-2 text-sm font-semibold text-paper">Sign in</button>
+            <button onClick={openSignIn} className={buttonPrimary}>Sign in</button>
           </div>
         )}
       </section>
@@ -111,7 +112,7 @@ export function Account() {
           <WalletRow title="Connected wallet" active={tradingWith === 'external'} onUse={use('external')} address={external.address} balance={balances[external.address] ?? null}
             detail={network && network !== config.networkPassphrase ? 'Your wallet is not on Testnet. Switch it to Testnet to trade.' : 'Self-custody: you approve every trade in your wallet.'}
             actions={<>
-              {me && !linked.has(external.address) && <button onClick={linkWallet} disabled={!!busy} className="rounded-md bg-ink px-3 py-1.5 text-sm font-semibold text-paper disabled:opacity-50">Link to account</button>}
+              {me && !linked.has(external.address) && <button onClick={linkWallet} disabled={!!busy} className="rounded-md bg-brand px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">Link to account</button>}
               <button onClick={disconnectWallet} className="rounded-md border border-line px-3 py-1.5 text-sm font-medium hover:border-ink-soft">Disconnect</button>
             </>} />
         ) : (
@@ -150,11 +151,11 @@ export function Account() {
           : activity.length === 0 ? <p className="p-5 text-sm text-ink-soft">No trades yet in the last 7 days.</p> : (
             <ul className="divide-y divide-line">
               {activity.map((t) => (
-                <li key={t.txHash + t.shares} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
-                  <span className={clsx('w-20 shrink-0 font-semibold', t.yes ? 'text-yes' : 'text-no')}>{t.buy ? 'Bought' : 'Sold'} {t.yes ? 'Yes' : 'No'}</span>
-                  <Link to={`/m/${t.id}`} className="min-w-0 flex-1 truncate hover:underline">{question(t.id)}</Link>
-                  <span className="num shrink-0">{tusd(t.amount)} tUSD</span>
-                  <a className="shrink-0 text-xs text-ink-soft underline" href={txLink(t.txHash)} target="_blank" rel="noreferrer">{new Date(t.time).toLocaleDateString()}</a>
+                <li key={t.txHash + t.shares} className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 px-5 py-3 text-sm sm:grid-cols-[88px_1fr_auto_auto] sm:items-center">
+                  <span className={clsx('font-semibold', t.yes ? 'text-yes' : 'text-no')}>{t.buy ? 'Bought' : 'Sold'} {t.yes ? 'Yes' : 'No'}</span>
+                  <span className="num text-right font-medium sm:order-3">{tusd(t.amount)} tUSD</span>
+                  <Link to={`/m/${t.id}`} className="min-w-0 truncate text-text-2 hover:underline sm:order-2 sm:text-text">{question(t.id)}</Link>
+                  <a className="text-right text-xs text-ink-soft underline sm:order-4" href={txLink(t.txHash)} target="_blank" rel="noreferrer">{new Date(t.time).toLocaleDateString()}</a>
                 </li>
               ))}
             </ul>

@@ -4,7 +4,9 @@ import { useApp } from '../state'
 import type { Kind } from '../lib/chain'
 import { toUnits, tusd } from '../lib/format'
 import { CATEGORIES } from '../lib/categories'
-import { SplitFlap } from '../components/SplitFlap'
+import clsx from 'clsx'
+import type { ReactNode } from 'react'
+import { OutcomeHead, OutcomeRow, PageTitle, buttonPrimary, chip, inputBase } from '../components/ui'
 
 const FEEDS = ['BTC', 'ETH', 'XLM', 'USDC'] as const
 
@@ -60,109 +62,117 @@ export function Create() {
     if (id !== undefined) nav(`/m/${id}`)
   }
 
-  const field = 'mt-1 w-full rounded-md bg-paper px-3 py-2 '
+  const field = clsx(inputBase, 'mt-1.5')
+  const label = 'block text-[14px] font-medium'
+  const hint = 'mt-1.5 block text-[12px] font-normal text-text-2'
+  const earn = BigInt(exampleVolume) * 10_000_000n / 100n
   return (
-    <div className="mx-auto grid max-w-[1200px] md:px-6 gap-8 px-4 py-8 lg:grid-cols-[1fr_320px]">
-      <form onSubmit={submit} className="space-y-5">
-        <div>
-          <h1 className="display text-5xl">Open a market</h1>
-          <p className="mt-2 max-w-prose text-ink-soft">Ask a yes-or-no question about something that will be known soon. You seed the pool, people trade on it, and 1% of every trade goes to you.</p>
-        </div>
-        <label className="block text-sm font-medium">Question
-          <input className={field} value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={200} placeholder="Will Arsenal beat Chelsea on Dec 26?" />
-        </label>
-        <div className="grid gap-4 sm:grid-cols-2">
+    <div className="page-in mx-auto grid max-w-[1200px] gap-10 px-4 py-10 md:px-6 lg:grid-cols-[1fr_340px]">
+      <form onSubmit={submit} noValidate>
+        <PageTitle title="Open a market" sub="Ask a yes-or-no question about something that will be known soon. You seed the pool, people trade on it, and 1% of every trade goes to you." />
+
+        <Section n={1} title="Market basics">
+          <label className={label}>Question
+            <input className={field} value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={200} placeholder="Will Arsenal beat Chelsea on Dec 26?" />
+            <span className={hint}>Outcomes are YES and NO. Write it so one public fact settles it.</span>
+          </label>
           <fieldset>
-            <legend className="text-sm font-medium">Category</legend>
-            <div className="mt-1 flex flex-wrap gap-1.5">
+            <legend className={label}>Category</legend>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
               {CATEGORIES.map((c) => (
                 <button type="button" key={c} onClick={() => setCategory(c)} aria-pressed={category === c}
-                  className={`rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors ${category === c ? 'bg-text text-bg' : 'border border-border text-text-2 hover:text-text'}`}>
+                  className={category === c ? chip(true) : chip(false).replace('border-transparent', 'border-border')}>
                   {c}
                 </button>
               ))}
             </div>
           </fieldset>
-          <label className="block text-sm font-medium">Trading closes
+          <label className={clsx(label, 'sm:max-w-xs')}>Trading closes
             <input type="datetime-local" className={field} value={close} onChange={(e) => setClose(e.target.value)} />
+            <span className={hint}>Your local time. Close before the answer is known.</span>
           </label>
-        </div>
-        <fieldset>
-          <legend className="text-sm font-medium">How it resolves</legend>
-          <div className="mt-1 grid gap-2 sm:grid-cols-2">
-            <label className={`cursor-pointer rounded-lg p-3 ring-1 ${type === 'event' ? 'bg-paper ring-ink' : 'ring-line'}`}>
-              <input type="radio" className="sr-only" checked={type === 'event'} onChange={() => setType('event')} />
-              <span className="font-semibold">Community</span>
-              <span className="block text-sm text-ink-soft">After close, anyone proposes the result with a bond; others can dispute it.</span>
+        </Section>
+
+        <Section n={2} title="Resolution">
+          <fieldset>
+            <legend className={label}>How it resolves</legend>
+            <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
+              <Choice checked={type === 'event'} onChange={() => setType('event')} title="Community"
+                text="After close, anyone proposes the result with a bond; others can dispute it." />
+              <Choice checked={type === 'price'} onChange={() => setType('price')} title="Price oracle"
+                text="Settles itself from Reflector and RedStone prices at the close time." />
+            </div>
+          </fieldset>
+          {type === 'price' && (
+            <div className="grid gap-4 sm:grid-cols-3">
+              <label className={label}>Asset
+                <select className={field} value={feed} onChange={(e) => setFeed(e.target.value as typeof feed)}>{FEEDS.map((f) => <option key={f}>{f}</option>)}</select>
+              </label>
+              <label className={label}>YES if price is
+                <select className={field} value={above ? 'above' : 'below'} onChange={(e) => setAbove(e.target.value === 'above')}><option value="above">above</option><option value="below">below</option></select>
+              </label>
+              <label className={label}>Strike (USD)
+                <input className={field} inputMode="decimal" value={strike} onChange={(e) => setStrike(e.target.value.replace(/[^0-9.]/g, ''))} placeholder="0.12" />
+              </label>
+            </div>
+          )}
+          <label className={label}>Rules {type === 'price' && <span className="font-normal text-text-2">(filled in for you if left empty)</span>}
+            <textarea className={clsx(field, 'min-h-28')} value={rules} onChange={(e) => setRules(e.target.value)} maxLength={1200}
+              placeholder="Resolves YES if Arsenal win in regular time (90 minutes + stoppage). A draw or a Chelsea win resolves NO. If the match is postponed past Dec 31, it resolves Invalid." />
+          </label>
+          <label className={label}>Resolution source (link)
+            <input className={field} value={source} onChange={(e) => setSource(e.target.value)} maxLength={300} placeholder="https://www.premierleague.com/fixtures" />
+          </label>
+        </Section>
+
+        <Section n={3} title="Liquidity and opening price">
+          <div className="grid gap-6 sm:grid-cols-2">
+            <label className={label}>Seed liquidity (tUSD)
+              <input className={field} inputMode="decimal" value={seed} onChange={(e) => setSeed(e.target.value.replace(/[^0-9.]/g, ''))} />
+              <span className={hint}>Minimum 100. More liquidity means steadier prices. It comes back to you as shares when the market resolves.</span>
             </label>
-            <label className={`cursor-pointer rounded-lg p-3 ring-1 ${type === 'price' ? 'bg-paper ring-ink' : 'ring-line'}`}>
-              <input type="radio" className="sr-only" checked={type === 'price'} onChange={() => setType('price')} />
-              <span className="font-semibold">Price oracle</span>
-              <span className="block text-sm text-ink-soft">Settles itself from Reflector and RedStone prices at the close time.</span>
+            <label className={label}>Opening chance of YES: <span className="num">{odds}%</span>
+              <input type="range" min={5} max={95} value={odds} onChange={(e) => setOdds(Number(e.target.value))} className="mt-4 w-full accent-[#267f58]" />
+              <span className={hint}>YES opens at {odds}¢ a share, NO at {100 - odds}¢.</span>
             </label>
           </div>
-        </fieldset>
-        {type === 'price' && (
-          <div className="grid gap-4 sm:grid-cols-3">
-            <label className="block text-sm font-medium">Asset
-              <select className={field} value={feed} onChange={(e) => setFeed(e.target.value as typeof feed)}>{FEEDS.map((f) => <option key={f}>{f}</option>)}</select>
-            </label>
-            <label className="block text-sm font-medium">YES if price is
-              <select className={field} value={above ? 'above' : 'below'} onChange={(e) => setAbove(e.target.value === 'above')}><option value="above">above</option><option value="below">below</option></select>
-            </label>
-            <label className="block text-sm font-medium">Strike (USD)
-              <input className={field} inputMode="decimal" value={strike} onChange={(e) => setStrike(e.target.value.replace(/[^0-9.]/g, ''))} placeholder="0.12" />
-            </label>
-          </div>
-        )}
-        <label className="block text-sm font-medium">Rules {type === 'price' && <span className="font-normal text-ink-soft">(filled in for you if left empty)</span>}
-          <textarea className={`${field} min-h-28`} value={rules} onChange={(e) => setRules(e.target.value)} maxLength={1200}
-            placeholder="Resolves YES if Arsenal win in regular time (90 minutes + stoppage). A draw or a Chelsea win resolves NO. If the match is postponed past Dec 31, it resolves Invalid." />
-        </label>
-        <label className="block text-sm font-medium">Resolution source (link)
-          <input className={field} value={source} onChange={(e) => setSource(e.target.value)} maxLength={300} placeholder="https://www.premierleague.com/fixtures" />
-        </label>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block text-sm font-medium">Seed liquidity (tUSD)
-            <input className={field} inputMode="decimal" value={seed} onChange={(e) => setSeed(e.target.value.replace(/[^0-9.]/g, ''))} />
-            <span className="mt-1 block text-xs font-normal text-ink-soft">Minimum 100. More liquidity means steadier prices. You get it back as shares when the market resolves.</span>
-          </label>
-          <label className="block text-sm font-medium">Opening chance of yes: <span className="num">{odds}%</span>
-            <input type="range" min={5} max={95} value={odds} onChange={(e) => setOdds(Number(e.target.value))} className="mt-3 w-full accent-[#f4f5f6]" />
-          </label>
+        </Section>
+
+        <div className="mt-8 border-t border-border pt-6">
+          {error && <p className="mb-3 rounded-lg bg-no-soft px-3 py-2 text-[13px] text-no" role="alert">{error}</p>}
+          <button disabled={!!busy} className={clsx(buttonPrimary, 'px-7 py-3')}>Open market</button>
         </div>
-        {error && <p className="text-sm text-no" role="alert">{error}</p>}
-        <button disabled={!!busy} className="rounded-lg bg-text px-7 py-3 font-semibold text-bg transition-colors hover:bg-white disabled:opacity-50">Open market</button>
       </form>
-      <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
+
+      <aside className="space-y-8 lg:sticky lg:top-20 lg:self-start">
         <div>
-          <p className="mb-2 text-sm font-semibold text-ink-soft">Preview</p>
-          <div className="rounded-xl border border-border bg-card p-4 ">
-            <div className="mb-2 flex items-center gap-2 text-xs text-ink-soft">
-              <span className="font-medium text-text-2">{category}</span>
-              <span>{type === 'price' ? 'Settles from oracles' : 'Community resolved'}</span>
-            </div>
-            <p className="text-[15px] font-semibold leading-snug">{question.trim() || 'Your question appears here'}</p>
-            <div className="mt-4 flex items-center gap-2">
-              <SplitFlap value={odds} size="sm" />
-              <span className="text-xs text-ink-soft">chance of yes</span>
+          <p className="mb-2 text-[13px] font-semibold text-text-2">Preview</p>
+          <div className="space-y-4 rounded-xl border border-border bg-card p-5">
+            <p className="text-[12px] font-medium text-text-2">{category} <span className="text-muted">· {type === 'price' ? 'Oracle settled' : 'Community resolved'}</span></p>
+            <p className="text-[16px] font-semibold leading-snug">{question.trim() || 'Your question appears here'}</p>
+            <div className="space-y-2.5">
+              <OutcomeHead />
+              <OutcomeRow label="Yes" pct={odds} tone="yes" />
+              <OutcomeRow label="No" pct={100 - odds} tone="no" />
             </div>
           </div>
         </div>
-        <div className="rounded-xl bg-surface p-5 text-text shadow-md">
-          <h2 className="display text-2xl text-amber">What you earn</h2>
-          <p className="mt-1 text-sm text-text-2">Every trade pays a 2% fee. Half goes to you the moment the trade happens.</p>
-          <label className="mt-4 block text-sm text-text-2" htmlFor="vol">If your market trades</label>
-          <p className="num text-3xl font-semibold">{exampleVolume.toLocaleString()} tUSD</p>
+        <div className="border-t border-border pt-6">
+          <h2 className="text-[16px] font-semibold">What you earn</h2>
+          <p className="mt-1 text-[13px] text-text-2">Every trade pays a 2% fee. Half goes to you the moment the trade happens.</p>
+          <label className="mt-4 flex items-baseline justify-between text-[13px] text-text-2" htmlFor="vol">
+            If your market trades <span className="num font-semibold text-text">{exampleVolume.toLocaleString()} tUSD</span>
+          </label>
           <input id="vol" type="range" min={1000} max={250000} step={1000} value={exampleVolume}
-            onChange={(e) => setExampleVolume(Number(e.target.value))} className="mt-2 w-full accent-[#f4f5f6]" />
-          <p className="mt-3 text-sm text-text-2">you earn</p>
-          <p className="num text-4xl font-bold text-amber">{tusd(BigInt(exampleVolume) * 10_000_000n / 100n)} tUSD</p>
-          <p className="mt-4 text-xs text-text-2">Your seed sits in the pool and comes back as shares after resolution; like any liquidity provider, you can end up with more or less than you put in.</p>
+            onChange={(e) => setExampleVolume(Number(e.target.value))} className="mt-2 w-full accent-[#267f58]" />
+          <p className="mt-2 flex items-baseline justify-between text-[13px] text-text-2">
+            you earn <span className="num text-[20px] font-bold text-brand">{tusd(earn)} tUSD</span>
+          </p>
+          <p className="mt-3 text-[12px] text-text-2">Your seed sits in the pool and comes back as shares after resolution; like any liquidity provider, you can end up with more or less than you put in.</p>
         </div>
-        <div className="rounded-xl border border-border bg-card p-4 text-sm shadow-[0_1px_0_#dfe2f1]">
+        <div className="border-t border-border pt-6 text-[13px]">
           <h2 className="font-semibold">Good markets</h2>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-soft">
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-text-2">
             <li>Have one clear answer that a public source will show.</li>
             <li>Close before the answer is known.</li>
             <li>Say what happens if the event is cancelled.</li>
@@ -170,5 +180,33 @@ export function Create() {
         </div>
       </aside>
     </div>
+  )
+}
+
+function Section({ n, title, children }: { n: number; title: string; children: ReactNode }) {
+  return (
+    <section className="mt-8 border-t border-border pt-6">
+      <h2 className="mb-4 flex items-center gap-2.5 text-[17px] font-semibold">
+        <span className="num grid h-6 w-6 place-items-center rounded-full bg-elevated text-[12px] font-semibold text-text-2">{n}</span>{title}
+      </h2>
+      <div className="space-y-5">{children}</div>
+    </section>
+  )
+}
+
+/** A radio option as a card: one selected look (green border, soft fill, filled dot). */
+function Choice({ checked, onChange, title, text }: { checked: boolean; onChange: () => void; title: string; text: string }) {
+  return (
+    <label className={clsx('flex cursor-pointer gap-3 rounded-lg border p-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand',
+      checked ? 'border-brand bg-brand-soft' : 'border-border bg-surface hover:border-border-hover')}>
+      <input type="radio" className="sr-only" checked={checked} onChange={onChange} />
+      <span aria-hidden className={clsx('mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full border', checked ? 'border-brand' : 'border-border-hover')}>
+        {checked && <span className="h-2 w-2 rounded-full bg-brand" />}
+      </span>
+      <span>
+        <span className="block text-[14px] font-semibold">{title}</span>
+        <span className="block text-[13px] text-text-2">{text}</span>
+      </span>
+    </label>
   )
 }

@@ -57,26 +57,26 @@ export function TradePanel({ m, position, onDone, compact = false, initialYes = 
   const avg = side === 'buy' && quote && quote.out > 0n ? Number(toUnits(amount)) / Number(quote.out) : null
   return (
     <div className={clsx('rounded-xl bg-paper', compact ? '' : 'p-4 ring-1 ring-line')}>
-      <div className="mb-4 grid grid-cols-2 gap-1 rounded-lg bg-chalk p-1" role="tablist" aria-label="Buy or sell">
+      <div className="mb-4 grid grid-cols-2 gap-1 rounded-lg bg-elevated p-1" role="tablist" aria-label="Buy or sell">
         {(['buy', 'sell'] as const).map((s) => (
           <button key={s} role="tab" aria-selected={side === s} onClick={() => pickSide(s)}
-            className={clsx('rounded-md py-1.5 text-sm font-semibold capitalize', side === s ? 'bg-elevated text-text' : 'text-ink-soft')}>{s}</button>
+            className={clsx('rounded-md py-1.5 text-sm font-semibold capitalize', side === s ? 'bg-surface text-text shadow-sm' : 'text-ink-soft hover:text-text')}>{s}</button>
         ))}
       </div>
       <div className="mb-4 grid grid-cols-2 gap-2">
         <button onClick={() => setYes(true)} aria-pressed={yes}
-          className={clsx('rounded-lg py-3 text-sm font-semibold ring-1 transition-colors', yes ? 'bg-yes text-paper ring-yes' : 'bg-yes-soft text-yes ring-transparent')}>
-          Yes {cents(p)}¢
+          className={clsx('rounded-lg py-3 text-sm font-semibold ring-1 transition-colors', yes ? 'bg-yes text-white ring-yes' : 'bg-yes-soft text-yes ring-transparent hover:ring-yes/40')}>
+          Yes {cents(p)}¢ <span className="font-normal opacity-80">· {cents(p)}%</span>
         </button>
         <button onClick={() => setYes(false)} aria-pressed={!yes}
-          className={clsx('rounded-lg py-3 text-sm font-semibold ring-1 transition-colors', !yes ? 'bg-no text-paper ring-no' : 'bg-no-soft text-no ring-transparent')}>
-          No {100 - cents(p)}¢
+          className={clsx('rounded-lg py-3 text-sm font-semibold ring-1 transition-colors', !yes ? 'bg-no text-white ring-no' : 'bg-no-soft text-no ring-transparent hover:ring-no/40')}>
+          No {100 - cents(p)}¢ <span className="font-normal opacity-80">· {100 - cents(p)}%</span>
         </button>
       </div>
       <label className="block text-sm font-medium" htmlFor="amt">{side === 'buy' ? 'Amount (tUSD)' : 'Shares to sell'}</label>
       <div className="mt-1 flex gap-2">
         <input id="amt" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))}
-          className="num w-full rounded-md bg-chalk px-3 py-2 text-lg font-semibold ring-1 ring-line" />
+          className="num w-full rounded-md bg-surface px-3 py-2 text-lg font-semibold ring-1 ring-line focus:outline-none focus:ring-2 focus:ring-brand" />
         {side === 'buy'
           ? [10, 50, 100].map((v) => <button key={v} onClick={() => setAmount(String(v))} className="rounded-md px-2 text-sm text-ink-soft ring-1 ring-line hover:text-ink">{v}</button>)
           : <button onClick={() => setAmount((Number(held) / 1e7).toFixed(2))} className="rounded-md px-2 text-sm text-ink-soft ring-1 ring-line hover:text-ink">Max</button>}
@@ -98,7 +98,7 @@ export function TradePanel({ m, position, onDone, compact = false, initialYes = 
         <div className="flex justify-between text-xs text-ink-soft"><dt>Fee</dt><dd>2%, half goes to the creator</dd></div>
       </dl>
       <button onClick={submit} disabled={!!busy || !quote || quote.out <= 0n || short}
-        className={clsx('mt-4 w-full rounded-lg py-3 text-sm font-semibold text-paper disabled:opacity-50', yes ? 'bg-yes' : 'bg-no')}>
+        className={clsx('mt-4 w-full rounded-lg py-3 text-sm font-semibold text-white transition-colors disabled:opacity-50', yes ? 'bg-yes hover:bg-brand-strong' : 'bg-no hover:bg-[#a83c3c]')}>
         {side === 'buy' ? `Buy ${yes ? 'Yes' : 'No'}` : `Sell ${yes ? 'Yes' : 'No'}`}
       </button>
       {short && <p className="mt-2 text-center text-xs text-no" role="alert">{side === 'sell' ? `You hold ${tusd(held)} ${yes ? 'Yes' : 'No'} shares.` : 'Not enough tUSD.'}</p>}

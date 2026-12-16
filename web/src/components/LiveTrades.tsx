@@ -37,7 +37,7 @@ export function LiveTrades({ markets }: { markets: Market[] }) {
       <SectionHeader title="Latest trades" sub="Every trade is a Stellar transaction you can open" />
       <div className="overflow-hidden rounded-xl border border-border bg-card">
         <div className="hidden grid-cols-[96px_1fr_110px_110px_90px] gap-4 border-b border-border px-5 py-2.5 text-[12px] text-muted md:grid">
-          <span>Side</span><span>Market</span><span className="text-right">Amount</span><span>Trader</span><span className="text-right">When</span>
+          <span>Side</span><span>Market</span><span className="text-right">Amount (tUSD)</span><span>Trader</span><span className="text-right">When</span>
         </div>
         {trades === null ? (
           <div className="space-y-2 p-5">{Array.from({ length: 4 }, (_, i) => <div key={i} className="h-4 animate-pulse rounded bg-elevated" />)}</div>
@@ -50,12 +50,12 @@ export function LiveTrades({ markets }: { markets: Market[] }) {
                 const m = byId.get(String(t.id))
                 return (
                   <motion.li key={t.txHash + t.shares} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-                    className="grid grid-cols-[auto_1fr_auto] items-center gap-3 px-5 py-3 text-[13px] md:grid-cols-[96px_1fr_110px_110px_90px] md:gap-4">
+                    className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 px-5 py-3 text-[13px] md:grid-cols-[96px_1fr_110px_110px_90px] md:items-center md:gap-4">
                     <span className={clsx('font-semibold', t.yes ? 'text-yes' : 'text-no')}>{t.buy ? 'Buy' : 'Sell'} {t.yes ? 'Yes' : 'No'}</span>
-                    <Link to={`/m/${t.id}`} className="min-w-0 truncate hover:underline">{m?.question ?? `Market #${t.id}`}</Link>
-                    <span className="num text-right font-medium">{tusd(t.amount)}</span>
-                    <span className="num hidden text-text-2 md:block">{shortAddr(t.trader)}</span>
-                    <a href={txLink(t.txHash)} target="_blank" rel="noreferrer" className="hidden text-right text-text-2 hover:text-text md:block">{ago(t.time, now)}</a>
+                    <span className="num text-right font-medium md:order-3">{tusd(t.amount)} <span className="font-normal text-text-2 md:hidden">tUSD</span></span>
+                    <Link to={`/m/${t.id}`} className="col-span-2 min-w-0 truncate text-text-2 hover:underline md:order-2 md:col-span-1 md:text-text">{m?.question ?? `Market #${t.id}`}</Link>
+                    <span className="num text-[12px] text-muted md:order-4 md:text-[13px] md:text-text-2">{shortAddr(t.trader)}</span>
+                    <a href={txLink(t.txHash)} target="_blank" rel="noreferrer" className="text-right text-[12px] text-muted hover:text-text md:order-5 md:text-[13px] md:text-text-2">{ago(t.time, now)}</a>
                   </motion.li>
                 )
               })}

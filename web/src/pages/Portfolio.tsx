@@ -4,6 +4,7 @@ import { useApp } from '../state'
 import { callboard, fetchTrades, outcomeOf, priceYesBps, type Market } from '../lib/chain'
 import { tusd } from '../lib/format'
 import { crestFor, outcomeKind } from '../lib/groups'
+import { PageTitle, buttonPrimary } from '../components/ui'
 
 interface Row { m: Market; yes: bigint; no: bigint; paid: bigint; received: bigint }
 
@@ -59,9 +60,9 @@ export function Portfolio() {
   if (!address) {
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center">
-        <h1 className="display text-5xl">Your portfolio</h1>
-        <p className="mt-2 text-ink-soft">Sign in to see your positions, balance and earnings. New accounts start with 1,000 tUSD.</p>
-        <button onClick={openSignIn} className="mt-6 rounded-lg bg-text px-6 py-3 font-semibold text-bg">Sign in</button>
+        <h1 className="display text-[30px] md:text-[38px]">Your portfolio</h1>
+        <p className="mt-2 text-text-2">Sign in to see your positions, balance and earnings. New accounts start with 1,000 tUSD.</p>
+        <button onClick={openSignIn} className={`mt-6 ${buttonPrimary} px-6 py-3`}>Sign in</button>
       </div>
     )
   }
@@ -74,24 +75,24 @@ export function Portfolio() {
 
   const tile = 'rounded-xl border border-border bg-card p-5'
   return (
-    <div className="mx-auto max-w-[1200px] md:px-6 space-y-6 px-4 py-8">
-      <h1 className="display text-5xl">Your portfolio</h1>
+    <div className="page-in mx-auto max-w-[1200px] space-y-6 px-4 py-10 md:px-6">
+      <PageTitle title="Your portfolio" />
       <div className="grid gap-4 md:grid-cols-3">
         <div className={tile}>
           <p className="text-sm text-text-2">Cash</p>
-          <p className="num text-3xl font-bold">{balance === null ? '…' : tusd(balance)} <span className="text-base font-medium">tUSD</span></p>
+          <p className="num mt-1 text-[26px] font-bold">{balance === null ? '…' : tusd(balance)} <span className="text-base font-medium">tUSD</span></p>
         </div>
         <div className={tile}>
           <p className="text-sm text-text-2">Positions worth now</p>
-          <p className="num text-3xl font-bold">{rows ? tusd(value) : '…'} <span className="text-base font-medium">tUSD</span></p>
+          <p className="num mt-1 text-[26px] font-bold">{rows ? tusd(value) : '…'} <span className="text-base font-medium">tUSD</span></p>
           {rows && rows.length > 0 && <p className={`num mt-1 text-sm font-medium ${net >= 0n ? 'text-yes' : 'text-no'}`}>{net >= 0n ? '+' : '−'}{tusd(abs(net))} tUSD profit or loss</p>}
         </div>
         <div className={tile}>
           <p className="text-sm text-text-2">Earned as a creator ({stats?.markets ?? 0} markets)</p>
-          <p className="num text-3xl font-bold text-amber">{stats ? tusd(stats.earned) : '…'} <span className="text-base font-medium">tUSD</span></p>
+          <p className="num mt-1 text-[26px] font-bold">{stats ? tusd(stats.earned) : '…'} <span className="text-base font-medium">tUSD</span></p>
           <div className="mt-2 flex items-center gap-3 text-sm">
             <span>Ready: <span className="num font-semibold">{stats ? tusd(stats.claimable) : '…'}</span></span>
-            <button onClick={claim} disabled={!!busy || !stats || stats.claimable <= 0n} className="rounded-lg bg-text px-3 py-1 font-semibold text-bg disabled:opacity-40">Claim</button>
+            <button onClick={claim} disabled={!!busy || !stats || stats.claimable <= 0n} className="rounded-md bg-brand px-3 py-1 font-semibold text-white disabled:opacity-40">Claim</button>
           </div>
         </div>
       </div>
@@ -108,10 +109,10 @@ export function Portfolio() {
               const pl = v + r.received - r.paid
               const crest = crestOf(r.m)
               return (
-                <li key={String(r.m.id)} className="flex items-center gap-3 px-5 py-3">
-                  {crest ? <img src={crest} alt="" className="h-9 w-9 shrink-0 object-contain" /> : <span className="h-9 w-9 shrink-0 rounded-full bg-chalk" />}
-                  <div className="min-w-0 flex-1">
-                    <Link to={`/m/${r.m.id}`} className="font-medium hover:underline">{r.m.question}</Link>
+                <li key={String(r.m.id)} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3 sm:flex-nowrap">
+                  {crest && <img src={crest} alt="" className="h-8 w-8 shrink-0 object-contain" />}
+                  <div className="min-w-0 flex-1 basis-[60%]">
+                    <Link to={`/m/${r.m.id}`} className="font-medium leading-snug hover:underline">{r.m.question}</Link>
                     <p className="text-xs text-ink-soft">
                       {r.yes > 0n && <span className="num mr-2 font-semibold text-yes">{tusd(r.yes)} Yes</span>}
                       {r.no > 0n && <span className="num mr-2 font-semibold text-no">{tusd(r.no)} No</span>}
@@ -122,7 +123,7 @@ export function Portfolio() {
                     <p className="num font-semibold">{tusd(v)} tUSD</p>
                     <p className={`num text-xs font-semibold ${pl >= 0n ? 'text-yes' : 'text-no'}`}>{pl >= 0n ? '+' : '−'}{tusd(abs(pl))}</p>
                   </div>
-                  {o && <Link to={`/m/${r.m.id}`} className="shrink-0 rounded-full bg-yes px-3 py-1 text-xs font-semibold text-paper">Redeem</Link>}
+                  {o && <Link to={`/m/${r.m.id}`} className="shrink-0 rounded-md bg-brand px-3 py-1.5 text-xs font-semibold text-white">Redeem</Link>}
                 </li>
               )
             })}

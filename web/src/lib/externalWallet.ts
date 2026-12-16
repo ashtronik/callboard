@@ -16,7 +16,11 @@ async function kit(): Promise<Kit> {
         import('@creit.tech/stellar-wallets-kit/modules/utils'),
         import('@creit.tech/stellar-wallets-kit/types'),
       ])
-      StellarWalletsKit.init({ modules: defaultModules(), network: Networks.TESTNET, authModal: { showInstallLabel: true } })
+      // Follows the app's configured network, so a mainnet build needs no code change.
+      const network = (Object.values(Networks) as string[]).includes(config.networkPassphrase)
+        ? (config.networkPassphrase as (typeof Networks)[keyof typeof Networks])
+        : Networks.TESTNET
+      StellarWalletsKit.init({ modules: defaultModules(), network, authModal: { showInstallLabel: true } })
       return StellarWalletsKit
     })()
   }

@@ -24,7 +24,7 @@ export default function App() {
         <Header />
         <SignInDialog />
         <main className="min-h-[70vh] pb-16">
-          <Suspense fallback={<Container className="py-10"><div className="h-64 animate-pulse rounded-xl bg-card" /></Container>}>
+          <Suspense fallback={<Container className="py-10"><div className="h-64 animate-pulse rounded-xl bg-elevated" /></Container>}>
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/sports" element={<Sports />} />

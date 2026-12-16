@@ -10,7 +10,7 @@ import {
 } from '../lib/chain'
 import { config } from '../lib/config'
 import { cents, dateTime, shortAddr, timeLeft, tusd } from '../lib/format'
-import { SplitFlap } from '../components/SplitFlap'
+import { buttonPrimary, buttonSmall } from '../components/ui'
 import { TradePanel } from '../components/TradePanel'
 import type { ActionArgs, ActionName } from '../lib/actions'
 import { ShareButton } from '../components/ShareButton'
@@ -32,16 +32,16 @@ function PriceChart({ m, trades, openingBps }: { m: Market; trades: TradeEvent[]
     <div className="h-56 w-full">
       <ResponsiveContainer>
         <AreaChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
-          <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} scale="time" tick={{ fontSize: 11, fill: '#68717c' }} stroke="rgba(255,255,255,0.08)"
+          <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} scale="time" tick={{ fontSize: 11, fill: '#6f7c74' }} stroke="#dce4de"
             tickFormatter={(v) => {
               const short = now - Number(m.created_at) * 1000 < 2 * 86400_000
               return short
                 ? new Date(v).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
                 : new Date(v).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
             }} />
-          <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#68717c' }} stroke="rgba(255,255,255,0.08)" tickFormatter={(v) => `${v}%`} />
-          <Tooltip contentStyle={{ background: '#191e24', border: '1px solid rgba(255,255,255,0.14)', borderRadius: 8, color: '#f4f5f6', fontSize: 12 }} labelStyle={{ color: '#9ba3ad' }} itemStyle={{ color: '#35c98a' }} cursor={{ stroke: 'rgba(255,255,255,0.14)' }} formatter={(v) => [`${Number(v).toFixed(1)}%`, 'Yes']} labelFormatter={(v) => new Date(v as number).toLocaleString()} />
-          <Area type="stepAfter" dataKey="p" stroke="#35c98a" strokeWidth={2} fill="#35c98a" fillOpacity={0.08} isAnimationActive={false} />
+          <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#6f7c74' }} stroke="#dce4de" tickFormatter={(v) => `${v}%`} />
+          <Tooltip contentStyle={{ background: '#ffffff', border: '1px solid #dce4de', borderRadius: 8, color: '#17221c', fontSize: 12 }} labelStyle={{ color: '#5f6d65' }} itemStyle={{ color: '#267f58' }} cursor={{ stroke: '#c2cec5' }} formatter={(v) => [`${Number(v).toFixed(1)}%`, 'Yes']} labelFormatter={(v) => new Date(v as number).toLocaleString()} />
+          <Area type="stepAfter" dataKey="p" stroke="#2f9468" strokeWidth={2} fill="#2f9468" fillOpacity={0.08} isAnimationActive={false} />
         </AreaChart>
       </ResponsiveContainer>
     </div>
@@ -72,14 +72,14 @@ function Resolution({ m, position, onDone }: { m: Market; position: Position; on
       ) : m.kind.tag === 'Price' ? (
         <>
           <p className="text-sm text-ink-soft">Trading is closed. Anyone can settle this market: the contract reads Reflector’s price for the close time, checks it against RedStone, and refuses if either is stale or they disagree by more than 1%.</p>
-          <button disabled={!!busy} onClick={() => act('Settling from oracles', 'Market settled from oracle prices.', 'settle_price', { id: m.id })} className="mt-3 rounded-md bg-ink px-4 py-2 text-sm font-semibold text-paper disabled:opacity-50">Settle now</button>
+          <button disabled={!!busy} onClick={() => act('Settling from oracles', 'Market settled from oracle prices.', 'settle_price', { id: m.id })} className={`mt-3 ${buttonPrimary}`}>Settle now</button>
         </>
       ) : m.status.tag === 'Open' ? (
         <>
           <p className="text-sm text-ink-soft">Trading is closed. Propose the result with a {cfg ? tusd(cfg.bond, 0) : '…'} tUSD bond. If nobody disputes it within {cfg ? Number(cfg.window) / 3600 : '…'}h, it becomes final and you get the bond back.</p>
-          <div className="mt-3 flex gap-2">
+          <div className="mt-3 flex flex-wrap gap-2">
             {(['Yes', 'No', 'Invalid'] as const).map((o) => (
-              <button key={o} disabled={!!busy} onClick={() => act('Proposing result', `Proposed ${o}.`, 'propose', { id: m.id, outcome: o })} className="rounded-md px-3 py-1.5 text-sm font-semibold  hover:bg-chalk disabled:opacity-50">Propose {o}</button>
+              <button key={o} disabled={!!busy} onClick={() => act('Proposing result', `Proposed ${o}.`, 'propose', { id: m.id, outcome: o })} className={buttonSmall}>Propose {o}</button>
             ))}
           </div>
         </>
@@ -88,9 +88,9 @@ function Resolution({ m, position, onDone }: { m: Market; position: Position; on
           <p className="text-sm">Proposed <strong>{prop.outcome.tag}</strong> by {shortAddr(prop.proposer)}. {now < windowEnds ? `Dispute window ends ${new Date(windowEnds).toLocaleTimeString()}.` : 'Dispute window is over.'}</p>
           <div className="mt-3 flex gap-2">
             {now < windowEnds ? (
-              <button disabled={!!busy} onClick={() => act('Disputing', 'Dispute filed. The council will rule.', 'dispute', { id: m.id })} className="rounded-md px-3 py-1.5 text-sm font-semibold text-no ring-1 ring-no/40 disabled:opacity-50">Dispute with a {cfg ? tusd(cfg.bond, 0) : ''} tUSD bond</button>
+              <button disabled={!!busy} onClick={() => act('Disputing', 'Dispute filed. The council will rule.', 'dispute', { id: m.id })} className={`${buttonSmall} text-no`}>Dispute with a {cfg ? tusd(cfg.bond, 0) : ''} tUSD bond</button>
             ) : (
-              <button disabled={!!busy} onClick={() => act('Finalizing', 'Result is final.', 'finalize', { id: m.id })} className="rounded-md bg-ink px-3 py-1.5 text-sm font-semibold text-paper disabled:opacity-50">Finalize result</button>
+              <button disabled={!!busy} onClick={() => act('Finalizing', 'Result is final.', 'finalize', { id: m.id })} className={buttonPrimary}>Finalize result</button>
             )}
           </div>
         </>
@@ -100,10 +100,10 @@ function Resolution({ m, position, onDone }: { m: Market; position: Position; on
       {outcome && (hasPosition || (isCreator && poolLeft)) && (
         <div className="mt-3 flex gap-2">
           {isCreator && poolLeft && (
-            <button disabled={!!busy} onClick={() => act('Collecting pool shares', 'Pool shares moved to your position.', 'claim_pool', { id: m.id })} className="rounded-md px-3 py-1.5 text-sm font-semibold  disabled:opacity-50">Collect pool shares</button>
+            <button disabled={!!busy} onClick={() => act('Collecting pool shares', 'Pool shares moved to your position.', 'claim_pool', { id: m.id })} className={buttonSmall}>Collect pool shares</button>
           )}
           {hasPosition && (
-            <button disabled={!!busy} onClick={() => act('Redeeming', 'Winnings sent to your wallet.', 'redeem', { id: m.id })} className="rounded-md bg-yes px-3 py-1.5 text-sm font-semibold text-paper disabled:opacity-50">Redeem</button>
+            <button disabled={!!busy} onClick={() => act('Redeeming', 'Winnings sent to your wallet.', 'redeem', { id: m.id })} className={buttonPrimary}>Redeem</button>
           )}
         </div>
       )}
@@ -128,8 +128,8 @@ function OracleStrip({ m, settlement }: { m: Market; settlement: Settlement | nu
   const fmt = (v: number) => `$${v.toLocaleString('en-US', { maximumFractionDigits: v < 10 ? 4 : 2 })}`
   const side = spec.above ? 'above' : 'below'
   return (
-    <section aria-label="Oracle prices" className="grid gap-3 rounded-xl bg-surface p-4 text-text sm:grid-cols-3">
-      <div><p className="text-xs text-text-2">Resolves YES if {feed} is {side}</p><p className="num text-2xl font-bold text-amber">{fmt(strike)}</p></div>
+    <section aria-label="Oracle prices" className="grid gap-3 rounded-xl border border-border bg-surface p-4 text-text sm:grid-cols-3">
+      <div><p className="text-xs text-text-2">Resolves YES if {feed} is {side}</p><p className="num text-2xl font-bold">{fmt(strike)}</p></div>
       {settlement && settlement.via === 'oracle' ? (
         <>
           <div><p className="text-xs text-text-2">Reflector at close</p><p className="num text-2xl font-bold">{fmt(settlement.price)}</p></div>
@@ -174,9 +174,9 @@ function MatchHeader({ m }: { m: Market }) {
         <nav className="grid border-t border-border" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }} aria-label="Match outcomes">
           {tabs.map((t) => (
             <Link key={t.k} to={`/m/${t.mk!.id}`} aria-current={t.k === mine ? 'page' : undefined}
-              className={clsx('flex flex-col items-center gap-0.5 border-r border-border py-3 text-[13px] transition-colors last:border-r-0', t.k === mine ? 'bg-card text-text' : 'text-text-2 hover:bg-card hover:text-text')}>
+              className={clsx('flex flex-col items-center gap-0.5 border-r border-border py-3 text-[13px] transition-colors last:border-r-0', t.k === mine ? 'bg-brand-soft text-brand' : 'text-text-2 hover:bg-bg hover:text-text')}>
               <span className="max-w-full truncate px-2">{t.label}</span>
-              <span className="num text-[18px] font-semibold text-text">{Math.round(priceYesBps(t.mk!) / 100)}%</span>
+              <span className="num text-[18px] font-bold text-text">{Math.round(priceYesBps(t.mk!) / 100)}%</span>
             </Link>
           ))}
         </nav>
@@ -187,10 +187,11 @@ function MatchHeader({ m }: { m: Market }) {
 
 export function MarketPage() {
   const { id } = useParams()
-  const { address, markets } = useApp()
+  const { address, markets, upsertMarket } = useApp()
   const mid = useMemo(() => { try { return BigInt(id ?? '0') } catch { return 0n } }, [id])
   // Render at once from the market list (no rules text yet); the full market loads behind it.
   const summary = useMemo(() => markets?.find((x) => x.id === mid) ?? null, [markets, mid])
+  const hasSummary = summary !== null
   const [full, setFull] = useState<Market | null>(null)
   const m = full && full.id === mid ? full : summary
   const [trades, setTrades] = useState<TradeEvent[]>([])
@@ -205,12 +206,12 @@ export function MarketPage() {
         fetchMarket(mid),
         address ? callboard().position({ id: mid, user: address }).then((t) => t.result) : Promise.resolve(null),
       ])
-      setFull(mk); setErr(null)
+      setFull(mk); setErr(null); upsertMarket(mk)
       if (pos) setPosition(pos)
     } catch {
-      if (!summary) setErr('This market could not be loaded. It may not exist.')
+      if (!hasSummary) setErr('This market could not be loaded. It may not exist.')
     }
-  }, [mid, address, summary])
+  }, [mid, address, hasSummary, upsertMarket])
 
   const createdAt = m ? Number(m.created_at) : 0
   const loadHistory = useCallback(async () => {
@@ -257,21 +258,33 @@ export function MarketPage() {
             {!outcome && <span>({timeLeft(m.close_time)})</span>}
           </div>
           <div className="flex items-start justify-between gap-4">
-            <h1 className="display text-3xl md:text-4xl">{m.question}</h1>
-            <ShareButton title={m.question} path={`/m/${m.id}`} className="shrink-0 bg-paper text-ink  hover:bg-chalk" />
+            <h1 className="display text-[26px] md:text-[34px]">{m.question}</h1>
+            <ShareButton title={m.question} path={`/m/${m.id}`} className="shrink-0 border border-border bg-surface text-text hover:bg-elevated" />
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-6">
-          <div className="flex items-center gap-3">
-            <SplitFlap value={cents(p)} size="lg" />
-            <span className="text-sm text-ink-soft">chance of yes</span>
+        <section aria-label="Outcomes" className="rounded-xl border border-border bg-surface p-4">
+          <div className="grid grid-cols-2 gap-3">
+            {([true, false] as const).map((yes) => {
+              const pct = yes ? cents(p) : 100 - cents(p)
+              const won = outcome === (yes ? 'Yes' : 'No')
+              return (
+                <div key={String(yes)} className={clsx('rounded-lg px-4 py-3', yes ? 'bg-yes-soft' : 'bg-no-soft')}>
+                  <p className={clsx('flex items-center gap-2 text-[13px] font-semibold', yes ? 'text-yes' : 'text-no')}>
+                    {yes ? 'YES' : 'NO'}{won && <span className="rounded bg-surface px-1.5 text-[11px]">Won</span>}
+                  </p>
+                  <p className="num mt-1 text-[28px] font-bold leading-none md:text-[32px]">{pct}%<span className="ml-1.5 text-[13px] font-medium text-text-2">chance</span></p>
+                  <p className="num mt-1.5 text-[13px] text-text-2">{pct}¢ per share</p>
+                </div>
+              )
+            })}
           </div>
-          <dl className="flex gap-6 text-sm">
-            <div><dt className="text-ink-soft">Traded</dt><dd className="num font-semibold">{tusd(m.volume, 0)} tUSD</dd></div>
-            <div><dt className="text-ink-soft">Trades</dt><dd className="num font-semibold">{m.trades}</dd></div>
-            <div><dt className="text-ink-soft">Liquidity</dt><dd className="num font-semibold">{tusd(m.collateral, 0)} tUSD</dd></div>
+          <p className="mt-3 text-[12px] text-text-2">Prices are in tUSD cents. A share pays 1 tUSD if its outcome happens and nothing if it doesn’t, so the price is the market’s probability.</p>
+          <dl className="mt-3 grid grid-cols-3 gap-3 border-t border-border pt-3 text-[13px]">
+            <div><dt className="text-text-2">Volume</dt><dd className="num font-semibold">{tusd(m.volume, 0)} tUSD</dd></div>
+            <div><dt className="text-text-2">Trades</dt><dd className="num font-semibold">{m.trades}</dd></div>
+            <div><dt className="text-text-2">Liquidity</dt><dd className="num font-semibold">{tusd(m.collateral, 0)} tUSD</dd></div>
           </dl>
-        </div>
+        </section>
         <OracleStrip m={m} settlement={settlement} />
         <div className="rounded-xl border border-border bg-card p-4 "><PriceChart m={m} trades={trades} openingBps={opening} /></div>
         <Resolution m={m} position={position} onDone={load} />
@@ -290,8 +303,8 @@ export function MarketPage() {
             <ul className="divide-y divide-line text-sm">
               <AnimatePresence initial={false}>
                 {[...trades].reverse().slice(0, 25).map((t) => (
-                  <motion.li key={t.txHash + t.shares} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} className="flex items-center justify-between py-2">
-                    <span>
+                  <motion.li key={t.txHash + t.shares} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-2">
+                    <span className="min-w-0">
                       <span className="font-medium">{shortAddr(t.trader)}</span>{' '}
                       {t.buy ? 'bought' : 'sold'}{' '}
                       <span className={t.yes ? 'font-semibold text-yes' : 'font-semibold text-no'}>{tusd(t.shares, 0)} {t.yes ? 'Yes' : 'No'}</span>{' '}
@@ -314,13 +327,13 @@ export function MarketPage() {
             {position.no > 0n && <p><span className="num font-semibold text-no">{tusd(position.no)}</span> No shares</p>}
           </div>
         )}
-        <div className="rounded-xl bg-surface p-4 text-sm text-text">
-          <h2 className="mb-1 font-semibold text-amber">Market creator</h2>
+        <div className="rounded-xl border border-border bg-surface p-4 text-sm text-text">
+          <h2 className="mb-1 font-semibold">Market creator</h2>
           <p>{shortAddr(m.creator)}</p>
-          <p className="mt-2 text-text-2">Has earned <span className="num font-semibold text-amber">{tusd(m.creator_fees)} tUSD</span> from trades on this market.</p>
+          <p className="mt-2 text-text-2">Has earned <span className="num font-semibold text-text">{tusd(m.creator_fees)} tUSD</span> from trades on this market.</p>
           <div className="mt-3 flex items-center gap-3">
-            {address === m.creator && <ShareButton title={m.question} path={`/m/${m.id}`} className="bg-amber text-board" />}
-            <Link to="/create" className="underline">Open your own market</Link>
+            {address === m.creator && <ShareButton title={m.question} path={`/m/${m.id}`} className="bg-brand text-white" />}
+            <Link to="/create" className="font-medium text-brand hover:underline">Open your own market</Link>
           </div>
           {address === m.creator && <p className="mt-2 text-xs text-text-2">This is your market. Share it: every trade earns you 1%.</p>}
         </div>
