@@ -3,11 +3,13 @@ import clsx from 'clsx'
 import { useApp } from '../state'
 import { LEAGUES, groupEvents } from '../lib/groups'
 import { MatchCard } from '../components/MatchCard'
+import { QuickTrade, type Pick } from '../components/QuickTrade'
 
 export function Sports() {
   const { markets, now } = useApp()
   const [league, setLeague] = useState<string>('All')
   const [showFinished, setShowFinished] = useState(false)
+  const [pick, setPick] = useState<Pick | null>(null)
 
   const events = useMemo(() => groupEvents(markets ?? []), [markets])
   const filtered = useMemo(() => events
@@ -61,11 +63,12 @@ export function Sports() {
           <section key={day}>
             <h2 className="mb-3 text-sm font-semibold text-ink-soft">{day}</h2>
             <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-              {evs.map((e) => <MatchCard key={e.key} ev={e} />)}
+              {evs.map((e) => <MatchCard key={e.key} ev={e} onPick={setPick} />)}
             </div>
           </section>
         ))}
       </div>
+      <QuickTrade pick={pick} onClose={() => setPick(null)} />
     </div>
   )
 }

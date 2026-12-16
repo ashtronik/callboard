@@ -7,7 +7,9 @@ import { cents, compact } from '../lib/format'
 import { MarketCard } from '../components/MarketCard'
 import { CATEGORIES, CATEGORY_COLOR, categoryOf } from '../lib/categories'
 import { MatchCard } from '../components/MatchCard'
-import { crestFor, groupEvents } from '../lib/groups'
+import { LiveTrades } from '../components/LiveTrades'
+import { QuickTrade, type Pick } from '../components/QuickTrade'
+import { crestFor, groupEvents, outcomeKind } from '../lib/groups'
 import { SplitFlap } from '../components/SplitFlap'
 
 type Sort = 'trending' | 'closing' | 'new'
@@ -21,7 +23,9 @@ function Board({ markets }: { markets: Market[] }) {
       </div>
       <ul>
         {markets.map((m) => {
-          const team = m.group ? m.group.split('|')[2] : ''
+          const parts = m.group ? m.group.split('|') : []
+          const kind = m.group ? outcomeKind(m) : null
+          const team = kind === 'home' ? parts[2] : kind === 'away' ? parts[3] : ''
           const crest = team ? crestFor(team) : ''
           return (
             <li key={String(m.id)} className="border-b border-board-edge/60 last:border-0">
@@ -58,6 +62,7 @@ export function Home() {
   const [cat, setCat] = useState<string>('All')
   const [sort, setSort] = useState<Sort>('trending')
   const [q, setQ] = useState('')
+  const [pick, setPick] = useState<Pick | null>(null)
   const navigate = useNavigate()
 
   const open = useMemo(() => (markets ?? []).filter((m) => !outcomeOf(m) && Number(m.close_time) * 1000 > now), [markets, now])
@@ -108,6 +113,8 @@ export function Home() {
         {markets === null ? <div className="h-80 animate-pulse rounded-2xl bg-board/90" /> : board.length > 0 ? <Board markets={board} /> : null}
       </section>
 
+      {markets && <LiveTrades markets={markets} />}
+
       <nav aria-label="Browse by category" className="grid grid-cols-3 gap-3 md:grid-cols-6">
         {CATEGORIES.map((c) => (
           <button key={c} onClick={() => (c === 'Sports' ? navigate('/sports') : setCat(c))}
@@ -127,7 +134,7 @@ export function Home() {
             <Link to="/sports" className="text-sm font-semibold text-sports hover:underline">All matches</Link>
           </div>
           <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-            {matches.map((e) => <MatchCard key={e.key} ev={e} />)}
+            {matches.map((e) => <MatchCard key={e.key} ev={e} onPick={setPick} />)}
           </div>
         </section>
       )}
@@ -165,6 +172,7 @@ export function Home() {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {list.map((m) => <MarketCard key={String(m.id)} m={m} />)}
       </div>
+      <QuickTrade pick={pick} onClose={() => setPick(null)} />
     </div>
   )
 }

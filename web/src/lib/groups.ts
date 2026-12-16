@@ -65,7 +65,7 @@ export function eventPrices(ev: MatchEvent) {
   return { home: p(ev.homeMkt), draw: p(ev.drawMkt), away: p(ev.awayMkt) }
 }
 
-/** NBA events only have a home market: away = 100 - home. */
+/** Basketball events have one market (home win); away = 100 - home. */
 export function isTwoWay(ev: MatchEvent) {
-  return !ev.drawMkt && !ev.awayMkt
+  return ev.league === 'NBA'
 }
