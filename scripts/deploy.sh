@@ -41,3 +41,4 @@ cat > deployments/testnet.json <<JSON
 }
 JSON
 echo "wrote deployments/testnet.json"
+scripts/deploy-accounts.sh
