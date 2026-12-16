@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.server.json"
   },
   "dependencies": {
+    "@creit.tech/stellar-wallets-kit": "^2.8.0",
     "@fontsource-variable/archivo": "^5.3.1",
     "@stellar/stellar-sdk": "^17.4.0",
     "buffer": "^6.0.3",

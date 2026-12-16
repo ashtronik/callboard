@@ -8,13 +8,13 @@ import deployment from '../../../deployments/testnet.json'
 const MEDALS = ['#ffc53d', '#c9d1e6', '#e19a5b']
 
 export function Leaderboard() {
-  const { markets, wallet } = useApp()
+  const { markets, address } = useApp()
   const [trades, setTrades] = useState<TradeEvent[] | null>(null)
   const since = useMemo(() => (markets?.length ? Math.min(...markets.map((m) => Number(m.created_at))) : undefined), [markets])
   useEffect(() => { if (since !== undefined) fetchTrades(undefined, since).then(setTrades).catch(() => setTrades([])) }, [since])
 
   const name = (a: string) => {
-    if (a === wallet?.publicKey) return 'You'
+    if (a === address) return 'You'
     if (a === deployment.admin) return 'Callboard curated'
     return shortAddr(a)
   }

@@ -11,6 +11,8 @@ export interface Session {
   uid: string
   /** App wallet address (G…). */
   app: string
+  /** How the user signed in: 'google' or the local-only 'dev'. */
+  provider: 'google' | 'dev'
   name: string
   email: string
   picture: string

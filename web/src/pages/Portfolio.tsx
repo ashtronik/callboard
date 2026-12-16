@@ -25,12 +25,12 @@ function crestOf(m: Market) {
 }
 
 export function Portfolio() {
-  const { wallet, markets, balance, ensureWallet, run, busy } = useApp()
+  const { address, markets, balance, openSignIn, run, busy } = useApp()
   const [rows, setRows] = useState<Row[] | null>(null)
   const [stats, setStats] = useState<{ markets: number; earned: bigint; claimable: bigint } | null>(null)
 
   useEffect(() => {
-    if (!wallet || !markets) return
+    if (!address || !markets) return
     let alive = true
     const cb = callboard()
     const since = Math.min(...markets.map((m) => Number(m.created_at)))
@@ -38,30 +38,30 @@ export function Portfolio() {
     fetchTrades(undefined, since).then((trades) => {
       const flows = new Map<string, { paid: bigint; received: bigint }>()
       for (const t of trades) {
-        if (t.trader !== wallet.publicKey) continue
+        if (t.trader !== address) continue
         const f = flows.get(String(t.id)) ?? { paid: 0n, received: 0n }
         if (t.buy) f.paid += t.amount; else f.received += t.amount
         flows.set(String(t.id), f)
       }
       const ids = new Set(flows.keys())
-      for (const m of markets) if (m.creator === wallet.publicKey) ids.add(String(m.id))
+      for (const m of markets) if (m.creator === address) ids.add(String(m.id))
       return Promise.all(markets.filter((m) => ids.has(String(m.id))).map(async (m) => {
-        const p = (await cb.position({ id: m.id, user: wallet.publicKey })).result
+        const p = (await cb.position({ id: m.id, user: address })).result
         const f = flows.get(String(m.id)) ?? { paid: 0n, received: 0n }
         return { m, yes: p.yes, no: p.no, ...f }
       }))
     }).then((all) => { if (alive) setRows(all.filter((r) => r.yes > 0n || r.no > 0n)) })
       .catch(() => { if (alive) setRows([]) })
-    cb.creator_stats({ creator: wallet.publicKey }).then((t) => { if (alive) setStats(t.result) })
+    cb.creator_stats({ creator: address }).then((t) => { if (alive) setStats(t.result) })
     return () => { alive = false }
-  }, [wallet, markets])
+  }, [address, markets])
 
-  if (!wallet) {
+  if (!address) {
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center">
         <h1 className="display text-5xl">Your portfolio</h1>
-        <p className="mt-2 text-ink-soft">Start with 1,000 test dollars to trade and open markets.</p>
-        <button onClick={() => ensureWallet()} className="mt-6 rounded-full bg-gradient-to-r from-sports to-stellar px-6 py-3 font-semibold text-paper shadow-md">Start with 1,000 test dollars</button>
+        <p className="mt-2 text-ink-soft">Sign in to see your positions, balance and earnings. New accounts start with 1,000 tUSD.</p>
+        <button onClick={openSignIn} className="mt-6 rounded-full bg-ink px-6 py-3 font-semibold text-paper shadow-md">Sign in</button>
       </div>
     )
   }
@@ -70,10 +70,7 @@ export function Portfolio() {
   const net = (rows ?? []).reduce((s, r) => s + valueOf(r) + r.received - r.paid, 0n)
   const abs = (v: bigint) => (v < 0n ? -v : v)
 
-  const claim = () => run('Claiming creator earnings', 'Creator earnings sent to your wallet.', async (w) => {
-    const sent = await (await callboard(w).claim_creator_fees({ creator: w.publicKey })).signAndSend()
-    return { result: sent.result, hash: sent.sendTransactionResponse?.hash }
-  })
+  const claim = () => run('Claiming creator earnings', 'Creator earnings sent to your wallet.', 'claim_creator_fees', {})
 
   const tile = 'rounded-2xl p-5 text-paper shadow-md'
   return (

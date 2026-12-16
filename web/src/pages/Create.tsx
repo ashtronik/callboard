@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../state'
-import { callboard, sendWithRetry, type Kind } from '../lib/chain'
+import type { Kind } from '../lib/chain'
 import { toUnits, tusd } from '../lib/format'
 import { CATEGORIES, CATEGORY_COLOR } from '../lib/categories'
 import { SplitFlap } from '../components/SplitFlap'
@@ -53,11 +53,10 @@ export function Create() {
     } else if (finalRules.length < 20) {
       return setError('Describe exactly how YES and NO are decided, so nobody can argue later.')
     }
-    const id = await run('Opening your market', 'Market is live. You earn 1% of every trade.', (w) =>
-      sendWithRetry(() => callboard(w).create_market({
-        creator: w.publicKey, question: question.trim(), category, rules: finalRules, source: source.trim(), group: '', image: '',
-        close_time: BigInt(closeSec), kind, seed: seedUnits, yes_bps: BigInt(odds * 100),
-      })))
+    const id = await run('Opening your market', 'Market is live. You earn 1% of every trade.', 'create_market', {
+      question: question.trim(), category, rules: finalRules, source: source.trim(),
+      close_time: BigInt(closeSec), kind, seed: seedUnits, yes_bps: BigInt(odds * 100),
+    })
     if (id !== undefined) nav(`/m/${id}`)
   }
 

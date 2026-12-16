@@ -21,8 +21,12 @@ export async function readJson<T>(req: Request): Promise<T> {
 }
 
 export class HttpError extends Error {
-  constructor(public status: number, message: string, public code?: string) {
+  status: number
+  code?: string
+  constructor(status: number, message: string, code?: string) {
     super(message)
+    this.status = status
+    this.code = code
   }
 }
 

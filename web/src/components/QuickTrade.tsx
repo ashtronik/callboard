@@ -9,15 +9,15 @@ export interface Pick { m: Market; yes: boolean; title: string; crest?: string }
 
 /** Bottom sheet (dialog on desktop) to trade one outcome without leaving the list. */
 export function QuickTrade({ pick, onClose }: { pick: Pick | null; onClose: () => void }) {
-  const { wallet, refresh } = useApp()
+  const { address, refresh } = useApp()
   const [position, setPosition] = useState({ yes: 0n, no: 0n })
 
   useEffect(() => {
-    if (!pick || !wallet) return
+    if (!pick || !address) return
     let alive = true
-    callboard().position({ id: pick.m.id, user: wallet.publicKey }).then((t) => { if (alive) setPosition(t.result) }).catch(() => {})
+    callboard().position({ id: pick.m.id, user: address }).then((t) => { if (alive) setPosition(t.result) }).catch(() => {})
     return () => { alive = false }
-  }, [pick, wallet])
+  }, [pick, address])
 
   useEffect(() => {
     if (!pick) return

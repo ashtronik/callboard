@@ -12,16 +12,13 @@ import { config } from '../lib/config'
 import { cents, dateTime, shortAddr, timeLeft, tusd } from '../lib/format'
 import { SplitFlap } from '../components/SplitFlap'
 import { TradePanel } from '../components/TradePanel'
+import type { ActionArgs, ActionName } from '../lib/actions'
 import { ShareButton } from '../components/ShareButton'
 import { categoryOf, CATEGORY_COLOR } from '../lib/categories'
 import { Crest } from '../components/MatchCard'
 import { LEAGUES, groupEvents, outcomeKind } from '../lib/groups'
 
 type Position = { yes: bigint; no: bigint }
-
-function hashOf(sent: { sendTransactionResponse?: { hash: string } }) {
-  return sent.sendTransactionResponse?.hash
-}
 
 function PriceChart({ m, trades, openingBps }: { m: Market; trades: TradeEvent[]; openingBps: number | null }) {
   const { now } = useApp()
@@ -58,18 +55,18 @@ function PriceChart({ m, trades, openingBps }: { m: Market; trades: TradeEvent[]
 }
 
 function Resolution({ m, position, onDone }: { m: Market; position: Position; onDone: () => void }) {
-  const { run, busy, wallet, now } = useApp()
+  const { run, busy, address, now } = useApp()
   const closed = Number(m.close_time) * 1000 <= now
   const outcome = outcomeOf(m)
   const [cfg, setCfg] = useState<{ bond: bigint; window: bigint } | null>(null)
   useEffect(() => { callboard().get_config().then((t) => setCfg({ bond: t.result.bond, window: t.result.dispute_window })).catch(() => {}) }, [])
   if (!closed && !outcome) return null
 
-  const act = (label: string, done: string, fn: Parameters<typeof run>[2]) => run(label, done, fn).then(onDone)
+  const act = <N extends ActionName>(label: string, done: string, name: N, args: ActionArgs[N]) => run(label, done, name, args).then(onDone)
   const prop = m.proposal.tag === 'Active' ? m.proposal.values[0] : null
   const windowEnds = prop && cfg ? Number(prop.at + cfg.window) * 1000 : 0
   const hasPosition = position.yes > 0n || position.no > 0n
-  const isCreator = wallet?.publicKey === m.creator
+  const isCreator = address === m.creator
   const poolLeft = m.pool_yes > 0n || m.pool_no > 0n
 
   return (
@@ -81,20 +78,14 @@ function Resolution({ m, position, onDone }: { m: Market; position: Position; on
       ) : m.kind.tag === 'Price' ? (
         <>
           <p className="text-sm text-ink-soft">Trading is closed. Anyone can settle this market: the contract reads Reflector’s price for the close time, checks it against RedStone, and refuses if either is stale or they disagree by more than 1%.</p>
-          <button disabled={!!busy} onClick={() => act('Settling from oracles', 'Market settled from oracle prices.', async (w) => {
-            const sent = await (await callboard(w).settle_price({ id: m.id })).signAndSend()
-            return { result: sent.result, hash: hashOf(sent) }
-          })} className="mt-3 rounded-md bg-ink px-4 py-2 text-sm font-semibold text-paper disabled:opacity-50">Settle now</button>
+          <button disabled={!!busy} onClick={() => act('Settling from oracles', 'Market settled from oracle prices.', 'settle_price', { id: m.id })} className="mt-3 rounded-md bg-ink px-4 py-2 text-sm font-semibold text-paper disabled:opacity-50">Settle now</button>
         </>
       ) : m.status.tag === 'Open' ? (
         <>
           <p className="text-sm text-ink-soft">Trading is closed. Propose the result with a {cfg ? tusd(cfg.bond, 0) : '…'} tUSD bond. If nobody disputes it within {cfg ? Number(cfg.window) / 3600 : '…'}h, it becomes final and you get the bond back.</p>
           <div className="mt-3 flex gap-2">
             {(['Yes', 'No', 'Invalid'] as const).map((o) => (
-              <button key={o} disabled={!!busy} onClick={() => act('Proposing result', `Proposed ${o}.`, async (w) => {
-                const sent = await (await callboard(w).propose({ proposer: w.publicKey, id: m.id, outcome: { tag: o, values: undefined } })).signAndSend()
-                return { result: sent.result, hash: hashOf(sent) }
-              })} className="rounded-md px-3 py-1.5 text-sm font-semibold ring-1 ring-line hover:bg-chalk disabled:opacity-50">Propose {o}</button>
+              <button key={o} disabled={!!busy} onClick={() => act('Proposing result', `Proposed ${o}.`, 'propose', { id: m.id, outcome: o })} className="rounded-md px-3 py-1.5 text-sm font-semibold ring-1 ring-line hover:bg-chalk disabled:opacity-50">Propose {o}</button>
             ))}
           </div>
         </>
@@ -103,15 +94,9 @@ function Resolution({ m, position, onDone }: { m: Market; position: Position; on
           <p className="text-sm">Proposed <strong>{prop.outcome.tag}</strong> by {shortAddr(prop.proposer)}. {now < windowEnds ? `Dispute window ends ${new Date(windowEnds).toLocaleTimeString()}.` : 'Dispute window is over.'}</p>
           <div className="mt-3 flex gap-2">
             {now < windowEnds ? (
-              <button disabled={!!busy} onClick={() => act('Disputing', 'Dispute filed. The council will rule.', async (w) => {
-                const sent = await (await callboard(w).dispute({ disputer: w.publicKey, id: m.id })).signAndSend()
-                return { result: sent.result, hash: hashOf(sent) }
-              })} className="rounded-md px-3 py-1.5 text-sm font-semibold text-no ring-1 ring-no/40 disabled:opacity-50">Dispute with a {cfg ? tusd(cfg.bond, 0) : ''} tUSD bond</button>
+              <button disabled={!!busy} onClick={() => act('Disputing', 'Dispute filed. The council will rule.', 'dispute', { id: m.id })} className="rounded-md px-3 py-1.5 text-sm font-semibold text-no ring-1 ring-no/40 disabled:opacity-50">Dispute with a {cfg ? tusd(cfg.bond, 0) : ''} tUSD bond</button>
             ) : (
-              <button disabled={!!busy} onClick={() => act('Finalizing', 'Result is final.', async (w) => {
-                const sent = await (await callboard(w).finalize({ id: m.id })).signAndSend()
-                return { result: sent.result, hash: hashOf(sent) }
-              })} className="rounded-md bg-ink px-3 py-1.5 text-sm font-semibold text-paper disabled:opacity-50">Finalize result</button>
+              <button disabled={!!busy} onClick={() => act('Finalizing', 'Result is final.', 'finalize', { id: m.id })} className="rounded-md bg-ink px-3 py-1.5 text-sm font-semibold text-paper disabled:opacity-50">Finalize result</button>
             )}
           </div>
         </>
@@ -121,16 +106,10 @@ function Resolution({ m, position, onDone }: { m: Market; position: Position; on
       {outcome && (hasPosition || (isCreator && poolLeft)) && (
         <div className="mt-3 flex gap-2">
           {isCreator && poolLeft && (
-            <button disabled={!!busy} onClick={() => act('Collecting pool shares', 'Pool shares moved to your position.', async (w) => {
-              const sent = await (await callboard(w).claim_pool({ id: m.id })).signAndSend()
-              return { result: sent.result, hash: hashOf(sent) }
-            })} className="rounded-md px-3 py-1.5 text-sm font-semibold ring-1 ring-line disabled:opacity-50">Collect pool shares</button>
+            <button disabled={!!busy} onClick={() => act('Collecting pool shares', 'Pool shares moved to your position.', 'claim_pool', { id: m.id })} className="rounded-md px-3 py-1.5 text-sm font-semibold ring-1 ring-line disabled:opacity-50">Collect pool shares</button>
           )}
           {hasPosition && (
-            <button disabled={!!busy} onClick={() => act('Redeeming', 'Winnings sent to your wallet.', async (w) => {
-              const sent = await (await callboard(w).redeem({ user: w.publicKey, id: m.id })).signAndSend()
-              return { result: sent.result, hash: hashOf(sent) }
-            })} className="rounded-md bg-yes px-3 py-1.5 text-sm font-semibold text-paper disabled:opacity-50">Redeem</button>
+            <button disabled={!!busy} onClick={() => act('Redeeming', 'Winnings sent to your wallet.', 'redeem', { id: m.id })} className="rounded-md bg-yes px-3 py-1.5 text-sm font-semibold text-paper disabled:opacity-50">Redeem</button>
           )}
         </div>
       )}
@@ -214,7 +193,7 @@ function MatchHeader({ m }: { m: Market }) {
 
 export function MarketPage() {
   const { id } = useParams()
-  const { wallet } = useApp()
+  const { address } = useApp()
   const [m, setM] = useState<Market | null>(null)
   const [trades, setTrades] = useState<TradeEvent[]>([])
   const [opening, setOpening] = useState<number | null>(null)
@@ -228,11 +207,11 @@ export function MarketPage() {
       const mk = await fetchMarket(mid)
       setM(mk); setErr(null)
       fetchHistory(mid, Number(mk.created_at)).then((h) => { setTrades(h.trades); setOpening(h.openingBps); setSettlement(h.settlement) }).catch((e) => console.warn('trade history unavailable', e))
-      if (wallet) setPosition((await callboard().position({ id: mid, user: wallet.publicKey })).result)
+      if (address) setPosition((await callboard().position({ id: mid, user: address })).result)
     } catch {
       setErr('This market could not be loaded. It may not exist.')
     }
-  }, [id, wallet])
+  }, [id, address])
 
   useEffect(() => { load(); const t = setInterval(load, 10_000); return () => clearInterval(t) }, [load])
 
@@ -314,10 +293,10 @@ export function MarketPage() {
           <p>{shortAddr(m.creator)}</p>
           <p className="mt-2 text-paper/70">Has earned <span className="num font-semibold text-amber">{tusd(m.creator_fees)} tUSD</span> from trades on this market.</p>
           <div className="mt-3 flex items-center gap-3">
-            {wallet?.publicKey === m.creator && <ShareButton title={m.question} path={`/m/${m.id}`} className="bg-amber text-board" />}
+            {address === m.creator && <ShareButton title={m.question} path={`/m/${m.id}`} className="bg-amber text-board" />}
             <Link to="/create" className="underline">Open your own market</Link>
           </div>
-          {wallet?.publicKey === m.creator && <p className="mt-2 text-xs text-paper/60">This is your market. Share it: every trade earns you 1%.</p>}
+          {address === m.creator && <p className="mt-2 text-xs text-paper/60">This is your market. Share it: every trade earns you 1%.</p>}
         </div>
       </aside>
     </div>

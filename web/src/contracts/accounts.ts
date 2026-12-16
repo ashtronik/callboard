@@ -73,9 +73,11 @@ export interface Client {
   /**
    * Construct and simulate a register transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Create the account record. Fails if the user or the app wallet exists,
-   * which makes registration a lock for the one-time setup.
+   * which makes registration a lock for the one-time setup. With
+   * `grant = true` the starting grant is marked in the same step, so the
+   * server pays it exactly once (only the call that registered pays).
    */
-  register: ({user, app_wallet}: {user: Buffer, app_wallet: string}, options?: MethodOptions) => Promise<AssembledTransaction<null>>
+  register: ({user, app_wallet, grant}: {user: Buffer, app_wallet: string, grant: boolean}, options?: MethodOptions) => Promise<AssembledTransaction<null>>
 
   /**
    * Construct and simulate a user_count transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
@@ -130,7 +132,7 @@ export class Client extends ContractClient {
         "AAAAAAAAAAAAAAAFYWRtaW4AAAAAAAAAAAAAAQAAABM=",
         "AAAAAAAAAAAAAAAIaGFzX3VzZXIAAAABAAAAAAAAAAR1c2VyAAAD7gAAACAAAAABAAAAAQ==",
         "AAAAAAAAAD5XaGljaCBhY2NvdW50IG93bnMgdGhpcyB3YWxsZXQgKGFwcCB3YWxsZXQgb3IgbGlua2VkKSwgaWYgYW55LgAAAAAACG93bmVyX29mAAAAAQAAAAAAAAAGd2FsbGV0AAAAAAATAAAAAQAAA+gAAAPuAAAAIA==",
-        "AAAAAAAAAH5DcmVhdGUgdGhlIGFjY291bnQgcmVjb3JkLiBGYWlscyBpZiB0aGUgdXNlciBvciB0aGUgYXBwIHdhbGxldCBleGlzdHMsCndoaWNoIG1ha2VzIHJlZ2lzdHJhdGlvbiBhIGxvY2sgZm9yIHRoZSBvbmUtdGltZSBzZXR1cC4AAAAAAAhyZWdpc3RlcgAAAAIAAAAAAAAABHVzZXIAAAPuAAAAIAAAAAAAAAAKYXBwX3dhbGxldAAAAAAAEwAAAAA=",
+        "AAAAAAAAAQpDcmVhdGUgdGhlIGFjY291bnQgcmVjb3JkLiBGYWlscyBpZiB0aGUgdXNlciBvciB0aGUgYXBwIHdhbGxldCBleGlzdHMsCndoaWNoIG1ha2VzIHJlZ2lzdHJhdGlvbiBhIGxvY2sgZm9yIHRoZSBvbmUtdGltZSBzZXR1cC4gV2l0aApgZ3JhbnQgPSB0cnVlYCB0aGUgc3RhcnRpbmcgZ3JhbnQgaXMgbWFya2VkIGluIHRoZSBzYW1lIHN0ZXAsIHNvIHRoZQpzZXJ2ZXIgcGF5cyBpdCBleGFjdGx5IG9uY2UgKG9ubHkgdGhlIGNhbGwgdGhhdCByZWdpc3RlcmVkIHBheXMpLgAAAAAACHJlZ2lzdGVyAAAAAwAAAAAAAAAEdXNlcgAAA+4AAAAgAAAAAAAAAAphcHBfd2FsbGV0AAAAAAATAAAAAAAAAAVncmFudAAAAAAAAAEAAAAA",
         "AAAAAAAAAAAAAAAKdXNlcl9jb3VudAAAAAAAAAAAAAEAAAAE",
         "AAAAAAAAAItMaW5rIGFuIGV4dGVybmFsIHdhbGxldCB0aGUgdXNlciBwcm92ZWQgdGhleSBjb250cm9sICh0aGUgc2VydmVyIGNoZWNrcwphIHNpZ25lZCBjaGFsbGVuZ2UgZmlyc3QpLiBBIHdhbGxldCBjYW4gYmVsb25nIHRvIG9uZSBhY2NvdW50IG9ubHkuAAAAAAtsaW5rX3dhbGxldAAAAAACAAAAAAAAAAR1c2VyAAAD7gAAACAAAAAAAAAABndhbGxldAAAAAAAEwAAAAA=",
         "AAAAAAAAAERSZWNvcmQgdGhhdCB0aGUgc3RhcnRpbmcgYmFsYW5jZSB3YXMgcGFpZC4gQ2FuIGhhcHBlbiBvbmNlIHBlciB1c2VyLgAAAAxtYXJrX2dyYW50ZWQAAAABAAAAAAAAAAR1c2VyAAAD7gAAACAAAAAA",

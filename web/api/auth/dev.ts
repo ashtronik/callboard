@@ -14,6 +14,6 @@ export const POST = handle(async (req) => {
   const uid = userIdFor('dev', handle_)
   const app = appWalletFor(uid)
   const p = await provisionAccount(uid, app)
-  const cookie = await createSessionCookie({ uid: uid.toString('hex'), app: app.publicKey(), name: `Test ${handle_}`, email: `${handle_}@localhost`, picture: '' })
+  const cookie = await createSessionCookie({ provider: 'dev', uid: uid.toString('hex'), app: app.publicKey(), name: `Test ${handle_}`, email: `${handle_}@localhost`, picture: '' })
   return json({ ok: true, newAccount: p.created, granted: p.granted, appWallet: app.publicKey() }, { headers: { 'set-cookie': cookie } })
 })

@@ -11,8 +11,29 @@ const nav = [
   { to: '/leaderboard', label: 'Leaderboard' },
 ]
 
+function AccountChip() {
+  const { me, tradingWith, address, balance, meLoading, openSignIn } = useApp()
+  if (meLoading && !address) return <span className="h-9 w-28 animate-pulse rounded-md bg-chalk" aria-hidden />
+  if (!address) {
+    return (
+      <button onClick={openSignIn} className="rounded-md bg-ink px-4 py-2 text-sm font-semibold text-paper hover:bg-ink/90">
+        Sign in
+      </button>
+    )
+  }
+  const label = tradingWith === 'app' ? (me?.user.name.split(' ')[0] ?? 'Account') : tradingWith === 'external' ? shortAddr(address) : 'Guest'
+  return (
+    <Link to="/account" className="flex items-center gap-2 whitespace-nowrap rounded-md border border-line bg-paper px-2.5 py-1.5 text-sm hover:border-ink-soft" title={address}>
+      <span className="num font-semibold">{balance === null ? '…' : tusd(balance)}</span>
+      <span className="text-ink-soft">tUSD</span>
+      {me?.user.picture && tradingWith === 'app'
+        ? <img src={me.user.picture} alt="" className="h-6 w-6 rounded-full" referrerPolicy="no-referrer" />
+        : <span className="hidden text-ink-soft sm:inline">{label}</span>}
+    </Link>
+  )
+}
+
 export function Header() {
-  const { wallet, balance, ensureWallet, faucet, busy } = useApp()
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-chalk/90 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 md:gap-6">
@@ -28,27 +49,7 @@ export function Header() {
             </NavLink>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-2">
-          {wallet ? (
-            <>
-              <button onClick={faucet} disabled={!!busy}
-                className="whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm font-medium text-ink-soft ring-1 ring-line hover:text-ink disabled:opacity-50"
-                aria-label="Get 1,000 test dollars">
-                <span className="sm:hidden">+ tUSD</span><span className="hidden sm:inline">Get tUSD</span>
-              </button>
-              <div className="whitespace-nowrap rounded-md bg-paper px-2.5 py-1.5 text-sm ring-1 ring-line" title={wallet.publicKey}>
-                <span className="num font-semibold">{balance === null ? '…' : tusd(balance)}</span>
-                <span className="text-ink-soft"> tUSD</span>
-                <span className="ml-2 hidden text-ink-soft sm:inline">{shortAddr(wallet.publicKey)}</span>
-              </div>
-            </>
-          ) : (
-            <button onClick={() => ensureWallet()} disabled={!!busy}
-              className="rounded-full bg-gradient-to-r from-sports to-stellar px-4 py-2 text-sm font-semibold text-paper shadow-md hover:brightness-110 disabled:opacity-50">
-              Start with 1,000 test dollars
-            </button>
-          )}
-        </div>
+        <div className="ml-auto flex items-center gap-2"><AccountChip /></div>
       </div>
       <nav className="flex gap-1 overflow-x-auto px-4 pb-2 md:hidden" aria-label="Main mobile">
         {nav.map((n) => (

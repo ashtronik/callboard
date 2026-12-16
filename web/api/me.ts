@@ -11,7 +11,7 @@ export const GET = handle(async (req) => {
   const record = (await accountsAs(adminKeypair()).user({ user: Buffer.from(s.uid, 'hex') })).result
   return json({
     signedIn: true,
-    user: { id: s.uid.slice(0, 12), name: s.name, email: s.email, picture: s.picture },
+    user: { id: s.uid.slice(0, 12), name: s.name, email: s.email, picture: s.picture, provider: s.provider ?? 'google' },
     appWallet: record.app_wallet,
     granted: record.granted,
     createdAt: Number(record.created_at),

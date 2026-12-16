@@ -6,10 +6,6 @@ import { cents, toUnits, tusd } from '../lib/format'
 
 type Position = { yes: bigint; no: bigint }
 
-function hashOf(sent: { sendTransactionResponse?: { hash: string } }) {
-  return sent.sendTransactionResponse?.hash
-}
-
 export function TradePanel({ m, position, onDone, compact = false, initialYes = true }: { m: Market; position: Position; onDone: () => void; compact?: boolean; initialYes?: boolean }) {
   const { run, busy, balance, now } = useApp()
   const [side, setSide] = useState<'buy' | 'sell'>('buy')
@@ -41,15 +37,9 @@ export function TradePanel({ m, position, onDone, compact = false, initialYes = 
     if (!quote) return
     const minOut = (quote.out * 98n) / 100n // 2% slippage allowance
     if (side === 'buy') {
-      await run('Placing your order', `Bought ${tusd(quote.out)} ${yes ? 'Yes' : 'No'} shares.`, async (w) => {
-        const sent = await (await callboard(w).buy({ trader: w.publicKey, id: m.id, yes, amount: units, min_shares: minOut })).signAndSend()
-        return { result: sent.result, hash: hashOf(sent) }
-      })
+      await run('Placing your order', `Bought ${tusd(quote.out)} ${yes ? 'Yes' : 'No'} shares.`, 'buy', { id: m.id, yes, amount: units, min_shares: minOut })
     } else {
-      await run('Selling your shares', `Sold for ${tusd(quote.out)} tUSD.`, async (w) => {
-        const sent = await (await callboard(w).sell({ trader: w.publicKey, id: m.id, yes, shares: units, min_out: minOut })).signAndSend()
-        return { result: sent.result, hash: hashOf(sent) }
-      })
+      await run('Selling your shares', `Sold for ${tusd(quote.out)} tUSD.`, 'sell', { id: m.id, yes, shares: units, min_out: minOut })
     }
     onDone()
   }

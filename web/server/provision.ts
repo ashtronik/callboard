@@ -1,10 +1,13 @@
 // One-time account setup: registry record, funded app wallet, 1,000 tUSD.
 //
-// Order matters so a user can never be paid twice:
-// 1. `register` fails if the user exists, so only one setup can start.
-// 2. `mark_granted` fails if already granted; it is written BEFORE the mint,
-//    so two racing requests cannot both mint. If the mint then fails, the
-//    user keeps a 0 balance and can use the faucet; we never double-pay.
+// A user can never be paid twice:
+// - `register(user, app, grant = true)` fails if the user exists, and it
+//   marks the grant in the same transaction. Only the request whose
+//   registration succeeded pays the starting balance.
+// - Records registered without the grant (older setups) go through
+//   `mark_granted`, which also fails if already granted, before paying.
+// If the payment itself fails, the user keeps a 0 balance (and can use the
+// faucet); we never pay twice to recover from it.
 import type { Keypair } from '@stellar/stellar-sdk'
 import { STARTING_BALANCE } from './env'
 import { accountExists, accountsAs, contractError, fundWithFriendbot, sendTx, tusdAs } from './chain'
@@ -18,40 +21,46 @@ export interface Provisioned {
   granted: boolean
 }
 
-export async function provisionAccount(userId: Buffer, app: Keypair): Promise<Provisioned> {
-  const admin = adminKeypair()
-  const accounts = accountsAs(admin)
-  let created = false
+async function payStartingBalance(app: Keypair): Promise<boolean> {
+  for (let i = 0; i < 3; i++) {
+    try {
+      await sendTx(() => tusdAs(adminKeypair()).mint({ to: app.publicKey(), amount: STARTING_BALANCE }))
+      return true
+    } catch (e) {
+      console.error('starting balance payment failed', e)
+    }
+  }
+  return false
+}
 
-  // The app wallet needs a testnet account to sign its own transactions.
-  if (!(await accountExists(app.publicKey()))) await fundWithFriendbot(app.publicKey())
+export async function provisionAccount(userId: Buffer, app: Keypair): Promise<Provisioned> {
+  const accounts = accountsAs(adminKeypair())
+  // The app wallet needs a testnet account to sign its own trades. Fund it in
+  // parallel with registration; it is independent of the registry.
+  const funded = accountExists(app.publicKey()).then((ok) => (ok ? undefined : fundWithFriendbot(app.publicKey())))
 
   const has = (await accounts.has_user({ user: userId })).result
   if (!has) {
+    let registered = false
     try {
-      await sendTx(() => accounts.register({ user: userId, app_wallet: app.publicKey() }))
-      created = true
+      await sendTx(() => accounts.register({ user: userId, app_wallet: app.publicKey(), grant: true }))
+      registered = true
     } catch (e) {
       if (contractError(e) !== ALREADY_REGISTERED) throw e
     }
+    await funded
+    if (registered) return { created: true, granted: await payStartingBalance(app) }
+    return { created: false, granted: false }
   }
 
+  await funded
   const record = (await accounts.user({ user: userId })).result
-  if (record.granted) return { created, granted: false }
-
+  if (record.granted) return { created: false, granted: false }
   try {
     await sendTx(() => accounts.mark_granted({ user: userId }))
   } catch (e) {
-    if (contractError(e) === ALREADY_GRANTED) return { created, granted: false }
+    if (contractError(e) === ALREADY_GRANTED) return { created: false, granted: false }
     throw e
   }
-  for (let i = 0; i < 3; i++) {
-    try {
-      await sendTx(() => tusdAs(admin).mint({ to: app.publicKey(), amount: STARTING_BALANCE }))
-      return { created, granted: true }
-    } catch (e) {
-      console.error('starting balance mint failed', e)
-    }
-  }
-  return { created, granted: false }
+  return { created: false, granted: await payStartingBalance(app) }
 }

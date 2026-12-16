@@ -125,8 +125,10 @@ impl Accounts {
     }
 
     /// Create the account record. Fails if the user or the app wallet exists,
-    /// which makes registration a lock for the one-time setup.
-    pub fn register(e: Env, user: BytesN<32>, app_wallet: Address) {
+    /// which makes registration a lock for the one-time setup. With
+    /// `grant = true` the starting grant is marked in the same step, so the
+    /// server pays it exactly once (only the call that registered pays).
+    pub fn register(e: Env, user: BytesN<32>, app_wallet: Address, grant: bool) {
         admin(&e).require_auth();
         if e.storage().persistent().has(&Key::User(user.clone())) {
             panic_with_error!(&e, Error::AlreadyRegistered);
@@ -134,12 +136,16 @@ impl Accounts {
         if e.storage().persistent().has(&Key::Owner(app_wallet.clone())) {
             panic_with_error!(&e, Error::AppWalletInUse);
         }
-        let r = UserRecord { app_wallet: app_wallet.clone(), granted: false, created_at: e.ledger().timestamp(), wallets: Vec::new(&e) };
+        let now = e.ledger().timestamp();
+        let r = UserRecord { app_wallet: app_wallet.clone(), granted: grant, created_at: now, wallets: Vec::new(&e) };
         save(&e, &user, &r);
         set_owner(&e, &app_wallet, &user);
         let n: u32 = e.storage().instance().get(&Key::Users).unwrap_or(0);
         e.storage().instance().set(&Key::Users, &(n + 1));
-        Registered { user, app_wallet }.publish(&e);
+        Registered { user: user.clone(), app_wallet }.publish(&e);
+        if grant {
+            Granted { user, at: now }.publish(&e);
+        }
     }
 
     /// Record that the starting balance was paid. Can happen once per user.
