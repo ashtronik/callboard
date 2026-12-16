@@ -133,6 +133,31 @@ export async function fetchHistory(marketId?: bigint, sinceSec?: number): Promis
   return { trades: out, openingBps }
 }
 
+/**
+ * Builds, signs and sends a contract call, rebuilding it if the network
+ * rejects it because state changed after simulation (e.g. another market was
+ * created first and took the next market id).
+ */
+export async function sendWithRetry<T>(
+  build: () => Promise<{ signAndSend: () => Promise<{ result: T; sendTransactionResponse?: { hash: string } }> }>,
+  tries = 3,
+): Promise<{ result: T; hash?: string }> {
+  let last: unknown
+  for (let i = 0; i < tries; i++) {
+    try {
+      const sent = await (await build()).signAndSend()
+      return { result: sent.result, hash: sent.sendTransactionResponse?.hash }
+    } catch (e) {
+      last = e
+      const msg = String((e as Error)?.message ?? e)
+      // Contract errors are final; only retry failed submissions.
+      if (msg.includes('Error(Contract')) break
+      await new Promise((r) => setTimeout(r, 1500))
+    }
+  }
+  throw last
+}
+
 export function txLink(hash: string) {
   return `${config.explorer}/tx/${hash}`
 }
