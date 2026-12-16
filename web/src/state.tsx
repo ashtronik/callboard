@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { createWallet, loadWallet, type Wallet } from './lib/wallet'
-import { balanceOf, cachedMarkets, explainError, fetchMarkets, txLink, type Market } from './lib/chain'
+import { balanceOf, cachedMarkets, explainError, fetchMarket, fetchMarkets, txLink, type Market } from './lib/chain'
 import { accountApi, ApiError, type Me } from './lib/account'
 import { connectExternal, disconnectExternal, savedExternal, signWithExternal, type ExternalWallet } from './lib/externalWallet'
 import { perform, type ActionArgs, type ActionName, type Signer } from './lib/actions'
+import { mergeFresh, progress } from './lib/freshness'
 
 interface Toast { id: number; kind: 'ok' | 'err'; text: string; href?: string }
 
@@ -39,6 +40,8 @@ interface AppState {
   linkWallet: () => Promise<void>
   unlinkWallet: (address: string) => Promise<void>
   refresh: (force?: boolean) => Promise<void>
+  /** Puts a market read directly from the chain into the shared list (one source of truth). */
+  upsertMarket: (m: Market) => void
   refreshMe: () => Promise<void>
   faucet: () => Promise<void>
   /** Runs an action as the current trading wallet with a busy label and a result toast. */
@@ -120,12 +123,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Background refreshes skip if one ran in the last 10 s: /api/markets is edge-cached
   // for 10 s, so an earlier request would only return the same data.
   const lastRefresh = useRef(0)
+  const fresh = useRef(new Map<string, Market>())
+  const upsertMarket = useCallback((m: Market) => {
+    setMarkets((xs) => {
+      if (!xs) return xs
+      const i = xs.findIndex((x) => x.id === m.id)
+      if (i < 0 || progress(m) < progress(xs[i])) return xs
+      if (progress(m) === progress(xs[i]) && xs[i].pool_yes === m.pool_yes && xs[i].pool_no === m.pool_no) return xs
+      fresh.current.set(String(m.id), m)
+      const next = [...xs]
+      next[i] = { ...m, rules: '', source: '' }
+      return next
+    })
+  }, [])
   const refresh = useCallback(async (force = true) => {
     if (!force && Date.now() - lastRefresh.current < 10_000) return
     lastRefresh.current = Date.now()
     setNow(Date.now())
     try {
-      setMarkets(await fetchMarkets())
+      const list = await fetchMarkets()
+      setMarkets(mergeFresh(list, fresh.current))
       setMarketsError(null)
     } catch {
       setMarketsError('Could not reach Stellar testnet. Retrying…')
@@ -264,6 +281,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       const { result, hash } = await perform(signer, name, args)
       toast({ kind: 'ok', text: done, href: hash ? txLink(hash) : undefined })
+      // Read the traded market straight from the chain so every page shows the new price now.
+      const id = (args as { id?: bigint }).id
+      if (typeof id === 'bigint') fetchMarket(id).then(upsertMarket).catch(() => {})
       refresh()
       refreshBalance()
       // The edge cache can serve the pre-trade list for up to 10 s; refresh again after it expires.
@@ -280,7 +300,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } finally {
       setBusy(null)
     }
-  }, [signer, refresh, refreshBalance, toast])
+  }, [signer, refresh, refreshBalance, toast, upsertMarket])
 
   const faucet = useCallback(async () => {
     await run('Getting tUSD', 'Added 1,000 tUSD to your wallet.', 'faucet', {})
@@ -290,10 +310,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     me, meLoading, external, guest, tradingWith, setTradingWith, address, balance, markets, marketsError, busy, now,
     signInOpen, openSignIn: () => setSignInOpen(true), closeSignIn: () => setSignInOpen(false),
     signInWithGoogle, devSignIn, signOut, startGuest, connectWallet, disconnectWallet, linkWallet, unlinkWallet,
-    refresh, refreshMe, faucet, run, toast,
+    refresh, upsertMarket, refreshMe, faucet, run, toast,
   }), [me, meLoading, external, guest, tradingWith, setTradingWith, address, balance, markets, marketsError, busy, now,
     signInOpen, signInWithGoogle, devSignIn, signOut, startGuest, connectWallet, disconnectWallet, linkWallet, unlinkWallet,
-    refresh, refreshMe, faucet, run, toast])
+    refresh, upsertMarket, refreshMe, faucet, run, toast])
 
   return (
     <Ctx.Provider value={value}>
@@ -302,13 +322,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         <AnimatePresence>
           {busy && (
             <motion.div key="busy" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-              className="pointer-events-auto rounded-lg bg-surface px-4 py-3 text-sm text-amber shadow-lg">
+              className="pointer-events-auto rounded-lg border border-border bg-surface px-4 py-3 text-sm text-text shadow-lg">
               {busy}…
             </motion.div>
           )}
           {toasts.map((t) => (
             <motion.div key={t.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-              className={`pointer-events-auto rounded-lg px-4 py-3 text-sm shadow-lg ${t.kind === 'ok' ? 'bg-paper text-ink ring-1 ring-yes/40' : 'bg-no-soft text-no ring-1 ring-no/40'}`}>
+              className={`pointer-events-auto rounded-lg px-4 py-3 text-sm shadow-lg ${t.kind === 'ok' ? 'bg-surface text-text ring-1 ring-yes/40' : 'bg-surface text-no ring-1 ring-no/40'}`}>
               {t.text}{' '}
               {t.href && <a className="font-semibold underline" href={t.href} target="_blank" rel="noreferrer">View transaction</a>}
             </motion.div>

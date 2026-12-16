@@ -24,7 +24,7 @@ function GoogleButton({ clientId, onCredential }: { clientId: string; onCredenti
     loadGoogleIdentity().then(() => {
       if (!alive || !ref.current || !window.google) return
       window.google.accounts.id.initialize({ client_id: clientId, callback: (r) => onCredential(r.credential) })
-      window.google.accounts.id.renderButton(ref.current, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', width: 320 })
+      window.google.accounts.id.renderButton(ref.current, { theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', width: 320 })
     }).catch(() => setFailed(true))
     return () => { alive = false }
   }, [clientId, onCredential])
@@ -52,7 +52,7 @@ export function SignInDialog() {
   return (
     <AnimatePresence>
       {signInOpen && (
-        <motion.div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 md:items-center" onClick={closeSignIn}
+        <motion.div className="fixed inset-0 z-50 flex items-end justify-center bg-text/40 md:items-center" onClick={closeSignIn}
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
           <motion.div role="dialog" aria-modal="true" aria-labelledby="signin-title" onClick={(e) => e.stopPropagation()}
             className="w-full max-w-md rounded-t-2xl border border-line bg-paper p-6 shadow-2xl md:rounded-2xl"

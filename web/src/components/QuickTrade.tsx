@@ -29,7 +29,7 @@ export function QuickTrade({ pick, onClose }: { pick: Pick | null; onClose: () =
   return (
     <AnimatePresence>
       {pick && (
-        <motion.div key="qt" className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 md:items-center"
+        <motion.div key="qt" className="fixed inset-0 z-50 flex items-end justify-center bg-text/40 md:items-center"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
           <motion.div role="dialog" aria-modal="true" aria-label={pick.title}
             className="w-full max-w-md rounded-t-2xl border border-border bg-card p-5 shadow-2xl md:rounded-2xl"

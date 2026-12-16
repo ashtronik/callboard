@@ -2,46 +2,52 @@
 @import "tailwindcss";
 
 /*
- * Callboard design tokens. Dark-first, flat colors only: no gradients
- * anywhere (backgrounds, buttons, borders, text, logo).
- * Green and red are semantic only: YES / positive, NO / negative.
+ * Callboard design tokens. Light, warm off-white, flat colors only: no
+ * gradients anywhere (backgrounds, buttons, borders, text, logo).
+ * Green has a job: brand, primary action, selected state, YES / positive.
+ * Red is only NO / negative. Text colors meet WCAG AA on white.
  */
 @theme {
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
 
-  --color-bg: #0b0d0f;
-  --color-surface: #111418;
-  --color-card: #15191e;
-  --color-elevated: #191e24;
-  --color-text: #f4f5f6;
-  --color-text-2: #9ba3ad;
-  --color-muted: #68717c;
-  --color-border: rgba(255, 255, 255, 0.08);
-  --color-border-hover: rgba(255, 255, 255, 0.14);
-  --color-yes: #35c98a;
-  --color-yes-soft: rgba(53, 201, 138, 0.12);
-  --color-no: #f06464;
-  --color-no-soft: rgba(240, 100, 100, 0.12);
+  --color-bg: #f5f7f3;
+  --color-surface: #ffffff;
+  --color-card: #ffffff;
+  --color-elevated: #eef3ef;
+  --color-text: #17221c;
+  --color-text-2: #5f6d65;
+  --color-muted: #6f7c74;
+  --color-border: #dce4de;
+  --color-border-hover: #c2cec5;
 
-  /* Legacy names kept so older classes map onto the new palette. */
-  --color-chalk: #0b0d0f;
-  --color-paper: #15191e;
-  --color-ink: #f4f5f6;
-  --color-ink-soft: #9ba3ad;
-  --color-line: rgba(255, 255, 255, 0.08);
-  --color-board: #111418;
-  --color-board-edge: #191e24;
-  --color-amber: #f4f5f6;
-  --color-draw: #68717c;
-  --color-draw-soft: #191e24;
+  --color-brand: #267f58;
+  --color-brand-strong: #1f6b4a;
+  --color-brand-soft: #e3f1e8;
+  --color-mint: #78c88c;
+
+  --color-yes: #267f58;
+  --color-yes-bar: #2f9468;
+  --color-yes-soft: #e6f2eb;
+  --color-no: #c24848;
+  --color-no-bar: #d85c5c;
+  --color-no-soft: #fbecec;
+
+  /* Legacy names kept so older classes map onto the palette. */
+  --color-chalk: #f5f7f3;
+  --color-paper: #ffffff;
+  --color-ink: #17221c;
+  --color-ink-soft: #5f6d65;
+  --color-line: #dce4de;
+  --color-board: #ffffff;
+  --color-board-edge: #dce4de;
+  --color-amber: #17221c;
+  --color-draw: #6f7c74;
+  --color-draw-soft: #eef3ef;
 }
 
 html {
-  color-scheme: dark;
+  color-scheme: light;
   background-color: var(--color-bg);
-  /* Very faint data grid, drawn with an SVG pattern (no gradients). */
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cpath d='M48 0H0V48' fill='none' stroke='%23ffffff' stroke-opacity='0.028' stroke-width='1'/%3E%3C/svg%3E");
-  background-attachment: fixed;
   color: var(--color-text);
   font-family: var(--font-sans);
   font-feature-settings: "tnum" 1, "cv11" 1;
@@ -64,35 +70,13 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-text);
+  outline: 2px solid var(--color-brand);
   outline-offset: 2px;
   border-radius: 6px;
 }
 
 ::selection {
-  background: rgba(255, 255, 255, 0.18);
-}
-
-/* Split-flap tile: flat surface with a hairline split. */
-.flap {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  background: var(--color-elevated);
-  color: var(--color-text);
-  border-radius: 4px;
-  box-shadow: inset 0 0 0 1px var(--color-border);
-  font-weight: 650;
-}
-.flap::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  height: 1px;
-  background: var(--color-bg);
-  opacity: 0.9;
+  background: #cfe8d7;
 }
 
 /* Gentle page entrance. */

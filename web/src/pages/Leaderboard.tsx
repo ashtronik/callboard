@@ -3,6 +3,7 @@ import { useApp } from '../state'
 import { fetchTrades, type TradeEvent } from '../lib/chain'
 import { config } from '../lib/config'
 import { shortAddr, tusd } from '../lib/format'
+import { PageTitle } from '../components/ui'
 import deployment from '../../../deployments/testnet.json'
 
 
@@ -39,18 +40,15 @@ export function Leaderboard() {
   }, [trades])
 
   return (
-    <div className="mx-auto max-w-[1200px] md:px-6 space-y-8 px-4 py-8">
-      <div>
-        <h1 className="display text-5xl">Leaderboard</h1>
-        <p className="mt-2 text-ink-soft">Creators earn 1% of every trade on the markets they open. Traders rank by volume.</p>
-      </div>
+    <div className="page-in mx-auto max-w-[1200px] space-y-8 px-4 py-10 md:px-6">
+      <PageTitle title="Leaderboard" sub="Creators earn 1% of every trade on the markets they open. Traders rank by volume." />
 
       {traders.length > 0 && (
         <section aria-label="Top traders podium" className="grid grid-cols-3 items-end gap-3">
           {[1, 0, 2].map((i) => !traders[i] ? <div key={`empty-${i}`} aria-hidden /> : (
             <div key={traders[i][0]} className="flex flex-col items-center justify-end rounded-t-xl border border-b-0 border-border bg-card p-4 text-center"
               style={{ minHeight: [168, 128, 108][i] }}>
-              <span className="num mb-2 text-[13px] font-semibold text-text-2">#{i + 1}</span>
+              <span className={`num mb-2 text-[13px] font-semibold ${i === 0 ? 'text-brand' : 'text-text-2'}`}>#{i + 1}</span>
               <p className="max-w-full truncate font-semibold">{name(traders[i][0])}</p>
               <p className="num text-[13px] text-text-2">{tusd(traders[i][1].volume, 0)} tUSD</p>
             </div>
@@ -59,17 +57,17 @@ export function Leaderboard() {
       )}
 
       <div className="grid gap-6 md:grid-cols-2">
-        <section className="overflow-hidden rounded-xl bg-surface text-text shadow-md">
-          <h2 className="border-b border-board-edge px-5 py-3 font-semibold text-amber">Top market creators by earnings</h2>
-          <ol className="divide-y divide-board-edge/60">
+        <section className="overflow-hidden rounded-xl border border-border bg-card">
+          <h2 className="border-b border-border px-5 py-3 font-semibold">Top market creators by earnings</h2>
+          <ol className="divide-y divide-border">
             {creators.map(([a, c], i) => (
               <li key={a} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
                 <span className="flex min-w-0 items-center gap-3">
                   <span className="num w-5 shrink-0 text-text-2">{i + 1}</span>
                   <span className="truncate">{name(a)}</span>
-                  <span className="shrink-0 text-text-2">{c.count} markets</span>
+                  <span className="hidden shrink-0 text-text-2 sm:inline">{c.count} markets</span>
                 </span>
-                <span className="num font-semibold text-amber">{tusd(c.fees)} tUSD</span>
+                <span className="num shrink-0 font-semibold text-brand">{tusd(c.fees)} tUSD</span>
               </li>
             ))}
             {creators.length === 0 && <li className="px-5 py-3 text-sm text-text-2">No creators yet.</li>}
@@ -83,9 +81,9 @@ export function Leaderboard() {
                 <span className="flex min-w-0 items-center gap-3">
                   <span className="num w-5 shrink-0 text-ink-soft">{i + 1}</span>
                   <span className="truncate font-medium">{name(a)}</span>
-                  <span className="shrink-0 text-ink-soft">{c.count} trades</span>
+                  <span className="hidden shrink-0 text-ink-soft sm:inline">{c.count} trades</span>
                 </span>
-                <span className="num font-semibold">{tusd(c.volume)} tUSD</span>
+                <span className="num shrink-0 font-semibold">{tusd(c.volume)} tUSD</span>
               </li>
             ))}
             {trades !== null && traders.length === 0 && <li className="px-5 py-3 text-sm text-ink-soft">No trades in the last 7 days.</li>}
