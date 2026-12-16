@@ -66,7 +66,7 @@ cd keeper && npm ci && KEEPER_SECRET=<testnet secret> node keeper.mjs   # open/s
 - **One contract, many markets** (`contracts/callboard`). Each market is a YES/NO question with its own pool. One tUSD mints one YES + one NO share, so every share is fully backed; the pool keeps `yes × no` from falling, so prices are `no / (yes + no)`.
 - **Creators earn**: the creator seeds the pool (min 100 tUSD) and gets 1% of every trade. After resolution they collect the pool's shares like any trader.
 - **Match markets**: a football match is three markets (home win, draw, away win) sharing a `group` key, shown together as one match card. Opening odds are long-run league averages (45 / 26 / 29; NBA home 55%); trading moves them.
-- **Keeper** (`keeper/`, GitHub Actions every 15 minutes): opens fixtures and price markets, settles price markets, proposes match results from the public results feed, finalizes undisputed proposals. Every keeper action is an ordinary contract call anyone could make.
+- **Keeper** (`keeper/`, GitHub Actions every hour): opens fixtures and price markets, settles price markets, proposes match results from the public results feed, finalizes undisputed proposals. Every keeper action is an ordinary contract call anyone could make.
 - **Web app** (`web/`, Vite + React + TypeScript): reads markets from the contract and trade history from RPC `getEvents`; signs with a browser test wallet.
 
 ## Data sources
