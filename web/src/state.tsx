@@ -295,7 +295,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         <AnimatePresence>
           {busy && (
             <motion.div key="busy" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-              className="pointer-events-auto rounded-lg bg-board px-4 py-3 text-sm text-amber shadow-lg">
+              className="pointer-events-auto rounded-lg bg-surface px-4 py-3 text-sm text-amber shadow-lg">
               {busy}…
             </motion.div>
           )}

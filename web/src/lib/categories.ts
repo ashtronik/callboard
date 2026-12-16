@@ -1,10 +1,12 @@
 import type { Market } from './chain'
 
-export const CATEGORIES = ['Sports', 'Crypto', 'Stellar', 'Tech', 'Culture', 'World'] as const
+/**
+ * Market categories. A category is just a label on a market (a Soroban
+ * Symbol), so adding one here needs no contract or layout change.
+ */
+export const CATEGORIES = ['Politics', 'Sports', 'Crypto', 'AI', 'Tech', 'Business', 'Culture', 'World', 'Stellar'] as const
 
-export const CATEGORY_COLOR: Record<string, string> = {
-  Sports: '#2f6bff', Crypto: '#ff8a00', Stellar: '#7b5cff', Tech: '#00b3a4', Culture: '#ff4f8b', World: '#1fa84f',
-}
+export type Category = (typeof CATEGORIES)[number]
 
 export function categoryOf(m: Market): string {
   return String(m.category)

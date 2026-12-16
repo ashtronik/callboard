@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useApp } from '../state'
 import type { Kind } from '../lib/chain'
 import { toUnits, tusd } from '../lib/format'
-import { CATEGORIES, CATEGORY_COLOR } from '../lib/categories'
+import { CATEGORIES } from '../lib/categories'
 import { SplitFlap } from '../components/SplitFlap'
 
 const FEEDS = ['BTC', 'ETH', 'XLM', 'USDC'] as const
@@ -60,9 +60,9 @@ export function Create() {
     if (id !== undefined) nav(`/m/${id}`)
   }
 
-  const field = 'mt-1 w-full rounded-md bg-paper px-3 py-2 ring-1 ring-line'
+  const field = 'mt-1 w-full rounded-md bg-paper px-3 py-2 '
   return (
-    <div className="mx-auto grid max-w-6xl gap-8 px-4 py-8 lg:grid-cols-[1fr_320px]">
+    <div className="mx-auto grid max-w-[1200px] md:px-6 gap-8 px-4 py-8 lg:grid-cols-[1fr_320px]">
       <form onSubmit={submit} className="space-y-5">
         <div>
           <h1 className="display text-5xl">Open a market</h1>
@@ -77,8 +77,7 @@ export function Create() {
             <div className="mt-1 flex flex-wrap gap-1.5">
               {CATEGORIES.map((c) => (
                 <button type="button" key={c} onClick={() => setCategory(c)} aria-pressed={category === c}
-                  className="rounded-full px-3 py-1.5 text-sm font-medium ring-1 transition-colors"
-                  style={category === c ? { background: CATEGORY_COLOR[c], color: '#fff', borderColor: 'transparent', boxShadow: 'none' } : { color: CATEGORY_COLOR[c], background: '#fff' }}>
+                  className={`rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors ${category === c ? 'bg-text text-bg' : 'border border-border text-text-2 hover:text-text'}`}>
                   {c}
                 </button>
               ))}
@@ -129,18 +128,18 @@ export function Create() {
             <span className="mt-1 block text-xs font-normal text-ink-soft">Minimum 100. More liquidity means steadier prices. You get it back as shares when the market resolves.</span>
           </label>
           <label className="block text-sm font-medium">Opening chance of yes: <span className="num">{odds}%</span>
-            <input type="range" min={5} max={95} value={odds} onChange={(e) => setOdds(Number(e.target.value))} className="mt-3 w-full accent-[#14213d]" />
+            <input type="range" min={5} max={95} value={odds} onChange={(e) => setOdds(Number(e.target.value))} className="mt-3 w-full accent-[#f4f5f6]" />
           </label>
         </div>
         {error && <p className="text-sm text-no" role="alert">{error}</p>}
-        <button disabled={!!busy} className="rounded-full bg-gradient-to-r from-sports via-stellar to-culture px-7 py-3 font-semibold text-paper shadow-md hover:brightness-110 disabled:opacity-50">Open market</button>
+        <button disabled={!!busy} className="rounded-lg bg-text px-7 py-3 font-semibold text-bg transition-colors hover:bg-white disabled:opacity-50">Open market</button>
       </form>
       <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
         <div>
           <p className="mb-2 text-sm font-semibold text-ink-soft">Preview</p>
-          <div className="rounded-2xl bg-paper p-4 shadow-[0_1px_0_#dfe2f1,0_8px_24px_-12px_rgba(18,21,58,.18)]">
+          <div className="rounded-xl border border-border bg-card p-4 ">
             <div className="mb-2 flex items-center gap-2 text-xs text-ink-soft">
-              <span className="rounded-full px-2 py-0.5 font-semibold text-paper" style={{ background: CATEGORY_COLOR[category] }}>{category}</span>
+              <span className="font-medium text-text-2">{category}</span>
               <span>{type === 'price' ? 'Settles from oracles' : 'Community resolved'}</span>
             </div>
             <p className="text-[15px] font-semibold leading-snug">{question.trim() || 'Your question appears here'}</p>
@@ -150,18 +149,18 @@ export function Create() {
             </div>
           </div>
         </div>
-        <div className="rounded-2xl bg-board p-5 text-paper shadow-md">
+        <div className="rounded-xl bg-surface p-5 text-text shadow-md">
           <h2 className="display text-2xl text-amber">What you earn</h2>
-          <p className="mt-1 text-sm text-paper/80">Every trade pays a 2% fee. Half goes to you the moment the trade happens.</p>
-          <label className="mt-4 block text-sm text-paper/70" htmlFor="vol">If your market trades</label>
+          <p className="mt-1 text-sm text-text-2">Every trade pays a 2% fee. Half goes to you the moment the trade happens.</p>
+          <label className="mt-4 block text-sm text-text-2" htmlFor="vol">If your market trades</label>
           <p className="num text-3xl font-semibold">{exampleVolume.toLocaleString()} tUSD</p>
           <input id="vol" type="range" min={1000} max={250000} step={1000} value={exampleVolume}
-            onChange={(e) => setExampleVolume(Number(e.target.value))} className="mt-2 w-full accent-[#ffc53d]" />
-          <p className="mt-3 text-sm text-paper/70">you earn</p>
+            onChange={(e) => setExampleVolume(Number(e.target.value))} className="mt-2 w-full accent-[#f4f5f6]" />
+          <p className="mt-3 text-sm text-text-2">you earn</p>
           <p className="num text-4xl font-bold text-amber">{tusd(BigInt(exampleVolume) * 10_000_000n / 100n)} tUSD</p>
-          <p className="mt-4 text-xs text-paper/60">Your seed sits in the pool and comes back as shares after resolution; like any liquidity provider, you can end up with more or less than you put in.</p>
+          <p className="mt-4 text-xs text-text-2">Your seed sits in the pool and comes back as shares after resolution; like any liquidity provider, you can end up with more or less than you put in.</p>
         </div>
-        <div className="rounded-2xl bg-paper p-4 text-sm shadow-[0_1px_0_#dfe2f1]">
+        <div className="rounded-xl border border-border bg-card p-4 text-sm shadow-[0_1px_0_#dfe2f1]">
           <h2 className="font-semibold">Good markets</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-soft">
             <li>Have one clear answer that a public source will show.</li>

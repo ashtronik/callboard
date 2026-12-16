@@ -51,7 +51,7 @@ export function TradePanel({ m, position, onDone, compact = false, initialYes = 
       <div className="mb-4 grid grid-cols-2 gap-1 rounded-lg bg-chalk p-1" role="tablist" aria-label="Buy or sell">
         {(['buy', 'sell'] as const).map((s) => (
           <button key={s} role="tab" aria-selected={side === s} onClick={() => setSide(s)}
-            className={clsx('rounded-md py-1.5 text-sm font-semibold capitalize', side === s ? 'bg-paper shadow-sm' : 'text-ink-soft')}>{s}</button>
+            className={clsx('rounded-md py-1.5 text-sm font-semibold capitalize', side === s ? 'bg-elevated text-text' : 'text-ink-soft')}>{s}</button>
         ))}
       </div>
       <div className="mb-4 grid grid-cols-2 gap-2">

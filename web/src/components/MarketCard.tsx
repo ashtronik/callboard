@@ -1,37 +1,48 @@
 import { Link } from 'react-router-dom'
 import { outcomeOf, priceYesBps, type Market } from '../lib/chain'
-import { cents, compact, timeLeft } from '../lib/format'
-import { SplitFlap } from './SplitFlap'
-import { CATEGORY_COLOR, categoryOf } from '../lib/categories'
+import { compact, timeLeft } from '../lib/format'
+import { categoryOf } from '../lib/categories'
+import { useApp } from '../state'
+import { CategoryTag, ProbabilityBar, Status } from './ui'
 
-export function MarketCard({ m }: { m: Market }) {
-  const p = cents(priceYesBps(m))
+/**
+ * A market as a trading instrument. Reading order:
+ * category → question → probability → YES/NO → volume → time remaining.
+ */
+export function MarketCard({ m, onPick }: { m: Market; onPick?: (m: Market, yes: boolean) => void }) {
+  const { now } = useApp()
+  const p = Math.round(priceYesBps(m) / 100)
   const outcome = outcomeOf(m)
+  const closed = Number(m.close_time) * 1000 <= now
+  const pick = (yes: boolean) => (e: React.MouseEvent) => {
+    if (!onPick || outcome || closed) return
+    e.preventDefault()
+    onPick(m, yes)
+  }
   return (
     <Link to={`/m/${m.id}`}
-      className="group flex flex-col justify-between gap-4 rounded-2xl bg-paper p-4 shadow-[0_1px_0_#dfe2f1,0_8px_24px_-12px_rgba(18,21,58,.18)] transition-transform hover:-translate-y-0.5">
-      <div>
-        <div className="mb-2 flex items-center gap-2 text-xs text-ink-soft">
-          <span className="rounded-full px-2 py-0.5 font-semibold text-paper" style={{ background: CATEGORY_COLOR[categoryOf(m)] ?? '#12153a' }}>{categoryOf(m)}</span>
-          <span>{m.kind.tag === 'Price' ? 'Settles from oracles' : 'Community resolved'}</span>
-        </div>
-        <h3 className="text-[15px] font-semibold leading-snug group-hover:underline">{m.question}</h3>
+      className="group flex flex-col gap-4 rounded-xl border border-border bg-card p-5 transition-[transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-border-hover">
+      <div className="flex items-center justify-between gap-2">
+        <CategoryTag>{categoryOf(m)}</CategoryTag>
+        {outcome
+          ? <Status tone={outcome === 'Yes' ? 'yes' : outcome === 'No' ? 'no' : 'neutral'}>Resolved {outcome}</Status>
+          : m.kind.tag === 'Price' ? <Status>Oracle settled</Status> : null}
       </div>
-      <div className="flex items-end justify-between">
-        {outcome ? (
-          <span className={`rounded-md px-2 py-1 text-sm font-semibold ${outcome === 'Yes' ? 'bg-yes-soft text-yes' : outcome === 'No' ? 'bg-no-soft text-no' : 'bg-chalk text-ink-soft'}`}>
-            Resolved {outcome}
-          </span>
-        ) : (
-          <div className="flex items-center gap-2">
-            <SplitFlap value={p} size="sm" />
-            <span className="text-xs text-ink-soft">chance of yes</span>
-          </div>
-        )}
-        <div className="text-right text-xs text-ink-soft">
-          <div className="num">{compact(m.volume)} tUSD traded</div>
-          <div>{outcome ? 'Closed' : timeLeft(m.close_time)}</div>
+      <h3 className="line-clamp-2 min-h-[2.6em] text-[15px] font-semibold leading-snug md:text-[16px]">{m.question}</h3>
+      <div>
+        <div className="mb-2 flex items-baseline gap-2">
+          <span className="num text-[26px] font-bold leading-none">{p}%</span>
+          <span className="text-[12px] text-text-2">chance of yes</span>
         </div>
+        <ProbabilityBar yes={p} />
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <span onClick={pick(true)} className="num rounded-lg bg-yes-soft py-2 text-center text-[13px] font-semibold text-yes transition-colors hover:bg-yes/20">Yes {p}¢</span>
+        <span onClick={pick(false)} className="num rounded-lg bg-no-soft py-2 text-center text-[13px] font-semibold text-no transition-colors hover:bg-no/20">No {100 - p}¢</span>
+      </div>
+      <div className="flex items-center justify-between border-t border-border pt-3 text-[12px] text-text-2">
+        <span className="num">{compact(m.volume)} tUSD traded</span>
+        <span>{outcome ? 'Closed' : timeLeft(m.close_time, now)}</span>
       </div>
     </Link>
   )

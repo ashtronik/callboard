@@ -73,13 +73,13 @@ export function Account() {
   const linked = new Set(me?.externalWallets ?? [])
   const use = (t: TradingWith) => () => setTradingWith(t)
 
-  if (meLoading) return <div className="mx-auto max-w-3xl px-4 py-10"><div className="h-40 animate-pulse rounded-xl bg-paper" /></div>
+  if (meLoading) return <div className="mx-auto max-w-3xl px-4 py-10"><div className="h-40 animate-pulse rounded-xl border border-border bg-card" /></div>
 
   return (
     <div className="mx-auto max-w-3xl space-y-8 px-4 py-8">
       <h1 className="display text-4xl">Account</h1>
 
-      <section aria-labelledby="profile" className="rounded-2xl border border-line bg-paper p-5">
+      <section aria-labelledby="profile" className="rounded-xl border border-line bg-paper p-5">
         <h2 id="profile" className="mb-3 text-lg font-semibold">Profile</h2>
         {me ? (
           <div className="flex items-center justify-between gap-4">
@@ -141,7 +141,7 @@ export function Account() {
         )}
       </section>
 
-      <section aria-labelledby="activity" className="rounded-2xl border border-line bg-paper">
+      <section aria-labelledby="activity" className="rounded-xl border border-line bg-paper">
         <div className="flex items-center justify-between border-b border-line px-5 py-3">
           <h2 id="activity" className="font-semibold">Activity</h2>
           <Link to="/portfolio" className="text-sm font-medium hover:underline">Portfolio</Link>
