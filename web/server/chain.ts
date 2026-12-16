@@ -1,10 +1,10 @@
 // Server-side Stellar access: typed contract clients signed by a given key.
 import { Keypair, rpc } from '@stellar/stellar-sdk'
 import { basicNodeSigner } from '@stellar/stellar-sdk/contract'
-import { Client as AccountsClient } from '../src/contracts/accounts'
-import { Client as CallboardClient } from '../src/contracts/callboard'
-import { Client as TusdClient } from '../src/contracts/tusd'
-import { chain } from './env'
+import { Client as AccountsClient } from '../src/contracts/accounts.js'
+import { Client as CallboardClient } from '../src/contracts/callboard.js'
+import { Client as TusdClient } from '../src/contracts/tusd.js'
+import { chain } from './env.js'
 
 export const server = new rpc.Server(chain.rpcUrl)
 

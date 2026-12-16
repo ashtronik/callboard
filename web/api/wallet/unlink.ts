@@ -1,8 +1,8 @@
 import { Buffer } from 'node:buffer'
-import { handle, json, readJson, requireSameOrigin, HttpError } from '../../server/http'
-import { requireSession } from '../../server/session'
-import { accountsAs, contractError, sendTx } from '../../server/chain'
-import { adminKeypair } from '../../server/keys'
+import { handle, json, readJson, requireSameOrigin, HttpError } from '../../server/http.js'
+import { requireSession } from '../../server/session.js'
+import { accountsAs, contractError, sendTx } from '../../server/chain.js'
+import { adminKeypair } from '../../server/keys.js'
 
 export const POST = handle(async (req) => {
   requireSameOrigin(req)

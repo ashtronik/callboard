@@ -1,8 +1,8 @@
 // GET /api/markets: every market without rules text, newest first.
 // Cached at the edge for 10 s and served stale for up to a minute while it
 // refreshes, so visitors anywhere get it from a nearby location.
-import { handle, json } from '../server/http'
-import { listMarkets } from '../server/markets'
+import { handle, json } from '../server/http.js'
+import { listMarkets } from '../server/markets.js'
 
 export const GET = handle(async () => {
   const markets = (await listMarkets()).reverse()

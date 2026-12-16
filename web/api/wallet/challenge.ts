@@ -1,6 +1,6 @@
-import { handle, json, readJson, requireSameOrigin, HttpError } from '../../server/http'
-import { requireSession } from '../../server/session'
-import { createChallenge } from '../../server/link'
+import { handle, json, readJson, requireSameOrigin, HttpError } from '../../server/http.js'
+import { requireSession } from '../../server/session.js'
+import { createChallenge } from '../../server/link.js'
 
 export const POST = handle(async (req) => {
   requireSameOrigin(req)

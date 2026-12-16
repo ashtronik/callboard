@@ -7,8 +7,8 @@ import { Buffer } from 'node:buffer'
 import { randomBytes } from 'node:crypto'
 import { Account, Keypair, Operation, StrKey, TransactionBuilder } from '@stellar/stellar-sdk'
 import { SignJWT, jwtVerify } from 'jose'
-import { chain, env } from './env'
-import { HttpError } from './http'
+import { chain, env } from './env.js'
+import { HttpError } from './http.js'
 
 const TTL = 300 // seconds
 

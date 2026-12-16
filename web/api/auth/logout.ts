@@ -1,5 +1,5 @@
-import { handle, json, requireSameOrigin } from '../../server/http'
-import { clearSessionCookie } from '../../server/session'
+import { handle, json, requireSameOrigin } from '../../server/http.js'
+import { clearSessionCookie } from '../../server/session.js'
 
 export const POST = handle(async (req) => {
   requireSameOrigin(req)

@@ -1,6 +1,6 @@
 // Server configuration. Secrets come only from environment variables
 // (Vercel project settings in production, web/.env.local in development).
-import deployment from '../../deployments/testnet.json'
+import deployment from '../../deployments/testnet.json' with { type: 'json' }
 
 function required(name: string): string {
   const v = process.env[name]

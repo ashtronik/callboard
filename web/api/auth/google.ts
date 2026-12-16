@@ -1,10 +1,10 @@
 // Sign in with Google: verify the ID token, find or create the account,
 // provision the app wallet and the one-time 1,000 tUSD, start a session.
-import { handle, json, readJson, requireSameOrigin, HttpError } from '../../server/http'
-import { verifyGoogleIdToken } from '../../server/google'
-import { appWalletFor, userIdFor } from '../../server/keys'
-import { provisionAccount } from '../../server/provision'
-import { createSessionCookie } from '../../server/session'
+import { handle, json, readJson, requireSameOrigin, HttpError } from '../../server/http.js'
+import { verifyGoogleIdToken } from '../../server/google.js'
+import { appWalletFor, userIdFor } from '../../server/keys.js'
+import { provisionAccount } from '../../server/provision.js'
+import { createSessionCookie } from '../../server/session.js'
 
 export const POST = handle(async (req) => {
   requireSameOrigin(req)

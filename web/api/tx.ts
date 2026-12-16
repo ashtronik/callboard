@@ -1,10 +1,10 @@
 // Runs a whitelisted contract call from the signed-in user's app wallet.
 import { Buffer } from 'node:buffer'
-import { handle, json, readJson, requireSameOrigin, HttpError } from '../server/http'
-import { requireSession } from '../server/session'
-import { appWalletFor } from '../server/keys'
-import { runAction } from '../server/actions'
-import { contractError } from '../server/chain'
+import { handle, json, readJson, requireSameOrigin, HttpError } from '../server/http.js'
+import { requireSession } from '../server/session.js'
+import { appWalletFor } from '../server/keys.js'
+import { runAction } from '../server/actions.js'
+import { contractError } from '../server/chain.js'
 
 export const POST = handle(async (req) => {
   requireSameOrigin(req)

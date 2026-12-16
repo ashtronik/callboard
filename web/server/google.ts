@@ -1,7 +1,7 @@
 // Verifies a Google Identity Services ID token on the server.
 import { createRemoteJWKSet, jwtVerify } from 'jose'
-import { env } from './env'
-import { HttpError } from './http'
+import { env } from './env.js'
+import { HttpError } from './http.js'
 
 const JWKS = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'))
 

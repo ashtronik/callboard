@@ -2,10 +2,10 @@
 // A session whose account is not in the registry (e.g. after a registry
 // upgrade) is ended, so the user signs in again and gets set up cleanly.
 import { Buffer } from 'node:buffer'
-import { handle, json } from '../server/http'
-import { clearSessionCookie, getSession } from '../server/session'
-import { accountsAs } from '../server/chain'
-import { adminKeypair } from '../server/keys'
+import { handle, json } from '../server/http.js'
+import { clearSessionCookie, getSession } from '../server/session.js'
+import { accountsAs } from '../server/chain.js'
+import { adminKeypair } from '../server/keys.js'
 
 export const GET = handle(async (req) => {
   const s = await getSession(req)

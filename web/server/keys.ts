@@ -1,7 +1,7 @@
 // Identity → opaque user id, and user id → app wallet key (testnet).
 import { createHmac, hkdfSync } from 'node:crypto'
 import { Keypair } from '@stellar/stellar-sdk'
-import { env } from './env'
+import { env } from './env.js'
 
 /** Opaque 32-byte user id for a sign-in identity, e.g. ("google", sub). */
 export function userIdFor(provider: string, subject: string): Buffer {

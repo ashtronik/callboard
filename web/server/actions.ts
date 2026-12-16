@@ -2,8 +2,8 @@
 // app wallet. Each action is whitelisted and its arguments are validated, so
 // a session can only do what the user could do in the UI, for themselves.
 import type { Keypair } from '@stellar/stellar-sdk'
-import { callboardAs, sendTx, tusdAs } from './chain'
-import { HttpError } from './http'
+import { callboardAs, sendTx, tusdAs } from './chain.js'
+import { HttpError } from './http.js'
 
 type Args = Record<string, unknown>
 

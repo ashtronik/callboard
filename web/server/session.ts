@@ -1,7 +1,7 @@
 // Session cookie: an HS256 JWT in an HttpOnly cookie.
 import { SignJWT, jwtVerify } from 'jose'
-import { env } from './env'
-import { getCookie, HttpError } from './http'
+import { env } from './env.js'
+import { getCookie, HttpError } from './http.js'
 
 export const COOKIE = 'cb_session'
 const MAX_AGE = 60 * 60 * 24 * 30 // 30 days

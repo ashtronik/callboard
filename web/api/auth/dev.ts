@@ -1,10 +1,10 @@
 // Local-only test login (never on Vercel): signs in as a named test identity
 // so the account flow can be exercised without Google. Requires
 // ALLOW_DEV_LOGIN=1 in web/.env.local.
-import { handle, json, readJson, requireSameOrigin, HttpError } from '../../server/http'
-import { appWalletFor, userIdFor } from '../../server/keys'
-import { provisionAccount } from '../../server/provision'
-import { createSessionCookie } from '../../server/session'
+import { handle, json, readJson, requireSameOrigin, HttpError } from '../../server/http.js'
+import { appWalletFor, userIdFor } from '../../server/keys.js'
+import { provisionAccount } from '../../server/provision.js'
+import { createSessionCookie } from '../../server/session.js'
 
 export const POST = handle(async (req) => {
   if (process.env.ALLOW_DEV_LOGIN !== '1' || process.env.VERCEL) throw new HttpError(404, 'Not found.')

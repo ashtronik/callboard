@@ -9,9 +9,9 @@
 // If the payment itself fails, the user keeps a 0 balance (and can use the
 // faucet); we never pay twice to recover from it.
 import type { Keypair } from '@stellar/stellar-sdk'
-import { STARTING_BALANCE } from './env'
-import { accountExists, accountsAs, contractError, fundWithFriendbot, sendTx, tusdAs } from './chain'
-import { adminKeypair } from './keys'
+import { STARTING_BALANCE } from './env.js'
+import { accountExists, accountsAs, contractError, fundWithFriendbot, sendTx, tusdAs } from './chain.js'
+import { adminKeypair } from './keys.js'
 
 const ALREADY_REGISTERED = 1
 const ALREADY_GRANTED = 3

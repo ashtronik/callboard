@@ -1,6 +1,6 @@
 // Public client configuration (no secrets).
-import { json, handle } from '../server/http'
-import { chain } from '../server/env'
+import { json, handle } from '../server/http.js'
+import { chain } from '../server/env.js'
 
 export const GET = handle(async () =>
   json(
