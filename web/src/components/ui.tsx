@@ -95,8 +95,8 @@ export type OutcomeTone = Tone | 'blue' | 'cyan' | 'violet'
 
 /** Bar fill, glow, number and button colors per outcome tone. Buy is always colored, not only on hover. */
 export const TONES: Record<string, { fill: string; glow: string; num: string; btn: string }> = {
-  yes: { fill: 'bg-[linear-gradient(90deg,#0f9d63,#2fe39a)]', glow: 'rgb(47 227 154 / 0.7)', num: 'text-yes', btn: 'bg-yes/12 text-yes ring-yes/40 hover:bg-yes hover:text-[#03150d]' },
-  no: { fill: 'bg-[linear-gradient(90deg,#c22a42,#ff6b7a)]', glow: 'rgb(255 77 99 / 0.7)', num: 'text-no', btn: 'bg-no/12 text-no ring-no/40 hover:bg-no hover:text-[#1d0308]' },
+  yes: { fill: 'bg-[linear-gradient(90deg,#07a94c,#14e36f)]', glow: 'rgb(20 227 111 / 0.7)', num: 'text-yes', btn: 'bg-yes/12 text-yes ring-yes/40 hover:bg-yes hover:text-[#03150d]' },
+  no: { fill: 'bg-[linear-gradient(90deg,#d0102a,#ff3d4f)]', glow: 'rgb(255 46 68 / 0.7)', num: 'text-no', btn: 'bg-no/12 text-no ring-no/40 hover:bg-no hover:text-[#1d0308]' },
   blue: { fill: 'bg-[linear-gradient(90deg,#1f5fe0,#5ea2ff)]', glow: 'rgb(94 162 255 / 0.75)', num: 'text-brand', btn: 'bg-brand/12 text-brand ring-brand/40 hover:bg-brand hover:text-[#04112b]' },
   cyan: { fill: 'bg-[linear-gradient(90deg,#0b97b8,#2ed3f0)]', glow: 'rgb(46 211 240 / 0.7)', num: 'text-cyan', btn: 'bg-cyan/12 text-cyan ring-cyan/40 hover:bg-cyan hover:text-[#021a20]' },
   violet: { fill: 'bg-[linear-gradient(90deg,#6c4fe0,#a98bff)]', glow: 'rgb(169 139 255 / 0.7)', num: 'text-violet', btn: 'bg-violet/12 text-violet ring-violet/40 hover:bg-violet hover:text-[#120731]' },

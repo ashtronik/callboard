@@ -21,7 +21,7 @@ export function MarketCard({ m, onPick }: { m: Market; onPick?: (m: Market, yes:
   const buy = onPick && !closed ? (yes: boolean) => () => onPick(m, yes) : undefined
   return (
     <article className="lift group relative flex flex-col gap-4 overflow-hidden rounded-2xl border border-border bg-card p-5">
-      <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,#2fe39a,#5ea2ff,#ff6b7a,transparent)] opacity-60" />
+      <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,#14e36f,#5ea2ff,#ff3d4f,transparent)] opacity-60" />
       <header className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2.5">
           <CategoryIcon category={categoryOf(m)} img={crestOfMarket(m) || undefined} size={34} />

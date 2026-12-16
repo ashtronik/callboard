@@ -74,7 +74,7 @@ export function TradePanel({ m, position, onDone, compact = false, initialYes = 
       </div>
       <div className="mb-4 grid grid-cols-2 gap-2">
         <button onClick={() => setYes(true)} aria-pressed={yes}
-          className={clsx('rounded-lg py-3 text-sm font-semibold ring-1 transition-colors', yes ? 'bg-yes-strong text-white ring-yes' : 'bg-yes-soft text-yes ring-transparent hover:ring-yes/40')}>
+          className={clsx('rounded-lg py-3 text-sm font-semibold ring-1 transition-colors', yes ? 'bg-yes text-[#03150d] ring-yes' : 'bg-yes-soft text-yes ring-transparent hover:ring-yes/40')}>
           Yes {cents(p)}¢ <span className="font-normal opacity-80">· {cents(p)}%</span>
         </button>
         <button onClick={() => setYes(false)} aria-pressed={!yes}
@@ -107,7 +107,7 @@ export function TradePanel({ m, position, onDone, compact = false, initialYes = 
         <div className="flex justify-between text-xs text-ink-soft"><dt>Fee</dt><dd>2%, half goes to the creator</dd></div>
       </dl>
       <button onClick={submit} disabled={!!busy || !quote || quote.out <= 0n || short}
-        className={clsx('mt-4 w-full rounded-lg py-3 text-sm font-semibold text-white transition-colors disabled:opacity-50', yes ? 'bg-yes-strong hover:brightness-110' : 'bg-no-strong hover:brightness-110')}>
+        className={clsx('mt-4 w-full rounded-lg py-3 text-sm font-semibold transition-colors disabled:opacity-50', yes ? 'bg-yes text-[#03150d] hover:brightness-110' : 'bg-no-strong text-white hover:brightness-110')}>
         {side === 'buy' ? `Buy ${yes ? 'Yes' : 'No'}` : `Sell ${yes ? 'Yes' : 'No'}`}
       </button>
       {short && <p className="mt-2 text-center text-xs text-no" role="alert">{side === 'sell' ? `You hold ${tusd(held)} ${yes ? 'Yes' : 'No'} shares.` : 'Not enough tUSD.'}</p>}

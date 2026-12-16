@@ -107,23 +107,24 @@ function Podium({ rows, unit }: { rows: Row[]; unit: string }) {
     const mm = gsap.matchMedia()
     mm.add('(prefers-reduced-motion: no-preference)', () => {
       const tl = gsap.timeline({ defaults: { ease: 'power3.out' } })
-      tl.from('[data-pedestal]', { scaleY: 0, transformOrigin: '50% 100%', duration: 0.7, stagger: { each: 0.12, from: 'edges' } })
-        .from('[data-winner]', { y: 24, opacity: 0, duration: 0.5, stagger: { each: 0.12, from: 'edges' } }, '-=0.35')
+      tl.from('[data-pedestal]', { scaleY: 0, transformOrigin: '50% 100%', duration: 0.7, stagger: { each: 0.12, from: 'start' } })
+        .from('[data-winner]', { y: 24, opacity: 0, duration: 0.5, stagger: { each: 0.12, from: 'start' } }, '-=0.35')
         .from('[data-trophy="1"]', { scale: 0.4, rotate: -12, duration: 0.6, ease: 'back.out(2.2)' }, '-=0.2')
     })
   }, { scope: root })
-  const order = [1, 0, 2]
+  // Three places: silver, gold, bronze (gold in the middle). Two places: gold left, silver right.
+  const order = rows.length >= 3 ? [1, 0, 2] : [0, 1]
   return (
     <section ref={root} aria-label="Top three" className="panel-glow relative overflow-hidden rounded-3xl border border-border px-3 pt-8 md:px-10">
       <div aria-hidden className="pointer-events-none absolute left-1/2 top-0 h-[320px] w-[520px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(255_194_61/0.16),transparent)]" />
-      <ol className="relative mx-auto grid max-w-[860px] grid-cols-3 items-end gap-2 md:gap-6">
+      <ol className={`relative mx-auto grid items-end gap-2 md:gap-6 ${order.length === 3 ? 'max-w-[860px] grid-cols-3' : 'max-w-[580px] grid-cols-2'}`}>
         {order.map((i) => {
           const r = rows[i]
           const m = METALS[i]
           const rank = (i + 1) as 1 | 2 | 3
           if (!r) return <li key={`e${i}`} aria-hidden />
           return (
-            <li key={r.key} className={`flex flex-col items-center text-center ${i === 0 ? 'order-2' : i === 1 ? 'order-1' : 'order-3'}`}>
+            <li key={r.key} className="flex flex-col items-center text-center">
               <div data-winner className="flex w-full flex-col items-center">
                 <span data-trophy={rank} className="mb-2"><Trophy rank={rank} size={i === 0 ? 58 : 42} /></span>
                 <span className="relative">
