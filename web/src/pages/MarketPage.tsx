@@ -12,6 +12,7 @@ import { config } from '../lib/config'
 import { cents, dateTime, shortAddr, timeLeft, tusd } from '../lib/format'
 import { SplitFlap } from '../components/SplitFlap'
 import { TradePanel } from '../components/TradePanel'
+import { ShareButton } from '../components/ShareButton'
 import { categoryOf, CATEGORY_COLOR } from '../lib/categories'
 import { Crest } from '../components/MatchCard'
 import { LEAGUES, groupEvents, outcomeKind } from '../lib/groups'
@@ -250,7 +251,10 @@ export function MarketPage() {
             <span>Closes {dateTime(m.close_time)}</span>
             {!outcome && <span>({timeLeft(m.close_time)})</span>}
           </div>
-          <h1 className="display text-3xl md:text-4xl">{m.question}</h1>
+          <div className="flex items-start justify-between gap-4">
+            <h1 className="display text-3xl md:text-4xl">{m.question}</h1>
+            <ShareButton title={m.question} path={`/m/${m.id}`} className="shrink-0 bg-paper text-ink ring-1 ring-line hover:bg-chalk" />
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-6">
           <div className="flex items-center gap-3">
@@ -309,7 +313,11 @@ export function MarketPage() {
           <h2 className="mb-1 font-semibold text-amber">Market creator</h2>
           <p>{shortAddr(m.creator)}</p>
           <p className="mt-2 text-paper/70">Has earned <span className="num font-semibold text-amber">{tusd(m.creator_fees)} tUSD</span> from trades on this market.</p>
-          <Link to="/create" className="mt-3 inline-block underline">Open your own market</Link>
+          <div className="mt-3 flex items-center gap-3">
+            {wallet?.publicKey === m.creator && <ShareButton title={m.question} path={`/m/${m.id}`} className="bg-amber text-board" />}
+            <Link to="/create" className="underline">Open your own market</Link>
+          </div>
+          {wallet?.publicKey === m.creator && <p className="mt-2 text-xs text-paper/60">This is your market. Share it: every trade earns you 1%.</p>}
         </div>
       </aside>
     </div>
