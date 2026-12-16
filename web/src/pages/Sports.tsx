@@ -56,7 +56,7 @@ export function Sports() {
 
       {markets === null && <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <div key={i} className="h-44 animate-pulse rounded-2xl bg-paper" />)}</div>}
       {markets !== null && byDay.length === 0 && (
-        <p className="rounded-2xl bg-paper p-8 text-center text-ink-soft">{showFinished ? 'No finished matches yet.' : 'No upcoming matches in this league right now. New fixtures are added every 15 minutes.'}</p>
+        <p className="rounded-2xl bg-paper p-8 text-center text-ink-soft">{showFinished ? 'No finished matches yet.' : 'No upcoming matches in this league right now. New fixtures are added every hour.'}</p>
       )}
       <div className="space-y-8">
         {byDay.map(([day, evs]) => (
