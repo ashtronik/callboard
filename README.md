@@ -54,7 +54,7 @@ Open http://localhost:5173 and press **Start with 1,000 test dollars**. No envir
 ```bash
 cargo test                                # 19 contract tests
 cd web && npm test                        # 6 web tests (formatting, match grouping)
-cd keeper && npm test                     # 5 keeper tests (fixtures → markets, results, name matching)
+cd keeper && npm test                     # 6 keeper tests (fixtures → markets, results, name matching, strikes)
 scripts/deploy.sh                         # deploy fresh contracts to testnet (writes deployments/testnet.json)
 scripts/bindings.sh                       # regenerate the web app's typed contract clients
 cd keeper && npm ci && KEEPER_SECRET=<testnet secret> node keeper.mjs   # open/settle markets once (DRY_RUN=1 to preview)
@@ -78,6 +78,7 @@ cd keeper && npm ci && KEEPER_SECRET=<testnet secret> node keeper.mjs   # open/s
 - Binary markets only; a football match is three linked binary markets, so its three prices need not sum to exactly 100%.
 - No outside liquidity providers (only the creator's seed).
 - Trade history in the app is limited to the RPC event window (about 7 days on testnet).
+- An early keeper run opened two ETH year-end markets twice (same strikes, $1,250 and $1,500); markets can't be deleted, so both copies trade. Fixed in `keeper/strikes.mjs`.
 - Sports results are proposed from one public feed; a wrong result can be disputed but the dispute is ruled by the council.
 
 ## License
