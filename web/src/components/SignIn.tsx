@@ -27,7 +27,7 @@ function GoogleButton({ clientId, onCredential }: { clientId: string; onCredenti
     loadGoogleIdentity().then(() => {
       if (!alive || !ref.current || !window.google) return
       window.google.accounts.id.initialize({ client_id: clientId, callback: (r) => onCredential(r.credential) })
-      window.google.accounts.id.renderButton(ref.current, { theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', width: 320 })
+      window.google.accounts.id.renderButton(ref.current, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', width: 320 })
     }).catch(() => setFailed(true))
     return () => { alive = false }
   }, [clientId, onCredential])
