@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useApp } from '../state'
 import { accountApi, loadGoogleIdentity } from '../lib/account'
 import { LogoTile } from './Logo'
+import { prepareGuest } from '../lib/wallet'
 import { IconArrowRight, IconSpark, IconWallet } from './icons'
 
 declare global {
@@ -39,6 +40,9 @@ export function SignInDialog() {
   const { signInOpen, closeSignIn, signInWithGoogle, devSignIn, connectWallet, startGuest, busy } = useApp()
   const [cfg, setCfg] = useState<{ googleClientId: string; devLogin: boolean } | null>(null)
   const [devName, setDevName] = useState('alice')
+
+  // Fund a guest test account in the background so "Try as a guest" is quick.
+  useEffect(() => { if (signInOpen) prepareGuest() }, [signInOpen])
 
   useEffect(() => {
     if (signInOpen && !cfg) accountApi.config().then(setCfg).catch(() => setCfg({ googleClientId: '', devLogin: false }))

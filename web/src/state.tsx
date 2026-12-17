@@ -205,13 +205,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [toast])
 
   const startGuest = useCallback(async () => {
-    setBusy('Creating a guest wallet')
+    setBusy('Setting up your test wallet (step 1 of 2)')
     try {
       const w = guest ?? (await createWallet())
       setGuest(w)
       setTradingWith('guest')
       setSignInOpen(false)
       if ((await balanceOf(w.publicKey).catch(() => 0n)) === 0n) {
+        setBusy('Adding 1,000 tUSD to your wallet (step 2 of 2)')
         await perform({ kind: 'guest', address: w.publicKey, local: w }, 'faucet', {})
         toast({ kind: 'ok', text: 'Guest wallet ready with 1,000 tUSD. It lives in this browser only.' })
       }
