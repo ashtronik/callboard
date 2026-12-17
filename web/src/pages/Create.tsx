@@ -75,26 +75,27 @@ export function Create() {
   const steps = ['Question', 'Resolution', 'Liquidity']
   return (
     <div className="page-in mx-auto max-w-[1200px] px-4 py-8 md:px-6 md:py-10">
-      <header className="panel-glow relative overflow-hidden rounded-3xl border border-border p-6 md:p-8">
-        <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-          <div className="flex items-start gap-4">
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[linear-gradient(140deg,#3d8bff,#1f4fc2)] text-white shadow-[0_10px_30px_-10px_rgb(47_123_255/0.9)]"><IconPlus size={24} /></span>
-            <div>
-              <h1 className="display text-[30px] md:text-[40px]">Open a market</h1>
-              <p className="mt-1.5 max-w-[56ch] text-[15px] text-text-2">Ask a yes-or-no question about something that will be known soon. You seed the pool, people trade, and 1% of every trade goes to you.</p>
+      <header className="panel-glow relative overflow-hidden rounded-3xl border border-border">
+        <div className="grid items-center lg:grid-cols-[1.15fr_1fr]">
+          <div className="relative z-10 p-6 md:p-9">
+            <div className="flex items-center gap-4">
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[linear-gradient(140deg,#3d8bff,#1f4fc2)] text-white shadow-[0_10px_30px_-10px_rgb(47_123_255/0.9)]"><IconPlus size={24} /></span>
+              <h1 className="display whitespace-nowrap text-[32px] md:text-[44px]">Open a market</h1>
             </div>
+            <p className="mt-4 max-w-[52ch] text-[15px] text-text-2 md:text-[16px]">Ask a yes-or-no question about something that will be known soon. You seed the pool, people trade, and 1% of every trade goes to you.</p>
+            <ol className="mt-6 flex flex-wrap items-center gap-2" aria-label="Progress">
+              {steps.map((t, i) => (
+                <li key={t} className="flex items-center gap-2">
+                  <span className={clsx('flex h-9 items-center gap-2 rounded-full px-3 text-[13px] font-semibold ring-1 ring-inset transition-colors',
+                    done[i] ? 'bg-yes/12 text-yes ring-yes/40' : 'bg-elevated/60 text-text-2 ring-border')}>
+                    <span className={clsx('grid h-5 w-5 place-items-center rounded-full text-[11px]', done[i] ? 'bg-yes text-on-yes' : 'bg-border text-text-2')}>{done[i] ? '✓' : i + 1}</span>{t}
+                  </span>
+                  {i < 2 && <span aria-hidden className="hidden h-px w-4 bg-border sm:block" />}
+                </li>
+              ))}
+            </ol>
           </div>
-          <ol className="flex items-center gap-2" aria-label="Progress">
-            {steps.map((t, i) => (
-              <li key={t} className="flex items-center gap-2">
-                <span className={clsx('flex h-9 items-center gap-2 rounded-full px-3 text-[13px] font-semibold ring-1 ring-inset transition-colors',
-                  done[i] ? 'bg-yes/12 text-yes ring-yes/40' : 'bg-elevated/60 text-text-2 ring-border')}>
-                  <span className={clsx('grid h-5 w-5 place-items-center rounded-full text-[11px]', done[i] ? 'bg-yes text-[#03150d]' : 'bg-border text-text-2')}>{done[i] ? '✓' : i + 1}</span>{t}
-                </span>
-                {i < 2 && <span aria-hidden className="hidden h-px w-4 bg-border sm:block" />}
-              </li>
-            ))}
-          </ol>
+          <CreateArt odds={odds} earn={tusd(earn, 0)} volume={exampleVolume} />
         </div>
       </header>
 
@@ -259,5 +260,36 @@ function Choice({ checked, onChange, title, text, icon }: { checked: boolean; on
         <span className="block text-[13px] text-text-2">{text}</span>
       </span>
     </label>
+  )
+}
+
+/** Header art: a market's price line rising, with what the creator earns from it. Uses the form's live odds. */
+function CreateArt({ odds, earn, volume }: { odds: number; earn: string; volume: number }) {
+  return (
+    <div aria-hidden className="relative hidden h-full min-h-[260px] lg:block">
+      <svg viewBox="0 0 480 280" className="absolute inset-0 h-full w-full" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <linearGradient id="ca-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3d7dff" stopOpacity=".35" /><stop offset="1" stopColor="#3d7dff" stopOpacity="0" /></linearGradient>
+          <linearGradient id="ca-line" x1="0" x2="1"><stop offset="0" stopColor="#2563eb" stopOpacity=".3" /><stop offset=".7" stopColor="#5ea2ff" /><stop offset="1" stopColor="#9cdcff" /></linearGradient>
+          <filter id="ca-glow"><feGaussianBlur stdDeviation="3.5" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
+        </defs>
+        {Array.from({ length: 7 }, (_, i) => <line key={i} x1="0" x2="480" y1={20 + i * 40} y2={20 + i * 40} stroke="#6aa3ff" strokeOpacity=".07" />)}
+        {[0.2, 0.3, 0.26, 0.4, 0.36, 0.5, 0.47, 0.6].map((h, i) => <rect key={i} x={40 + i * 52} y={260 - h * 220} width="24" height={h * 220} rx="4" fill="#3d7dff" opacity={0.06 + i * 0.02} />)}
+        <path d="M20 230 L90 205 L150 215 L210 170 L270 180 L330 128 L390 138 L450 80 L450 280 L20 280Z" fill="url(#ca-area)" />
+        <path d="M20 230 L90 205 L150 215 L210 170 L270 180 L330 128 L390 138 L450 80" fill="none" stroke="url(#ca-line)" strokeWidth="4" strokeLinejoin="round" filter="url(#ca-glow)" />
+        <circle cx="450" cy="80" r="6" fill="#e8f2ff" filter="url(#ca-glow)" />
+      </svg>
+      <div className="absolute left-6 top-8 w-[230px] rounded-xl border border-border-hover/80 bg-card/90 p-3.5 backdrop-blur">
+        <p className="text-[11px] font-semibold text-brand">Your market opens at</p>
+        <div className="num mt-1.5 flex gap-3 text-[18px] font-bold"><span className="text-yes">YES {odds}%</span><span className="text-no">NO {100 - odds}%</span></div>
+        <div className="mt-2 flex h-2 overflow-hidden rounded-full">
+          <span className="bg-yes" style={{ width: `${odds}%` }} /><span className="flex-1 bg-no" />
+        </div>
+      </div>
+      <div className="absolute bottom-8 right-6 rounded-xl border border-gold/40 bg-card/90 px-3.5 py-2.5 backdrop-blur">
+        <p className="text-[11px] text-text-2">At {volume.toLocaleString()} tUSD traded you earn</p>
+        <p className="num text-[20px] font-bold text-gold">{earn} tUSD</p>
+      </div>
+    </div>
   )
 }
