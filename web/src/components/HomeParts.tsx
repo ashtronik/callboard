@@ -230,7 +230,12 @@ export function PortfolioSnapshot({ rows }: { rows: PositionRow[] | null }) {
 }
 
 export function TopPosition({ rows }: { rows: PositionRow[] | null }) {
-  const top = (rows ?? []).filter((r) => !r.m.resolution || r.m.resolution.tag === 'Pending').sort((a, b) => Number(valueOf(b) - valueOf(a)))[0]
+  const { now } = useApp()
+  const isOpen = (r: PositionRow) => r.m.status.tag === 'Open' && Number(r.m.close_time) * 1000 > now
+  // Biggest open position first (it can be sold); otherwise the biggest one still waiting for its result.
+  const top = (rows ?? []).filter((r) => !r.m.resolution || r.m.resolution.tag === 'Pending')
+    .sort((a, b) => Number(isOpen(b)) - Number(isOpen(a)) || Number(valueOf(b) - valueOf(a)))[0]
+  const canSell = top ? isOpen(top) : false
   if (!top) {
     return (
       <div className="flex flex-col justify-center rounded-2xl border border-dashed border-border-hover bg-surface/60 p-5">
@@ -262,7 +267,11 @@ export function TopPosition({ rows }: { rows: PositionRow[] | null }) {
           <p className="num text-[20px] font-bold leading-tight">{tusd(v)} <span className="text-[12px] font-medium text-text-2">tUSD</span></p>
           {top.paid > 0n && <p className={clsx('num mt-1 inline-flex rounded-md px-1.5 py-0.5 text-[12px] font-bold ring-1 ring-inset', pl >= 0n ? 'bg-yes/15 text-yes ring-yes/50' : 'bg-no/15 text-no ring-no/50')}>{pl >= 0n ? '▲ +' : '▼ −'}{tusd(pl < 0n ? -pl : pl)}</p>}
         </div>
-        <Link to={`/m/${top.m.id}`} className={clsx('rounded-xl px-5 py-2.5 text-[14px] font-bold transition-[filter] hover:brightness-110', yes ? 'bg-yes text-on-yes shadow-[0_8px_22px_-10px_rgb(24_236_117/0.9)]' : 'bg-no text-on-no shadow-[0_8px_22px_-10px_rgb(255_46_72/0.9)]')}>Sell</Link>
+        {canSell ? (
+          <Link to={`/m/${top.m.id}?sell=${yes ? 'yes' : 'no'}`} className={clsx('rounded-xl px-5 py-2.5 text-[14px] font-bold transition-[filter] hover:brightness-110', yes ? 'bg-yes text-on-yes shadow-[0_8px_22px_-10px_rgb(24_236_117/0.9)]' : 'bg-no text-on-no shadow-[0_8px_22px_-10px_rgb(255_46_72/0.9)]')}>Sell</Link>
+        ) : (
+          <Link to={`/m/${top.m.id}`} className="rounded-xl px-4 py-2.5 text-[13px] font-semibold text-text-2 ring-1 ring-inset ring-border hover:text-text">Trading closed</Link>
+        )}
       </div>
     </div>
   )

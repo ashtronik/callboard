@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -26,10 +27,11 @@ export function QuickTrade({ pick, onClose }: { pick: Pick | null; onClose: () =
     return () => window.removeEventListener('keydown', onKey)
   }, [pick, onClose])
 
-  return (
+  // Portal to <body>: a transformed ancestor (page-in animation) would otherwise pin this "fixed" layer to the page, off screen.
+  return createPortal(
     <AnimatePresence>
       {pick && (
-        <motion.div key="qt" className="fixed inset-0 z-50 flex items-end justify-center bg-text/40 md:items-center"
+        <motion.div key="qt" className="fixed inset-0 z-50 flex items-end justify-center bg-[#050912]/75 backdrop-blur-sm md:items-center"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
           <motion.div role="dialog" aria-modal="true" aria-label={pick.title}
             className="w-full max-w-md rounded-t-2xl border border-border bg-card p-5 shadow-2xl md:rounded-2xl"
@@ -49,6 +51,7 @@ export function QuickTrade({ pick, onClose }: { pick: Pick | null; onClose: () =
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   )
 }

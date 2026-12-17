@@ -16,7 +16,7 @@ function crestOf(m: Market) {
 }
 
 export function Portfolio() {
-  const { address, markets, balance, openSignIn, run, busy } = useApp()
+  const { address, markets, balance, openSignIn, run, busy, now } = useApp()
   const all = useRecentTrades(markets)
   const rows = usePositions(address, markets, all)
   const [stats, setStats] = useState<{ markets: number; earned: bigint; claimable: bigint } | null>(null)
@@ -113,7 +113,13 @@ export function Portfolio() {
                     <div><dt className="text-text-2">If right</dt><dd className="num font-semibold">{o ? '—' : tusd(r.yes > r.no ? r.yes : r.no)}</dd></div>
                     <div className="flex items-end justify-between gap-2">
                       <div><dt className="text-text-2">P/L</dt><dd className={`num font-semibold ${pl >= 0n ? 'text-yes' : 'text-no'}`}>{signed(pl)}</dd></div>
-                      <Link to={`/m/${r.m.id}`} className="shrink-0 rounded-md bg-brand-strong px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-brand-hover">{o ? 'Redeem' : 'Sell / trade'}</Link>
+                      {o ? (
+                        <Link to={`/m/${r.m.id}`} className="shrink-0 rounded-md bg-brand-strong px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-brand-hover">Redeem</Link>
+                      ) : r.m.status.tag === 'Open' && Number(r.m.close_time) * 1000 > now ? (
+                        <Link to={`/m/${r.m.id}?sell=${r.yes >= r.no ? 'yes' : 'no'}`} className="shrink-0 rounded-md bg-brand-strong px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-brand-hover">Sell</Link>
+                      ) : (
+                        <Link to={`/m/${r.m.id}`} className="shrink-0 rounded-md px-3 py-1.5 text-[12px] font-semibold text-text-2 ring-1 ring-inset ring-border hover:text-text">Awaiting result</Link>
+                      )}
                     </div>
                   </dl>
                 </li>

@@ -9,9 +9,14 @@ export function ShareButton({ title, path, className }: { title: string; path: s
     if (navigator.share) {
       try { await navigator.share({ title, text: `${title} Make your call on Callboard.`, url }); return } catch { /* cancelled: fall back to copy */ }
     }
-    await navigator.clipboard.writeText(url)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      // Clipboard blocked (permissions or insecure context): let the person copy it by hand.
+      window.prompt('Copy this link:', url)
+    }
   }
   return (
     <button type="button" onClick={share} className={clsx('rounded-full px-3 py-1.5 text-sm font-semibold', className)}>

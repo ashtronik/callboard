@@ -80,7 +80,7 @@ export function EstimatePanel({ m }: { m: Market }) {
             {shown.map((s) => (
               <div key={s.label} className="grid gap-x-4 sm:grid-cols-[200px_1fr]">
                 <dt className="text-text-2">{s.label}</dt>
-                <dd className="num">{s.value}</dd>
+                <dd className="num min-w-0 break-words">{s.value}</dd>
               </div>
             ))}
           </dl>

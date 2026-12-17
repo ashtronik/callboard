@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import clsx from 'clsx'
@@ -276,6 +276,7 @@ export function MarketPage() {
   const [position, setPosition] = useState<Position>({ yes: 0n, no: 0n })
   const [err, setErr] = useState<string | null>(null)
   const [sellReq, setSellReq] = useState<{ yes: boolean; n: number } | null>(null)
+  const [params, setParams] = useSearchParams()
   const wide = useWide()
 
   const loadMarket = useCallback(async () => {
@@ -320,6 +321,16 @@ export function MarketPage() {
     return () => clearInterval(t)
   }, [loadHistory])
 
+  // "Sell" links from other pages (/m/:id?sell=yes|no) open the sell form once the position has loaded.
+  const sellParam = params.get('sell')
+  const sellSideHeld = sellParam === 'yes' ? position.yes > 0n : sellParam === 'no' ? position.no > 0n : false
+  useEffect(() => {
+    if (!sellSideHeld) return
+    setSellReq({ yes: sellParam === 'yes', n: Date.now() })
+    setParams((p) => { p.delete('sell'); return p }, { replace: true })
+    requestAnimationFrame(() => [...document.querySelectorAll<HTMLElement>('[data-trade-panel]')].find((e) => e.offsetParent)?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sellSideHeld])
   if (err) return <p className="mx-auto max-w-[1200px] md:px-6 px-4 py-10 text-no">{err} <Link className="underline" to="/">Back to markets</Link></p>
   if (!m) return <div className="mx-auto max-w-[1200px] md:px-6 px-4 py-10"><div className="h-64 animate-pulse rounded-xl border border-border bg-card" /></div>
 
@@ -330,7 +341,7 @@ export function MarketPage() {
     ;[...document.querySelectorAll<HTMLElement>('[data-trade-panel]')].find((e) => e.offsetParent)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
   return (
-    <div className="mx-auto grid max-w-[1200px] md:px-6 gap-6 px-4 py-6 lg:grid-cols-[1fr_340px]">
+    <div className="mx-auto grid max-w-[1200px] grid-cols-[minmax(0,1fr)] gap-6 px-4 py-6 md:px-6 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="space-y-6">
         {m.group && <MatchHeader m={m} />}
         <div>

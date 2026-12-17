@@ -18,7 +18,7 @@ function defaultClose() {
 }
 
 export function Create() {
-  const { run, busy, balance } = useApp()
+  const { run, busy, balance, now } = useApp()
   const nav = useNavigate()
   const [question, setQuestion] = useState('')
   const [category, setCategory] = useState<string>('Sports')
@@ -68,7 +68,7 @@ export function Create() {
   const hint = 'mt-1.5 block text-[12px] font-normal text-text-2'
   const earn = BigInt(exampleVolume) * 10_000_000n / 100n
   const done = [
-    question.trim().length >= 8 && new Date(close).getTime() > Date.now() + 600_000,
+    question.trim().length >= 8 && new Date(close).getTime() > now + 600_000,
     type === 'price' ? Number(strike) > 0 : rules.trim().length >= 20,
     seedUnits >= 100n * 10_000_000n,
   ]
@@ -99,7 +99,7 @@ export function Create() {
         </div>
       </header>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_360px]">
+      <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
       <form onSubmit={submit} noValidate className="space-y-5">
         <Section n={1} title="Your question" done={done[0]}>
           <label className={label}>Question
