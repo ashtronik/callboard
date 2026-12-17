@@ -75,7 +75,10 @@ async function fetchMarketsFromChain(): Promise<Market[]> {
 }
 
 export async function fetchMarket(id: bigint): Promise<Market> {
-  return (await callboard().get_market({ id })).result
+  const r = (await callboard().get_market({ id })).result as Market | { error: unknown }
+  // A missing market comes back as an error value rather than a throw.
+  if (!r || 'error' in r || typeof (r as Market).id !== 'bigint') throw new Error(`Market ${id} not found`)
+  return r as Market
 }
 
 export function priceYesBps(m: Market): number {

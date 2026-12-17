@@ -1,71 +1,38 @@
+import { displayQuestion } from '../lib/groups'
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import clsx from 'clsx'
 import { useApp } from '../state'
-import { outcomeOf, priceYesBps, type Market } from '../lib/chain'
-import { compact, timeLeft } from '../lib/format'
+import { outcomeOf, type Market } from '../lib/chain'
+import { compact } from '../lib/format'
 import { CATEGORIES, categoryOf } from '../lib/categories'
-import { crestFor, groupEvents, outcomeKind } from '../lib/groups'
+import { groupEvents } from '../lib/groups'
 import { MarketCard } from '../components/MarketCard'
 import { MatchCard } from '../components/MatchCard'
 import { LiveTrades } from '../components/LiveTrades'
 import { QuickTrade, type Pick } from '../components/QuickTrade'
-import { Container, SectionHeader, Stat, buttonPrimary, buttonSecondary, chip, chipCount, inputBase } from '../components/ui'
+import { HeroArt, MiniLeaderboard, PortfolioSnapshot, SectionTitle, TopPosition, TrendCard, flame, seeAll } from '../components/HomeParts'
+import { IconArrowRight } from '../components/icons'
+import { ScrollRow } from '../components/ScrollRow'
+import { usePositions, useRecentTrades } from '../lib/recent'
+import { Container, SectionHeader, buttonPrimary, buttonSecondary, chip, chipCount, inputBase } from '../components/ui'
 
 type Sort = 'trending' | 'closing' | 'new'
 
-function crestOfMarket(m: Market) {
-  if (!m.group) return ''
-  const [, , home, away] = m.group.split('|')
-  const k = outcomeKind(m)
-  return k === 'home' ? crestFor(home) : k === 'away' ? crestFor(away) : ''
-}
-
-/** Both sides of a binary market, side by side: what YES and NO cost now. */
-function YesNo({ m }: { m: Market }) {
-  const p = Math.round(priceYesBps(m) / 100)
-  return (
-    <span className="grid shrink-0 grid-cols-2 gap-1.5 text-center" aria-label={`Yes ${p}%, No ${100 - p}%`}>
-      <span className="w-[58px] rounded-md bg-yes-soft px-1.5 py-1"><span className="block text-[10px] font-semibold text-yes">YES</span><span className="num block text-[15px] font-bold leading-tight">{p}%</span></span>
-      <span className="w-[58px] rounded-md bg-no-soft px-1.5 py-1"><span className="block text-[10px] font-semibold text-no">NO</span><span className="num block text-[15px] font-bold leading-tight">{100 - p}%</span></span>
-    </span>
-  )
-}
-
-/** The live board: the most-traded open call per category. */
-function Board({ markets }: { markets: Market[] }) {
-  const { now } = useApp()
-  return (
-    <section aria-label="Live board" className="rounded-xl border border-border bg-surface">
-      <div className="flex items-center justify-between border-b border-border px-4 py-3">
-        <h2 className="text-[14px] font-semibold">Live board</h2>
-        <span className="flex items-center gap-1.5 text-[12px] text-text-2"><span className="h-1.5 w-1.5 rounded-full bg-yes-bar" />Most traded now · Stellar testnet</span>
-      </div>
-      <ul className="divide-y divide-border">
-        {markets.map((m) => {
-          const crest = crestOfMarket(m)
-          return (
-            <li key={String(m.id)}>
-              <Link to={`/m/${m.id}`} className="grid grid-cols-[1fr_auto] items-center gap-4 px-4 py-3 transition-colors hover:bg-bg">
-                <span className="min-w-0">
-                  <span className="mb-0.5 flex items-center gap-1.5 text-[12px] text-text-2">
-                    {crest && <img src={crest} alt="" className="h-3.5 w-3.5 object-contain" />}
-                    <span>{categoryOf(m)}</span><span aria-hidden>·</span><span>{timeLeft(m.close_time, now)}</span>
-                  </span>
-                  <span className="line-clamp-2 text-[14px] font-semibold leading-snug">{m.question}</span>
-                </span>
-                <YesNo m={m} />
-              </Link>
-            </li>
-          )
-        })}
-      </ul>
-    </section>
-  )
+/**
+ * Markets whose price can be trusted on the front page: ones that opened at a
+ * model estimate (snapshot on chain), hand-researched curated markets, and
+ * user-created markets. Auto-generated match and price markets from before
+ * the estimate engine opened at a fixed rule, so they are not featured.
+ */
+function trustedOdds(m: Market) {
+  if (m.rules.includes('[callboard-estimate]')) return true
+  return !(m.group || m.kind.tag === 'Price')
 }
 
 function pickBoard(open: Market[]): Market[] {
-  const byVol = [...open].sort((a, b) => Number(b.volume - a.volume) || Number(a.close_time - b.close_time))
+  const est = (m: Market) => (m.rules.includes('[callboard-estimate]') ? 1 : 0)
+  const byVol = open.filter(trustedOdds).sort((a, b) => est(b) - est(a) || Number(b.volume - a.volume) || Number(a.close_time - b.close_time))
   const seen = new Set<string>()
   const first: Market[] = []
   for (const m of byVol) {
@@ -76,7 +43,7 @@ function pickBoard(open: Market[]): Market[] {
 }
 
 export function Home() {
-  const { markets, marketsError, now } = useApp()
+  const { markets, marketsError, now, address } = useApp()
   const [params, setParams] = useSearchParams()
   const cat = params.get('c') ?? 'All'
   const q = params.get('q') ?? ''
@@ -102,10 +69,10 @@ export function Home() {
     if (cat !== 'All') xs = xs.filter((m) => categoryOf(m) === cat)
     if (q.trim()) {
       const needle = q.trim().toLowerCase()
-      xs = (markets ?? []).filter((m) => m.question.toLowerCase().includes(needle) && (cat === 'All' || categoryOf(m) === cat))
+      xs = (markets ?? []).filter((m) => (m.question + ' ' + displayQuestion(m)).toLowerCase().includes(needle) && (cat === 'All' || categoryOf(m) === cat))
     }
     const sorted = [...xs]
-    if (sort === 'trending') sorted.sort((a, b) => Number(b.volume - a.volume) || Number(a.close_time - b.close_time))
+    if (sort === 'trending') sorted.sort((a, b) => Number(trustedOdds(b)) - Number(trustedOdds(a)) || Number(b.volume - a.volume) || Number(a.close_time - b.close_time))
     if (sort === 'closing') sorted.sort((a, b) => Number(a.close_time - b.close_time))
     if (sort === 'new') sorted.sort((a, b) => Number(b.id - a.id))
     return [...sorted.filter(isOpen), ...sorted.filter((m) => !isOpen(m))]
@@ -113,50 +80,74 @@ export function Home() {
 
   const totalVolume = (markets ?? []).reduce((s, m) => s + m.volume, 0n)
   const creatorFees = (markets ?? []).reduce((s, m) => s + m.creator_fees, 0n)
-  const onPickMarket = (m: Market, yes: boolean) => setPick({ m, yes, title: m.question })
+  const onPickMarket = (m: Market, yes: boolean) => setPick({ m, yes, title: displayQuestion(m) })
+  const recent = useRecentTrades(markets)
+  const rows = usePositions(address, markets, recent)
 
   return (
     <div className="page-in">
-      <Container className="grid gap-8 pb-10 pt-10 md:pt-14 lg:grid-cols-[1.05fr_1fr] lg:gap-12">
-        <section className="flex flex-col justify-between gap-10">
-          <div>
-            <h1 className="display text-[34px] md:text-[42px]">Call it before it happens.</h1>
-            <p className="mt-4 max-w-[52ch] text-[15px] text-text-2 md:text-[16px]">
-              Trade on politics, sports, crypto, AI and more with live probabilities on Stellar. Open a market and earn 1% of every trade on it.
-            </p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <a href="#markets" className={buttonPrimary}>Explore markets</a>
-              <Link to="/create" className={buttonSecondary}>Open a market</Link>
+      <Container className="pt-6 md:pt-8">
+        <section className="panel-glow relative overflow-hidden rounded-3xl border border-border">
+          <div className="grid items-center gap-2 lg:grid-cols-[1.05fr_1fr]">
+            <div className="relative z-10 p-6 md:p-10">
+              <span className="inline-flex items-center gap-2 rounded-full border border-brand/40 bg-brand-soft/70 px-3 py-1 text-[12px] font-semibold text-brand">
+                <span className="h-1.5 w-1.5 rounded-full bg-brand" />Prediction market · Stellar testnet
+              </span>
+              <h1 className="display mt-4 text-[40px] leading-[1.02] md:text-[58px]">Call it <span className="text-accent">before</span><br />it happens.</h1>
+              <p className="mt-4 max-w-[46ch] text-[15px] text-text-2 md:text-[17px]">
+                Trade sports, crypto, politics and AI. Every market opens at an evidence-based estimate, then your trades set the price.
+              </p>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <a href="#markets" className={clsx(buttonPrimary, 'gap-2 px-5 py-3 shadow-[0_10px_30px_-10px_rgb(47_111_232/0.9)]')}>Explore markets <IconArrowRight size={16} /></a>
+                <Link to="/create" className={clsx(buttonSecondary, 'px-5 py-3')}>Open a market · earn 1%</Link>
+              </div>
+              <dl className="mt-8 grid max-w-[460px] grid-cols-3 gap-4">
+                {[[markets?.length ?? '…', 'Markets'], [compact(totalVolume), 'tUSD traded'], [compact(creatorFees), 'Paid to creators']].map(([v, l]) => (
+                  <div key={String(l)}><dd className="num text-[22px] font-bold leading-none md:text-[26px]">{v}</dd><dt className="mt-1.5 text-[12px] text-text-2">{l}</dt></div>
+                ))}
+              </dl>
             </div>
-          </div>
-          <div className="grid grid-cols-3 gap-6 border-t border-border pt-6">
-            <Stat value={markets?.length ?? '…'} label="Markets" />
-            <Stat value={compact(totalVolume)} label="tUSD traded" />
-            <Stat value={compact(creatorFees)} label="Paid to creators" />
+            <HeroArt featured={board[0] ?? null} />
           </div>
         </section>
-        {markets === null ? <div className="h-[372px] animate-pulse rounded-xl bg-surface" /> : board.length > 0 && <Board markets={board} />}
+
+        {board.length > 0 && (
+          <section aria-label="Trending markets" className="mt-10">
+            <SectionTitle icon={flame} title="Trending markets" action={seeAll('#markets', 'See all markets')} />
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {board.slice(0, 4).map((m) => <TrendCard key={String(m.id)} m={m} trades={recent} />)}
+            </div>
+          </section>
+        )}
+        {markets === null && <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="h-52 animate-pulse rounded-2xl bg-surface" />)}</div>}
+
+        <section aria-label="Your account" className="mt-6 grid gap-3 pb-10 lg:grid-cols-3">
+          <PortfolioSnapshot rows={rows} />
+          <TopPosition rows={rows} />
+          <MiniLeaderboard trades={recent} />
+        </section>
       </Container>
 
-      <div id="markets" className="z-30 border-y border-border bg-bg/95 backdrop-blur md:sticky md:top-14">
+      <div id="markets" aria-hidden className="h-0 scroll-mt-28 md:scroll-mt-16" />
+      <div className="z-30 border-y border-border bg-bg/95 backdrop-blur md:sticky md:top-14">
         <Container className="flex flex-col gap-2.5 py-2.5 xl:flex-row xl:items-center">
-          <div className="no-scrollbar -mx-4 flex min-w-0 gap-1.5 overflow-x-auto px-4 xl:mx-0 xl:flex-1 xl:px-0" role="tablist" aria-label="Categories">
+          <ScrollRow label="Categories" className="xl:flex-1">
             {['All', ...CATEGORIES].map((c) => (
               <button key={c} role="tab" aria-selected={cat === c} onClick={() => setCat(c)} className={chip(cat === c)}>
                 {c}
                 {c !== 'All' && counts[c] ? <span className={chipCount(cat === c)}>{counts[c]}</span> : null}
               </button>
             ))}
-          </div>
+          </ScrollRow>
           <div className="flex gap-2 xl:ml-auto">
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search markets" aria-label="Search markets"
               className={clsx(inputBase, 'h-8 py-0 text-[13px] sm:max-w-72 xl:w-52')} />
-            <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort"
-              className="h-8 rounded-lg border border-border bg-surface px-2 text-[13px] text-text">
-              <option value="trending">Most traded</option>
-              <option value="closing">Closing soon</option>
-              <option value="new">Newest</option>
-            </select>
+            <div role="radiogroup" aria-label="Sort" className="inline-grid shrink-0 grid-cols-3 gap-0.5 rounded-lg border border-border bg-surface p-0.5">
+              {([['trending', 'Most traded'], ['closing', 'Closing soon'], ['new', 'Newest']] as const).map(([k, l]) => (
+                <button key={k} type="button" role="radio" aria-checked={sort === k} onClick={() => setSort(k)}
+                  className={clsx('h-8 cursor-pointer whitespace-nowrap rounded-md px-2.5 text-[12.5px] font-semibold transition-colors', sort === k ? 'bg-brand-strong text-white' : 'text-text-2 hover:text-text')}>{l}</button>
+              ))}
+            </div>
           </div>
         </Container>
       </div>

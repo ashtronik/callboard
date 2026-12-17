@@ -1,3 +1,4 @@
+import { tradesChanged } from './lib/recent'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { createWallet, loadWallet, type Wallet } from './lib/wallet'
@@ -205,13 +206,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [toast])
 
   const startGuest = useCallback(async () => {
-    setBusy('Creating a guest wallet')
+    setBusy('Setting up your test wallet (step 1 of 2)')
     try {
       const w = guest ?? (await createWallet())
       setGuest(w)
       setTradingWith('guest')
       setSignInOpen(false)
       if ((await balanceOf(w.publicKey).catch(() => 0n)) === 0n) {
+        setBusy('Adding 1,000 tUSD to your wallet (step 2 of 2)')
         await perform({ kind: 'guest', address: w.publicKey, local: w }, 'faucet', {})
         toast({ kind: 'ok', text: 'Guest wallet ready with 1,000 tUSD. It lives in this browser only.' })
       }
@@ -284,6 +286,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // Read the traded market straight from the chain so every page shows the new price now.
       const id = (args as { id?: bigint }).id
       if (typeof id === 'bigint') fetchMarket(id).then(upsertMarket).catch(() => {})
+      tradesChanged(typeof id === 'bigint' ? id : undefined)
       refresh()
       refreshBalance()
       // The edge cache can serve the pre-trade list for up to 10 s; refresh again after it expires.
@@ -322,7 +325,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         <AnimatePresence>
           {busy && (
             <motion.div key="busy" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-              className="pointer-events-auto rounded-lg border border-border bg-surface px-4 py-3 text-sm text-text shadow-lg">
+              role="status" className="pointer-events-auto flex items-center gap-3 rounded-xl border border-border-hover bg-surface px-4 py-3 text-sm text-text shadow-lg">
+              <span aria-hidden className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-brand/25 border-t-brand" />
               {busy}…
             </motion.div>
           )}

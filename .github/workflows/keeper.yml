@@ -17,7 +17,15 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
+      # Bookmaker odds snapshots: reused for 12 h per league to save API quota,
+      # and kept as dated history.
+      - uses: actions/cache@v4
+        with:
+          path: keeper/.cache
+          key: odds-${{ github.run_id }}
+          restore-keys: odds-
       - run: node keeper.mjs
         env:
           KEEPER_SECRET: ${{ secrets.KEEPER_SECRET }}
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
           MAX_NEW: "40"

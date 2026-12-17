@@ -42,3 +42,9 @@ export function dateTime(sec: bigint | number): string {
     month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short',
   })
 }
+
+/** Rules text without the opening-estimate snapshot the keeper appends on chain. */
+export function humanRules(rules: string): string {
+  const i = rules.indexOf('\n\n[callboard-estimate]')
+  return i < 0 ? rules : rules.slice(0, i)
+}

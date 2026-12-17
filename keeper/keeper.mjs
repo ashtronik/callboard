@@ -6,10 +6,16 @@
 // Every action is an ordinary contract call; the keeper has no special powers
 // except that, on testnet, its key is also the tUSD admin used to mint seed liquidity.
 //
-// Env: KEEPER_SECRET (testnet secret key). Optional: DRY_RUN=1.
-import { readFileSync } from 'node:fs'
+// Opening odds come from Callboard's estimate engine (../estimate): football
+// Elo + Poisson (+ bookmaker consensus when ODDS_API_KEY is set), price
+// markets from a lognormal volatility model. The opening snapshot is written
+// into each market's rules on chain.
+//
+// Env: KEEPER_SECRET (testnet secret key). Optional: DRY_RUN=1, ODDS_API_KEY.
+import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { Keypair, contract } from '@stellar/stellar-sdk'
-import { LEAGUES, crests, fixtures, marketsFor, matchGroup, resultFor } from './sports.mjs'
+import { LEAGUES, crests, fixtures, marketsFor, matchGroup, outcomeOf, previousSlug, resultFor } from './sports.mjs'
+import { annualVol, dailyCloses, embedEstimate, fetchLeagueOdds, matchEstimate, priceEstimate } from '../estimate/index.mjs'
 import { roundStrike } from './strikes.mjs'
 
 const dep = JSON.parse(readFileSync(new URL('../deployments/testnet.json', import.meta.url)))
@@ -86,6 +92,22 @@ async function latestPrice(feed) {
 
 const fmtUsd = (v) => v.toLocaleString('en-US', { maximumFractionDigits: v < 1 ? 4 : 0 })
 
+const volCache = new Map()
+/** Opening estimate for "feed above strike at close", or null if no history. */
+async function priceEst(feed, spot, strike, close) {
+  try {
+    if (!volCache.has(feed)) {
+      const h = await dailyCloses(feed)
+      volCache.set(feed, { vol: annualVol(h.closes), source: h.source })
+    }
+    const { vol, source } = volCache.get(feed)
+    return priceEstimate({ asset: feed, strike, closeTime: close, spot, vol, spotSource: 'Reflector oracle', volSource: source })
+  } catch (e) {
+    log('no volatility for', feed, e.message, '- not opening at a made-up price')
+    return null
+  }
+}
+
 async function publishCurated(markets) {
   const existing = new Set(markets.map((m) => m.question))
   for (const c of curated) {
@@ -114,17 +136,19 @@ async function dailyPriceMarkets(markets) {
     while (d.getTime() / 1000 < now() + 12 * 3600) d.setUTCDate(d.getUTCDate() + 1)
     const close = Math.floor(d.getTime() / 1000)
     const day = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+    const est = await priceEst(feed, px, strike, close)
+    if (!est) continue
     await ensureSeedBalance(PRICE_SEED * UNIT)
-    await send(`create daily ${feed}`, () => cb.create_market({
+    await send(`create daily ${feed} at ${est.bps.yes} bps`, () => cb.create_market({
       creator: kp.publicKey(),
       question: `${feed} above $${fmtUsd(strike)} on ${day} at 20:00 UTC?`,
       category: 'Crypto',
-      rules: `Resolves YES if the Reflector ${feed}/USD price for ${day} 20:00 UTC is above $${fmtUsd(strike)}, cross-checked with RedStone (refused if they differ by more than 1%). If no fresh price exists within 12 hours of close, the market resolves Invalid.`,
+      rules: embedEstimate(`Resolves YES if the Reflector ${feed}/USD price for ${day} 20:00 UTC is above $${fmtUsd(strike)}, cross-checked with RedStone (refused if they differ by more than 1%). If no fresh price exists within 12 hours of close, the market resolves Invalid.`, est, 'yes'),
       source: 'https://reflector.network',
       group: '', image: '',
       close_time: BigInt(close),
       kind: { tag: 'Price', values: [{ asset: feed, strike: BigInt(Math.round(strike * 1e6)) * (DEC14 / 1_000_000n), above: true }] },
-      seed: PRICE_SEED * UNIT, yes_bps: 5000n,
+      seed: PRICE_SEED * UNIT, yes_bps: BigInt(est.bps.yes),
     }))
   }
 }
@@ -155,12 +179,14 @@ async function yearEndLadders(markets) {
       const question = `${sp.feed} above $${fmtUsd(strike)} on Dec 31 at 20:00 UTC?`
       if (existing.has(question)) continue
       existing.add(question)
-      // Opening odds lean with distance from today's price.
-      const yes = Math.max(1500, Math.min(8500, Math.round(5000 - st * 12000)))
+      // Opening odds: probability of finishing above the strike, from volatility.
+      const est = await priceEst(sp.feed, px, strike, close)
+      if (!est) continue
+      const yes = est.bps.yes
       await ensureSeedBalance(PRICE_SEED * UNIT)
-      await send(`create ladder ${question}`, () => cb.create_market({
+      await send(`create ladder ${question} at ${yes} bps`, () => cb.create_market({
         creator: kp.publicKey(), question, category: sp.category,
-        rules: `Resolves YES if the Reflector ${sp.feed}/USD price for Dec 31, 2026 20:00 UTC is above $${fmtUsd(strike)}, cross-checked with RedStone (refused if they differ by more than 1%). If no fresh price exists within 12 hours of close, the market resolves Invalid.`,
+        rules: embedEstimate(`Resolves YES if the Reflector ${sp.feed}/USD price for Dec 31, 2026 20:00 UTC is above $${fmtUsd(strike)}, cross-checked with RedStone (refused if they differ by more than 1%). If no fresh price exists within 12 hours of close, the market resolves Invalid.`, est, 'yes'),
         source: 'https://reflector.network', group: '', image: '', close_time: BigInt(close),
         kind: { tag: 'Price', values: [{ asset: sp.feed, strike: BigInt(Math.round(strike * 1e6)) * (DEC14 / 1_000_000n), above: true }] },
         seed: PRICE_SEED * UNIT, yes_bps: BigInt(yes),
@@ -193,38 +219,71 @@ async function settleAndFinalize(markets) {
   }
 }
 
-/** Which outcome a match market is about, from its question pattern. */
-function matchOutcome(q) {
-  if (q.includes(' ends in a draw?')) return 'draw'
-  if (q.includes(' win at ')) return 'away'
-  return 'home' // "X win vs Y?" and NBA "X beat the Y?"
+const ODDS_CACHE = new URL('./.cache/', import.meta.url)
+const ODDS_MAX_AGE = 12 * 3600 // at most one Odds API call per league per 12 h
+
+/**
+ * Bookmaker odds for a league: cached snapshot if fresh, else one API call.
+ * Snapshots are kept (latest per league + dated copies) so the opening
+ * evidence can be checked later. Null when there is no key or on failure.
+ */
+async function leagueOdds(short) {
+  const key = process.env.ODDS_API_KEY
+  if (!key) return null
+  mkdirSync(ODDS_CACHE, { recursive: true })
+  const file = new URL(`odds-${short}.json`, ODDS_CACHE)
+  if (existsSync(file)) {
+    const snap = JSON.parse(readFileSync(file))
+    if (now() - snap.fetchedAt < ODDS_MAX_AGE) return snap
+  }
+  try {
+    const snap = await fetchLeagueOdds(short, key)
+    if (!snap) return null
+    writeFileSync(file, JSON.stringify(snap))
+    writeFileSync(new URL(`odds-${short}-${new Date().toISOString().slice(0, 13)}.json`, ODDS_CACHE), JSON.stringify(snap))
+    log(`odds ${short}: ${snap.events.length} events, ${snap.remaining} requests left this month`)
+    return snap
+  } catch (e) {
+    log('odds unavailable', short, e.message, '- using the model alone')
+    return null
+  }
 }
 
 async function sportsMarkets(markets) {
-  const questions = new Set(markets.map((m) => m.question))
+  // One key per match outcome, so new wording never re-opens an old market.
+  const have = new Set(markets.filter((m) => m.group).map((m) => `${m.group}#${outcomeOf(m.question, m.group)}`))
   let created = 0
   const horizon = now() + HORIZON_DAYS * 86400
   // Soonest matches first, across all leagues.
   const queue = []
   for (const league of LEAGUES) {
-    let fx, crestOf
-    try { [fx, crestOf] = await Promise.all([fixtures(league), crests(league)]) } catch (e) { log('feed error', league.slug, e.message); continue }
-    for (const f of fx) if (f.kickoff > now() + 3600 && f.kickoff < horizon) queue.push({ league, f, crestOf })
+    let fx, prev, crestOf
+    try {
+      [fx, prev, crestOf] = await Promise.all([fixtures(league), fixtures(league, previousSlug(league.slug)).catch(() => []), crests(league)])
+    } catch (e) { log('feed error', league.slug, e.message); continue }
+    const data = { current: fx, previous: prev }
+    for (const f of fx) if (f.kickoff > now() + 3600 && f.kickoff < horizon) queue.push({ league, f, crestOf, data })
   }
   queue.sort((a, b) => a.f.kickoff - b.f.kickoff)
-  for (const { league, f, crestOf } of queue) {
+  const odds = new Map()
+  for (const { league, f, crestOf, data } of queue) {
     if (created >= MAX_NEW) break
+    const group = matchGroup(league, f)
+    const outcomes = league.sport === 'basketball' ? ['home'] : ['home', 'draw', 'away']
+    if (outcomes.every((o) => have.has(`${group}#${o}`))) continue
+    if (!odds.has(league.short)) odds.set(league.short, await leagueOdds(league.short))
+    const est = matchEstimate(league, f, data, odds.get(league.short))
+    if (!est) { log('not enough results to estimate', league.short, f.home, 'vs', f.away, '- skipped'); continue }
     // Per-market check, so a match missing one of its markets gets it next run.
-    const ms = marketsFor(league, f, crestOf).filter((m) => !questions.has(m.question))
-    if (!ms.length) continue
+    const ms = marketsFor(league, f, crestOf, est.bps).filter((m) => !have.has(`${group}#${m.outcome}`))
     await ensureSeedBalance(MATCH_SEED * UNIT * BigInt(ms.length))
     for (const m of ms) {
-      const id = await send(`create ${league.short} ${m.question}`, () => cb.create_market({
-        creator: kp.publicKey(), question: m.question, category: 'Sports', rules: m.rules, source: m.source,
+      const id = await send(`create ${league.short} ${m.question} at ${m.yes_bps} bps (${est.method})`, () => cb.create_market({
+        creator: kp.publicKey(), question: m.question, category: 'Sports', rules: embedEstimate(m.rules, est, m.outcome), source: m.source,
         group: m.group, image: m.image, close_time: BigInt(m.close), kind: { tag: 'Event', values: undefined },
         seed: MATCH_SEED * UNIT, yes_bps: BigInt(m.yes_bps),
       }))
-      if (id !== null) questions.add(m.question)
+      if (id !== null) have.add(`${group}#${m.outcome}`)
       if (id !== null || DRY) created++
     }
   }
@@ -246,7 +305,7 @@ async function proposeSportsResults(markets) {
     const entry = byLeague.get(short)
     if (!entry) continue
     const f = entry.fx.find((x) => matchGroup(entry.league, x) === m.group)
-    let outcome = f ? resultFor(matchOutcome(m.question), f) : null
+    let outcome = f ? resultFor(outcomeOf(m.question, m.group), f) : null
     if (!outcome && Number(m.close_time) + 48 * 3600 < now()) outcome = 'Invalid'
     if (!outcome) continue
     await ensureSeedBalance(cfg.bond)

@@ -1,146 +1,722 @@
 [
- {
-  "question": "Will The Odyssey win Best Motion Picture – Drama at the 2027 Golden Globes?",
-  "category": "Culture",
-  "rules": "Resolves YES if The Odyssey is announced as the winner of Best Motion Picture – Drama at the 84th Golden Globes (scheduled for January 10, 2027). Resolves NO if any other nominee wins. If the ceremony or category is postponed past January 31, 2027, the market resolves Invalid. Nominees per the Dec 7, 2026 announcement: All of a Sudden, Club Kid, Fjord, La Bola Negra, The Odyssey, Possible Love.",
-  "source": "https://goldenglobes.com/nominations/2027",
-  "close_time": 1799622000,
-  "seed": 2000,
-  "yes_bps": 3400
- },
- {
-  "question": "Will La Bola Negra win Best Motion Picture – Drama at the 2027 Golden Globes?",
-  "category": "Culture",
-  "rules": "Resolves YES if La Bola Negra is announced as the winner of Best Motion Picture – Drama at the 84th Golden Globes (scheduled for January 10, 2027). Resolves NO if any other nominee wins. If the ceremony or category is postponed past January 31, 2027, the market resolves Invalid. Nominees per the Dec 7, 2026 announcement: All of a Sudden, Club Kid, Fjord, La Bola Negra, The Odyssey, Possible Love.",
-  "source": "https://goldenglobes.com/nominations/2027",
-  "close_time": 1799622000,
-  "seed": 2000,
-  "yes_bps": 2000
- },
- {
-  "question": "Will Club Kid win Best Motion Picture – Drama at the 2027 Golden Globes?",
-  "category": "Culture",
-  "rules": "Resolves YES if Club Kid is announced as the winner of Best Motion Picture – Drama at the 84th Golden Globes (scheduled for January 10, 2027). Resolves NO if any other nominee wins. If the ceremony or category is postponed past January 31, 2027, the market resolves Invalid. Nominees per the Dec 7, 2026 announcement: All of a Sudden, Club Kid, Fjord, La Bola Negra, The Odyssey, Possible Love.",
-  "source": "https://goldenglobes.com/nominations/2027",
-  "close_time": 1799622000,
-  "seed": 2000,
-  "yes_bps": 1300
- },
- {
-  "question": "Will All of a Sudden win Best Motion Picture – Drama at the 2027 Golden Globes?",
-  "category": "Culture",
-  "rules": "Resolves YES if All of a Sudden is announced as the winner of Best Motion Picture – Drama at the 84th Golden Globes (scheduled for January 10, 2027). Resolves NO if any other nominee wins. If the ceremony or category is postponed past January 31, 2027, the market resolves Invalid. Nominees per the Dec 7, 2026 announcement: All of a Sudden, Club Kid, Fjord, La Bola Negra, The Odyssey, Possible Love.",
-  "source": "https://goldenglobes.com/nominations/2027",
-  "close_time": 1799622000,
-  "seed": 2000,
-  "yes_bps": 1100
- },
- {
-  "question": "Will Fjord win Best Motion Picture – Drama at the 2027 Golden Globes?",
-  "category": "Culture",
-  "rules": "Resolves YES if Fjord is announced as the winner of Best Motion Picture – Drama at the 84th Golden Globes (scheduled for January 10, 2027). Resolves NO if any other nominee wins. If the ceremony or category is postponed past January 31, 2027, the market resolves Invalid. Nominees per the Dec 7, 2026 announcement: All of a Sudden, Club Kid, Fjord, La Bola Negra, The Odyssey, Possible Love.",
-  "source": "https://goldenglobes.com/nominations/2027",
-  "close_time": 1799622000,
-  "seed": 2000,
-  "yes_bps": 1100
- },
- {
-  "question": "Will Possible Love win Best Motion Picture – Drama at the 2027 Golden Globes?",
-  "category": "Culture",
-  "rules": "Resolves YES if Possible Love is announced as the winner of Best Motion Picture – Drama at the 84th Golden Globes (scheduled for January 10, 2027). Resolves NO if any other nominee wins. If the ceremony or category is postponed past January 31, 2027, the market resolves Invalid. Nominees per the Dec 7, 2026 announcement: All of a Sudden, Club Kid, Fjord, La Bola Negra, The Odyssey, Possible Love.",
-  "source": "https://goldenglobes.com/nominations/2027",
-  "close_time": 1799622000,
-  "seed": 2000,
-  "yes_bps": 1000
- },
- {
-  "question": "Will Stellar Hacks: Full Orbit have more than 300 builds at the submission deadline?",
-  "category": "Stellar",
-  "rules": "Resolves YES if the Builds count on the Stellar Hacks: Full Orbit DoraHacks page shows more than 300 submissions after the deadline of December 29, 2026 20:00 UTC. It showed 241 on December 16, 2026.",
-  "source": "https://dorahacks.io/hackathon/stellar-hacks-full-orbit/build",
-  "close_time": 1798570800,
-  "seed": 2000,
-  "yes_bps": 5500
- },
- {
-  "question": "Will a Stellar protocol upgrade vote (Protocol 31) happen on mainnet before Feb 1, 2027?",
-  "category": "Tech",
-  "rules": "Resolves YES if validators on Stellar mainnet vote to upgrade to Protocol 31 (the network's protocol version becomes 31) before February 1, 2027 00:00 UTC, as shown on stellar.org/protocol-upgrades or the network itself. Otherwise NO. Mainnet ran Protocol 30 (Bell) as of December 16, 2026.",
-  "source": "https://stellar.org/protocol-upgrades",
-  "close_time": 1801436400,
-  "seed": 2000,
-  "yes_bps": 800
- },
- {
-  "question": "Will Bola Tinubu win Nigeria's 2027 presidential election?",
-  "category": "Politics",
-  "rules": "Resolves YES if INEC declares Bola Tinubu (APC) the winner of the Nigerian presidential election scheduled for January 16, 2027. Resolves NO if INEC declares another candidate the winner. If no winner is declared by March 31, 2027 (including a postponement or a run-off that is not concluded by then), the market resolves Invalid. Candidates per INEC's final list published September 2026.",
-  "source": "https://www.inecnigeria.org",
-  "close_time": 1800079200,
-  "seed": 2000,
-  "yes_bps": 4800
- },
- {
-  "question": "Will Atiku Abubakar win Nigeria's 2027 presidential election?",
-  "category": "Politics",
-  "rules": "Resolves YES if INEC declares Atiku Abubakar (ADC) the winner of the Nigerian presidential election scheduled for January 16, 2027. Resolves NO if INEC declares another candidate the winner. If no winner is declared by March 31, 2027 (including a postponement or a run-off that is not concluded by then), the market resolves Invalid. Candidates per INEC's final list published September 2026.",
-  "source": "https://www.inecnigeria.org",
-  "close_time": 1800079200,
-  "seed": 2000,
-  "yes_bps": 2200
- },
- {
-  "question": "Will Peter Obi win Nigeria's 2027 presidential election?",
-  "category": "Politics",
-  "rules": "Resolves YES if INEC declares Peter Obi (NDC) the winner of the Nigerian presidential election scheduled for January 16, 2027. Resolves NO if INEC declares another candidate the winner. If no winner is declared by March 31, 2027 (including a postponement or a run-off that is not concluded by then), the market resolves Invalid. Candidates per INEC's final list published September 2026.",
-  "source": "https://www.inecnigeria.org",
-  "close_time": 1800079200,
-  "seed": 2000,
-  "yes_bps": 2600
- },
- {
-  "question": "Will Nigeria's presidential election be held on January 16, 2027 as scheduled?",
-  "category": "Politics",
-  "rules": "Resolves YES if voting in the Nigerian presidential election takes place nationwide on January 16, 2027, as set in INEC's revised timetable. Resolves NO if INEC postpones the presidential vote to a later date before or on that day. Localized supplementary polls do not count as a postponement.",
-  "source": "https://www.inecnigeria.org",
-  "close_time": 1800036000,
-  "seed": 2000,
-  "yes_bps": 8000
- },
- {
-  "question": "Will Jensen Huang deliver the NVIDIA GTC 2027 keynote on March 15, 2027?",
-  "category": "AI",
-  "rules": "Resolves YES if Jensen Huang delivers the main keynote of NVIDIA GTC 2027 in San Jose on March 15, 2027 (in person or live remotely), as shown on NVIDIA's GTC site or newsroom. Resolves NO if someone else delivers it or it does not take place that day.",
-  "source": "https://www.nvidia.com/gtc/",
-  "close_time": 1805122800,
-  "seed": 2000,
-  "yes_bps": 9000
- },
- {
-  "question": "Will NVIDIA name a new GPU architecture at the GTC 2027 keynote?",
-  "category": "AI",
-  "rules": "Resolves YES if, during the NVIDIA GTC 2027 keynote on March 15, 2027, NVIDIA publicly names a GPU architecture that it had not publicly named before that day. Resolves NO otherwise. Product refreshes of already-named architectures do not count. Source: NVIDIA newsroom and the keynote recording.",
-  "source": "https://nvidianews.nvidia.com",
-  "close_time": 1805122800,
-  "seed": 2000,
-  "yes_bps": 4500
- },
- {
-  "question": "Will NVIDIA be the world's most valuable public company on Dec 31, 2026?",
-  "category": "Business",
-  "rules": "Resolves YES if NVIDIA has the largest market capitalization of any publicly listed company at the close of US trading on December 31, 2026, per companiesmarketcap.com (ranking at 23:59 UTC that day). Resolves NO if another company ranks first.",
-  "source": "https://companiesmarketcap.com",
-  "close_time": 1798725600,
-  "seed": 2000,
-  "yes_bps": 5500
- },
- {
-  "question": "Will South Sudan hold national elections by February 28, 2027?",
-  "category": "World",
-  "rules": "Resolves YES if voting in South Sudan's first national general election takes place on or before February 28, 2027, as reported by South Sudan's National Elections Commission or major international media. Resolves NO if voting has not taken place by then.",
-  "source": "https://en.wikipedia.org/wiki/2027_national_electoral_calendar",
-  "close_time": 1802217600,
-  "seed": 2000,
-  "yes_bps": 3500
- }
+  {
+    "question": "Will The Odyssey win Best Motion Picture – Drama at the 2027 Golden Globes?",
+    "category": "Culture",
+    "rules": "Resolves YES if The Odyssey is announced as the winner of Best Motion Picture – Drama at the 84th Golden Globes (scheduled for January 10, 2027). Resolves NO if any other nominee wins. If the ceremony or category is postponed past January 31, 2027, the market resolves Invalid. Nominees per the Dec 7, 2026 announcement: All of a Sudden, Club Kid, Fjord, La Bola Negra, The Odyssey, Possible Love.",
+    "source": "https://goldenglobes.com/nominations/2027",
+    "close_time": 1799622000,
+    "seed": 2000,
+    "yes_bps": 3400,
+    "evidence": {
+      "estimate": 0.28,
+      "checked": "2026-12-17",
+      "signals": [
+        {
+          "label": "Bookmaker",
+          "value": "bet365 lists La bola negra as favourite at 8/13 (about 62% before margin), The Odyssey second (Dec 10)"
+        },
+        {
+          "label": "Prediction market",
+          "value": "Kalshi reports La bola negra overtook The Odyssey after nominations; The Odyssey had been about 35%"
+        },
+        {
+          "label": "Nominations",
+          "value": "The Odyssey led the overall nominations count"
+        },
+        {
+          "label": "This nominee",
+          "value": "The Odyssey: second favourite in both sources"
+        }
+      ],
+      "sources": [
+        {
+          "name": "bet365 news: Golden Globes odds (Dec 10, 2026)",
+          "url": "https://news.bet365.com/en-gb/article/golden-globes-odds-the-odyssey-second-favourite-for-best-picture/2026121015254003963"
+        },
+        {
+          "name": "Kalshi news: La bola negra overtakes The Odyssey",
+          "url": "https://news.kalshi.com/p/golden-globes-odds-la-bola-negra-overtakes-the-odyssey-best-drama-favorite"
+        },
+        {
+          "name": "GPB/NPR: 2027 Golden Globe nominations (Dec 7, 2026)",
+          "url": "https://www.gpb.org/news/2026/12/07/2027-golden-globe-nominations-the-full-list"
+        },
+        {
+          "name": "Korea Times: The Odyssey dominates nominations (Dec 8, 2026)",
+          "url": "https://www.koreatimes.co.kr/world/20261208/the-odyssey-dominates-golden-globes-nominations-digger-rebounds-and-beef-leads-in-tv"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Will La Bola Negra win Best Motion Picture – Drama at the 2027 Golden Globes?",
+    "category": "Culture",
+    "rules": "Resolves YES if La Bola Negra is announced as the winner of Best Motion Picture – Drama at the 84th Golden Globes (scheduled for January 10, 2027). Resolves NO if any other nominee wins. If the ceremony or category is postponed past January 31, 2027, the market resolves Invalid. Nominees per the Dec 7, 2026 announcement: All of a Sudden, Club Kid, Fjord, La Bola Negra, The Odyssey, Possible Love.",
+    "source": "https://goldenglobes.com/nominations/2027",
+    "close_time": 1799622000,
+    "seed": 2000,
+    "yes_bps": 2000,
+    "evidence": {
+      "estimate": 0.52,
+      "checked": "2026-12-17",
+      "signals": [
+        {
+          "label": "Bookmaker",
+          "value": "bet365 lists La bola negra as favourite at 8/13 (about 62% before margin), The Odyssey second (Dec 10)"
+        },
+        {
+          "label": "Prediction market",
+          "value": "Kalshi reports La bola negra overtook The Odyssey after nominations; The Odyssey had been about 35%"
+        },
+        {
+          "label": "Nominations",
+          "value": "The Odyssey led the overall nominations count"
+        },
+        {
+          "label": "This nominee",
+          "value": "La bola negra: favourite in both sources; estimate below the bookmaker's implied 62% because the margin is removed and Kalshi was closer"
+        }
+      ],
+      "sources": [
+        {
+          "name": "bet365 news: Golden Globes odds (Dec 10, 2026)",
+          "url": "https://news.bet365.com/en-gb/article/golden-globes-odds-the-odyssey-second-favourite-for-best-picture/2026121015254003963"
+        },
+        {
+          "name": "Kalshi news: La bola negra overtakes The Odyssey",
+          "url": "https://news.kalshi.com/p/golden-globes-odds-la-bola-negra-overtakes-the-odyssey-best-drama-favorite"
+        },
+        {
+          "name": "GPB/NPR: 2027 Golden Globe nominations (Dec 7, 2026)",
+          "url": "https://www.gpb.org/news/2026/12/07/2027-golden-globe-nominations-the-full-list"
+        },
+        {
+          "name": "Korea Times: The Odyssey dominates nominations (Dec 8, 2026)",
+          "url": "https://www.koreatimes.co.kr/world/20261208/the-odyssey-dominates-golden-globes-nominations-digger-rebounds-and-beef-leads-in-tv"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Will Club Kid win Best Motion Picture – Drama at the 2027 Golden Globes?",
+    "category": "Culture",
+    "rules": "Resolves YES if Club Kid is announced as the winner of Best Motion Picture – Drama at the 84th Golden Globes (scheduled for January 10, 2027). Resolves NO if any other nominee wins. If the ceremony or category is postponed past January 31, 2027, the market resolves Invalid. Nominees per the Dec 7, 2026 announcement: All of a Sudden, Club Kid, Fjord, La Bola Negra, The Odyssey, Possible Love.",
+    "source": "https://goldenglobes.com/nominations/2027",
+    "close_time": 1799622000,
+    "seed": 2000,
+    "yes_bps": 1300,
+    "evidence": {
+      "estimate": 0.05,
+      "checked": "2026-12-17",
+      "signals": [
+        {
+          "label": "Bookmaker",
+          "value": "bet365 lists La bola negra as favourite at 8/13 (about 62% before margin), The Odyssey second (Dec 10)"
+        },
+        {
+          "label": "Prediction market",
+          "value": "Kalshi reports La bola negra overtook The Odyssey after nominations; The Odyssey had been about 35%"
+        },
+        {
+          "label": "Nominations",
+          "value": "The Odyssey led the overall nominations count"
+        },
+        {
+          "label": "This nominee",
+          "value": "Club Kid: no price found; the remaining 20% is split evenly across the four other nominees"
+        }
+      ],
+      "sources": [
+        {
+          "name": "bet365 news: Golden Globes odds (Dec 10, 2026)",
+          "url": "https://news.bet365.com/en-gb/article/golden-globes-odds-the-odyssey-second-favourite-for-best-picture/2026121015254003963"
+        },
+        {
+          "name": "Kalshi news: La bola negra overtakes The Odyssey",
+          "url": "https://news.kalshi.com/p/golden-globes-odds-la-bola-negra-overtakes-the-odyssey-best-drama-favorite"
+        },
+        {
+          "name": "GPB/NPR: 2027 Golden Globe nominations (Dec 7, 2026)",
+          "url": "https://www.gpb.org/news/2026/12/07/2027-golden-globe-nominations-the-full-list"
+        },
+        {
+          "name": "Korea Times: The Odyssey dominates nominations (Dec 8, 2026)",
+          "url": "https://www.koreatimes.co.kr/world/20261208/the-odyssey-dominates-golden-globes-nominations-digger-rebounds-and-beef-leads-in-tv"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Will All of a Sudden win Best Motion Picture – Drama at the 2027 Golden Globes?",
+    "category": "Culture",
+    "rules": "Resolves YES if All of a Sudden is announced as the winner of Best Motion Picture – Drama at the 84th Golden Globes (scheduled for January 10, 2027). Resolves NO if any other nominee wins. If the ceremony or category is postponed past January 31, 2027, the market resolves Invalid. Nominees per the Dec 7, 2026 announcement: All of a Sudden, Club Kid, Fjord, La Bola Negra, The Odyssey, Possible Love.",
+    "source": "https://goldenglobes.com/nominations/2027",
+    "close_time": 1799622000,
+    "seed": 2000,
+    "yes_bps": 1100,
+    "evidence": {
+      "estimate": 0.05,
+      "checked": "2026-12-17",
+      "signals": [
+        {
+          "label": "Bookmaker",
+          "value": "bet365 lists La bola negra as favourite at 8/13 (about 62% before margin), The Odyssey second (Dec 10)"
+        },
+        {
+          "label": "Prediction market",
+          "value": "Kalshi reports La bola negra overtook The Odyssey after nominations; The Odyssey had been about 35%"
+        },
+        {
+          "label": "Nominations",
+          "value": "The Odyssey led the overall nominations count"
+        },
+        {
+          "label": "This nominee",
+          "value": "All of a Sudden: no price found; the remaining 20% is split evenly across the four other nominees"
+        }
+      ],
+      "sources": [
+        {
+          "name": "bet365 news: Golden Globes odds (Dec 10, 2026)",
+          "url": "https://news.bet365.com/en-gb/article/golden-globes-odds-the-odyssey-second-favourite-for-best-picture/2026121015254003963"
+        },
+        {
+          "name": "Kalshi news: La bola negra overtakes The Odyssey",
+          "url": "https://news.kalshi.com/p/golden-globes-odds-la-bola-negra-overtakes-the-odyssey-best-drama-favorite"
+        },
+        {
+          "name": "GPB/NPR: 2027 Golden Globe nominations (Dec 7, 2026)",
+          "url": "https://www.gpb.org/news/2026/12/07/2027-golden-globe-nominations-the-full-list"
+        },
+        {
+          "name": "Korea Times: The Odyssey dominates nominations (Dec 8, 2026)",
+          "url": "https://www.koreatimes.co.kr/world/20261208/the-odyssey-dominates-golden-globes-nominations-digger-rebounds-and-beef-leads-in-tv"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Will Fjord win Best Motion Picture – Drama at the 2027 Golden Globes?",
+    "category": "Culture",
+    "rules": "Resolves YES if Fjord is announced as the winner of Best Motion Picture – Drama at the 84th Golden Globes (scheduled for January 10, 2027). Resolves NO if any other nominee wins. If the ceremony or category is postponed past January 31, 2027, the market resolves Invalid. Nominees per the Dec 7, 2026 announcement: All of a Sudden, Club Kid, Fjord, La Bola Negra, The Odyssey, Possible Love.",
+    "source": "https://goldenglobes.com/nominations/2027",
+    "close_time": 1799622000,
+    "seed": 2000,
+    "yes_bps": 1100,
+    "evidence": {
+      "estimate": 0.05,
+      "checked": "2026-12-17",
+      "signals": [
+        {
+          "label": "Bookmaker",
+          "value": "bet365 lists La bola negra as favourite at 8/13 (about 62% before margin), The Odyssey second (Dec 10)"
+        },
+        {
+          "label": "Prediction market",
+          "value": "Kalshi reports La bola negra overtook The Odyssey after nominations; The Odyssey had been about 35%"
+        },
+        {
+          "label": "Nominations",
+          "value": "The Odyssey led the overall nominations count"
+        },
+        {
+          "label": "This nominee",
+          "value": "Fjord: no price found; the remaining 20% is split evenly across the four other nominees"
+        }
+      ],
+      "sources": [
+        {
+          "name": "bet365 news: Golden Globes odds (Dec 10, 2026)",
+          "url": "https://news.bet365.com/en-gb/article/golden-globes-odds-the-odyssey-second-favourite-for-best-picture/2026121015254003963"
+        },
+        {
+          "name": "Kalshi news: La bola negra overtakes The Odyssey",
+          "url": "https://news.kalshi.com/p/golden-globes-odds-la-bola-negra-overtakes-the-odyssey-best-drama-favorite"
+        },
+        {
+          "name": "GPB/NPR: 2027 Golden Globe nominations (Dec 7, 2026)",
+          "url": "https://www.gpb.org/news/2026/12/07/2027-golden-globe-nominations-the-full-list"
+        },
+        {
+          "name": "Korea Times: The Odyssey dominates nominations (Dec 8, 2026)",
+          "url": "https://www.koreatimes.co.kr/world/20261208/the-odyssey-dominates-golden-globes-nominations-digger-rebounds-and-beef-leads-in-tv"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Will Possible Love win Best Motion Picture – Drama at the 2027 Golden Globes?",
+    "category": "Culture",
+    "rules": "Resolves YES if Possible Love is announced as the winner of Best Motion Picture – Drama at the 84th Golden Globes (scheduled for January 10, 2027). Resolves NO if any other nominee wins. If the ceremony or category is postponed past January 31, 2027, the market resolves Invalid. Nominees per the Dec 7, 2026 announcement: All of a Sudden, Club Kid, Fjord, La Bola Negra, The Odyssey, Possible Love.",
+    "source": "https://goldenglobes.com/nominations/2027",
+    "close_time": 1799622000,
+    "seed": 2000,
+    "yes_bps": 1000,
+    "evidence": {
+      "estimate": 0.05,
+      "checked": "2026-12-17",
+      "signals": [
+        {
+          "label": "Bookmaker",
+          "value": "bet365 lists La bola negra as favourite at 8/13 (about 62% before margin), The Odyssey second (Dec 10)"
+        },
+        {
+          "label": "Prediction market",
+          "value": "Kalshi reports La bola negra overtook The Odyssey after nominations; The Odyssey had been about 35%"
+        },
+        {
+          "label": "Nominations",
+          "value": "The Odyssey led the overall nominations count"
+        },
+        {
+          "label": "This nominee",
+          "value": "Possible Love: no price found; the remaining 20% is split evenly across the four other nominees"
+        }
+      ],
+      "sources": [
+        {
+          "name": "bet365 news: Golden Globes odds (Dec 10, 2026)",
+          "url": "https://news.bet365.com/en-gb/article/golden-globes-odds-the-odyssey-second-favourite-for-best-picture/2026121015254003963"
+        },
+        {
+          "name": "Kalshi news: La bola negra overtakes The Odyssey",
+          "url": "https://news.kalshi.com/p/golden-globes-odds-la-bola-negra-overtakes-the-odyssey-best-drama-favorite"
+        },
+        {
+          "name": "GPB/NPR: 2027 Golden Globe nominations (Dec 7, 2026)",
+          "url": "https://www.gpb.org/news/2026/12/07/2027-golden-globe-nominations-the-full-list"
+        },
+        {
+          "name": "Korea Times: The Odyssey dominates nominations (Dec 8, 2026)",
+          "url": "https://www.koreatimes.co.kr/world/20261208/the-odyssey-dominates-golden-globes-nominations-digger-rebounds-and-beef-leads-in-tv"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Will Stellar Hacks: Full Orbit have more than 300 builds at the submission deadline?",
+    "category": "Stellar",
+    "rules": "Resolves YES if the Builds count on the Stellar Hacks: Full Orbit DoraHacks page shows more than 300 submissions after the deadline of December 29, 2026 20:00 UTC. It showed 241 on December 16, 2026.",
+    "source": "https://dorahacks.io/hackathon/stellar-hacks-full-orbit/build",
+    "close_time": 1798570800,
+    "seed": 2000,
+    "yes_bps": 5500,
+    "evidence": {
+      "estimate": 0.65,
+      "checked": "2026-12-17",
+      "signals": [
+        {
+          "label": "Builds so far",
+          "value": "241 on Dec 16, 2026 (DoraHacks page, counted by Callboard)"
+        },
+        {
+          "label": "Needed",
+          "value": "60 more (+25%) in the 13 days before the Dec 29 deadline"
+        },
+        {
+          "label": "Timing",
+          "value": "Hackathon submissions usually bunch up in the final days; no event-specific growth data was recorded, so this is a judgment"
+        }
+      ],
+      "sources": [
+        {
+          "name": "DoraHacks: Stellar Hacks: Full Orbit builds",
+          "url": "https://dorahacks.io/hackathon/stellar-hacks-full-orbit/buidl"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Will a Stellar protocol upgrade vote (Protocol 31) happen on mainnet before Feb 1, 2027?",
+    "category": "Tech",
+    "rules": "Resolves YES if validators on Stellar mainnet vote to upgrade to Protocol 31 (the network's protocol version becomes 31) before February 1, 2027 00:00 UTC, as shown on stellar.org/protocol-upgrades or the network itself. Otherwise NO. Mainnet ran Protocol 30 (Bell) as of December 16, 2026.",
+    "source": "https://stellar.org/protocol-upgrades",
+    "close_time": 1801436400,
+    "seed": 2000,
+    "yes_bps": 800,
+    "evidence": {
+      "estimate": 0.2,
+      "checked": "2026-12-17",
+      "signals": [
+        {
+          "label": "Last upgrade",
+          "value": "Protocol 30 (Bell): mainnet vote scheduled Nov 23, 2026"
+        },
+        {
+          "label": "Pace in 2026",
+          "value": "Mainnet votes for P26 (May 6), P27 (Jul 8), P28 (Sep 16), P30 (Nov 23): roughly one every 7–10 weeks"
+        },
+        {
+          "label": "Announcement",
+          "value": "No Protocol 31 vote date found as of Dec 17; past upgrades were announced about 3 weeks or more ahead"
+        }
+      ],
+      "sources": [
+        {
+          "name": "stellar.org protocol upgrades",
+          "url": "https://stellar.org/protocol-upgrades"
+        },
+        {
+          "name": "Coinranking: Stellar sets Nov 23 mainnet vote for Protocol 30",
+          "url": "https://coinranking.com/news/stellar-sets-november-23-mainnet-vote-bell-protocol-30"
+        },
+        {
+          "name": "stellar-dev: Protocol 28 timeline",
+          "url": "https://groups.google.com/g/stellar-dev/c/7rLXT70Ysic"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Will Bola Tinubu win Nigeria's 2027 presidential election?",
+    "category": "Politics",
+    "rules": "Resolves YES if INEC declares Bola Tinubu (APC) the winner of the Nigerian presidential election scheduled for January 16, 2027. Resolves NO if INEC declares another candidate the winner. If no winner is declared by March 31, 2027 (including a postponement or a run-off that is not concluded by then), the market resolves Invalid. Candidates per INEC's final list published September 2026.",
+    "source": "https://www.inecnigeria.org",
+    "close_time": 1800079200,
+    "seed": 2000,
+    "yes_bps": 4800,
+    "evidence": {
+      "estimate": 0.44,
+      "checked": "2026-12-17",
+      "signals": [
+        {
+          "label": "Latest poll",
+          "value": "SBM, Dec 2026 (1,135 registered voters, 14 states): Obi 49.1%, Atiku 21.8%, Tinubu 17.3%"
+        },
+        {
+          "label": "Earlier poll",
+          "value": "Oxford Metro, Sep 2026: Tinubu 35.4%, Obi 33.9%, Atiku 26.7%"
+        },
+        {
+          "label": "Forecasts",
+          "value": "The Economist argues Tinubu may win despite discontent; Earth Elects projects Obi narrowly in a runoff"
+        },
+        {
+          "label": "Undecided",
+          "value": "Yiaga Africa: nearly half of registered voters undecided; 54% disapprove of Tinubu's performance"
+        },
+        {
+          "label": "Structure",
+          "value": "Incumbency and the need for 25% in two-thirds of states favour broad-based candidates; polls in Nigeria have a mixed record"
+        },
+        {
+          "label": "This candidate",
+          "value": "Tinubu: incumbent; trails the latest poll but leads forecasts that weigh state spread"
+        },
+        {
+          "label": "Others",
+          "value": "About 4% left for other candidates"
+        }
+      ],
+      "sources": [
+        {
+          "name": "Nairametrics: SBM survey (Dec 9, 2026)",
+          "url": "https://nairametrics.com/2026/12/09/peter-obi-gets-49-1-vote-intention-atiku-and-tinubu-trail-in-sbm-survey/"
+        },
+        {
+          "name": "Legit.ng: Oxford Metro poll",
+          "url": "https://www.legit.ng/politics/1730449-tinubu-atiku-obi-oxford-metro-poll-predicts-potential-winner-2027-election/"
+        },
+        {
+          "name": "ThisDay: The Economist on why Tinubu may win (Oct 3, 2026)",
+          "url": "https://www.thisdaylive.com/2026/10/03/the-economist-why-tinubu-may-win-2027-election-despite-growing-public-discontent/"
+        },
+        {
+          "name": "Legit.ng: Yiaga Africa survey",
+          "url": "https://www.legit.ng/nigeria/1734912-yiaga-africa-announces-percentage-nigerians-ve-chosen-vote-2027-election/"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Will Atiku Abubakar win Nigeria's 2027 presidential election?",
+    "category": "Politics",
+    "rules": "Resolves YES if INEC declares Atiku Abubakar (ADC) the winner of the Nigerian presidential election scheduled for January 16, 2027. Resolves NO if INEC declares another candidate the winner. If no winner is declared by March 31, 2027 (including a postponement or a run-off that is not concluded by then), the market resolves Invalid. Candidates per INEC's final list published September 2026.",
+    "source": "https://www.inecnigeria.org",
+    "close_time": 1800079200,
+    "seed": 2000,
+    "yes_bps": 2200,
+    "evidence": {
+      "estimate": 0.18,
+      "checked": "2026-12-17",
+      "signals": [
+        {
+          "label": "Latest poll",
+          "value": "SBM, Dec 2026 (1,135 registered voters, 14 states): Obi 49.1%, Atiku 21.8%, Tinubu 17.3%"
+        },
+        {
+          "label": "Earlier poll",
+          "value": "Oxford Metro, Sep 2026: Tinubu 35.4%, Obi 33.9%, Atiku 26.7%"
+        },
+        {
+          "label": "Forecasts",
+          "value": "The Economist argues Tinubu may win despite discontent; Earth Elects projects Obi narrowly in a runoff"
+        },
+        {
+          "label": "Undecided",
+          "value": "Yiaga Africa: nearly half of registered voters undecided; 54% disapprove of Tinubu's performance"
+        },
+        {
+          "label": "Structure",
+          "value": "Incumbency and the need for 25% in two-thirds of states favour broad-based candidates; polls in Nigeria have a mixed record"
+        },
+        {
+          "label": "This candidate",
+          "value": "Atiku: second or third in every poll"
+        },
+        {
+          "label": "Others",
+          "value": "About 4% left for other candidates"
+        }
+      ],
+      "sources": [
+        {
+          "name": "Nairametrics: SBM survey (Dec 9, 2026)",
+          "url": "https://nairametrics.com/2026/12/09/peter-obi-gets-49-1-vote-intention-atiku-and-tinubu-trail-in-sbm-survey/"
+        },
+        {
+          "name": "Legit.ng: Oxford Metro poll",
+          "url": "https://www.legit.ng/politics/1730449-tinubu-atiku-obi-oxford-metro-poll-predicts-potential-winner-2027-election/"
+        },
+        {
+          "name": "ThisDay: The Economist on why Tinubu may win (Oct 3, 2026)",
+          "url": "https://www.thisdaylive.com/2026/10/03/the-economist-why-tinubu-may-win-2027-election-despite-growing-public-discontent/"
+        },
+        {
+          "name": "Legit.ng: Yiaga Africa survey",
+          "url": "https://www.legit.ng/nigeria/1734912-yiaga-africa-announces-percentage-nigerians-ve-chosen-vote-2027-election/"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Will Peter Obi win Nigeria's 2027 presidential election?",
+    "category": "Politics",
+    "rules": "Resolves YES if INEC declares Peter Obi (NDC) the winner of the Nigerian presidential election scheduled for January 16, 2027. Resolves NO if INEC declares another candidate the winner. If no winner is declared by March 31, 2027 (including a postponement or a run-off that is not concluded by then), the market resolves Invalid. Candidates per INEC's final list published September 2026.",
+    "source": "https://www.inecnigeria.org",
+    "close_time": 1800079200,
+    "seed": 2000,
+    "yes_bps": 2600,
+    "evidence": {
+      "estimate": 0.34,
+      "checked": "2026-12-17",
+      "signals": [
+        {
+          "label": "Latest poll",
+          "value": "SBM, Dec 2026 (1,135 registered voters, 14 states): Obi 49.1%, Atiku 21.8%, Tinubu 17.3%"
+        },
+        {
+          "label": "Earlier poll",
+          "value": "Oxford Metro, Sep 2026: Tinubu 35.4%, Obi 33.9%, Atiku 26.7%"
+        },
+        {
+          "label": "Forecasts",
+          "value": "The Economist argues Tinubu may win despite discontent; Earth Elects projects Obi narrowly in a runoff"
+        },
+        {
+          "label": "Undecided",
+          "value": "Yiaga Africa: nearly half of registered voters undecided; 54% disapprove of Tinubu's performance"
+        },
+        {
+          "label": "Structure",
+          "value": "Incumbency and the need for 25% in two-thirds of states favour broad-based candidates; polls in Nigeria have a mixed record"
+        },
+        {
+          "label": "This candidate",
+          "value": "Obi: leads the latest poll; in 2023 he led several polls but finished third"
+        },
+        {
+          "label": "Others",
+          "value": "About 4% left for other candidates"
+        }
+      ],
+      "sources": [
+        {
+          "name": "Nairametrics: SBM survey (Dec 9, 2026)",
+          "url": "https://nairametrics.com/2026/12/09/peter-obi-gets-49-1-vote-intention-atiku-and-tinubu-trail-in-sbm-survey/"
+        },
+        {
+          "name": "Legit.ng: Oxford Metro poll",
+          "url": "https://www.legit.ng/politics/1730449-tinubu-atiku-obi-oxford-metro-poll-predicts-potential-winner-2027-election/"
+        },
+        {
+          "name": "ThisDay: The Economist on why Tinubu may win (Oct 3, 2026)",
+          "url": "https://www.thisdaylive.com/2026/10/03/the-economist-why-tinubu-may-win-2027-election-despite-growing-public-discontent/"
+        },
+        {
+          "name": "Legit.ng: Yiaga Africa survey",
+          "url": "https://www.legit.ng/nigeria/1734912-yiaga-africa-announces-percentage-nigerians-ve-chosen-vote-2027-election/"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Will Nigeria's presidential election be held on January 16, 2027 as scheduled?",
+    "category": "Politics",
+    "rules": "Resolves YES if voting in the Nigerian presidential election takes place nationwide on January 16, 2027, as set in INEC's revised timetable. Resolves NO if INEC postpones the presidential vote to a later date before or on that day. Localized supplementary polls do not count as a postponement.",
+    "source": "https://www.inecnigeria.org",
+    "close_time": 1800036000,
+    "seed": 2000,
+    "yes_bps": 8000,
+    "evidence": {
+      "estimate": 0.8,
+      "checked": "2026-12-17",
+      "signals": [
+        {
+          "label": "Official date",
+          "value": "INEC moved the presidential election to Jan 16, 2027 (from Feb 20) after the Electoral Act 2026; campaigns end Jan 14"
+        },
+        {
+          "label": "Since then",
+          "value": "No new postponement reported as of Dec 17, 2026"
+        },
+        {
+          "label": "History",
+          "value": "2015 was postponed by six weeks and 2019 by one week, close to polling day"
+        }
+      ],
+      "sources": [
+        {
+          "name": "ThisDay: INEC fixes January 16 (Feb 27, 2026)",
+          "url": "https://www.thisdaylive.com/2026/02/27/inec-fixes-january-16-for-presidential-nassembly-elections-governorship-assembly-february-6"
+        },
+        {
+          "name": "Guardian Nigeria: INEC moves election to January 16",
+          "url": "https://guardian.ng/politics/inec-moves-2027-presidential-election-to-january-16/"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Will Jensen Huang deliver the NVIDIA GTC 2027 keynote on March 15, 2027?",
+    "category": "AI",
+    "rules": "Resolves YES if Jensen Huang delivers the main keynote of NVIDIA GTC 2027 in San Jose on March 15, 2027 (in person or live remotely), as shown on NVIDIA's GTC site or newsroom. Resolves NO if someone else delivers it or it does not take place that day.",
+    "source": "https://www.nvidia.com/gtc/",
+    "close_time": 1805122800,
+    "seed": 2000,
+    "yes_bps": 9000,
+    "evidence": {
+      "estimate": 0.85,
+      "checked": "2026-12-17",
+      "signals": [
+        {
+          "label": "Dates",
+          "value": "NVIDIA's GTC FAQ lists GTC 2027 as March 14–18, 2027; March 15 is the Monday"
+        },
+        {
+          "label": "Pattern",
+          "value": "The GTC keynote is given by founder and CEO Jensen Huang, on the Monday (2026: Monday March 16)"
+        },
+        {
+          "label": "Uncertainty",
+          "value": "The 2027 keynote date is not yet published"
+        }
+      ],
+      "sources": [
+        {
+          "name": "NVIDIA GTC 2027 FAQ",
+          "url": "https://www.nvidia.com/en-zz/gtc/faq/"
+        },
+        {
+          "name": "NVIDIA GTC keynote page",
+          "url": "https://www.nvidia.com/gtc/keynote/"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Will NVIDIA name a new GPU architecture at the GTC 2027 keynote?",
+    "category": "AI",
+    "rules": "Resolves YES if, during the NVIDIA GTC 2027 keynote on March 15, 2027, NVIDIA publicly names a GPU architecture that it had not publicly named before that day. Resolves NO otherwise. Product refreshes of already-named architectures do not count. Source: NVIDIA newsroom and the keynote recording.",
+    "source": "https://nvidianews.nvidia.com",
+    "close_time": 1805122800,
+    "seed": 2000,
+    "yes_bps": 4500
+  },
+  {
+    "question": "Will NVIDIA be the world's most valuable public company on Dec 31, 2026?",
+    "category": "Business",
+    "rules": "Resolves YES if NVIDIA has the largest market capitalization of any publicly listed company at the close of US trading on December 31, 2026, per companiesmarketcap.com (ranking at 23:59 UTC that day). Resolves NO if another company ranks first.",
+    "source": "https://companiesmarketcap.com",
+    "close_time": 1798725600,
+    "seed": 2000,
+    "yes_bps": 5500,
+    "evidence": {
+      "estimate": 0.2,
+      "checked": "2026-12-17",
+      "signals": [
+        {
+          "label": "Ranking now",
+          "value": "Apple first at about $5 trillion, reported well ahead of the next company (Dec 11, 2026); CompaniesMarketCap Dec 2 snapshot: Apple 1st, NVIDIA 2nd"
+        },
+        {
+          "label": "Earlier in 2026",
+          "value": "NVIDIA led in June; Apple regained the top spot in July"
+        },
+        {
+          "label": "Prediction markets",
+          "value": "Polymarket favoured NVIDIA (56% on Jul 25); no December price found"
+        },
+        {
+          "label": "Time left",
+          "value": "Two weeks: NVIDIA needs to close the gap to Apple"
+        }
+      ],
+      "sources": [
+        {
+          "name": "24/7 Wall St: Apple market cap hits $5 trillion (Dec 11, 2026)",
+          "url": "https://247wallst.com/investing/2026/12/11/apple-market-cap-hits-5-trillion-could-hold-top-spot-for-years/"
+        },
+        {
+          "name": "Al Jazeera: Apple regains top spot (Jul 17, 2026)",
+          "url": "https://aljazeera.com/economy/2026/7/17/apple-regains-top-spot-as-worlds-most-valuable-company"
+        },
+        {
+          "name": "PredScope: Largest company end of December 2026",
+          "url": "https://predscope.com/event/largest-company-end-of-december-2026"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Will South Sudan hold national elections by February 28, 2027?",
+    "category": "World",
+    "rules": "Resolves YES if voting in South Sudan's first national general election takes place on or before February 28, 2027, as reported by South Sudan's National Elections Commission or major international media. Resolves NO if voting has not taken place by then.",
+    "source": "https://en.wikipedia.org/wiki/2027_national_electoral_calendar",
+    "close_time": 1802217600,
+    "seed": 2000,
+    "yes_bps": 3500,
+    "evidence": {
+      "estimate": 0.22,
+      "checked": "2026-12-17",
+      "signals": [
+        {
+          "label": "Schedule",
+          "value": "On Nov 14, 2026 the election commission moved the Dec 22, 2026 vote to Feb 11, 2027"
+        },
+        {
+          "label": "History",
+          "value": "No national election since independence in 2011; most recently postponed in Sep 2024 (by two years) and Nov 2026"
+        },
+        {
+          "label": "Doubts",
+          "value": "The EastAfrican reports critics doubt the Feb 11 date will hold"
+        }
+      ],
+      "sources": [
+        {
+          "name": "The Gazette: South Sudan postpones elections to February 2027",
+          "url": "https://gazettengr.com/south-sudan-postpones-national-elections-to-february-2027/"
+        },
+        {
+          "name": "The EastAfrican: why critics doubt the Feb 11 polls",
+          "url": "https://theeastafrican.co.ke/tea/news/east-africa/why-kiir-s-critics-doubt-polls-will-be-held-on-february-11-5677658"
+        },
+        {
+          "name": "Al Jazeera: 2024 postponement by two years",
+          "url": "https://www.aljazeera.com/news/2024/9/14/south-sudan-postpones-december-election-by-two-years"
+        }
+      ]
+    }
+  }
 ]
