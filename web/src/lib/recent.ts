@@ -6,6 +6,19 @@ import { callboard, fetchTrades, outcomeOf, priceYesBps, type Market, type Trade
 
 let cache: { at: number; since: number; p: Promise<TradeEvent[]> } | null = null
 const TTL = 30_000
+const CHANGED = 'callboard:trades-changed'
+// Markets this browser just traded on: their positions are read even before
+// the trade event shows up in the RPC (it can lag a few seconds).
+const touched = new Set<string>()
+
+/** Call after a successful trade: drops the cached trades and tells every page to reload now and again shortly. */
+export function tradesChanged(id?: bigint) {
+  if (id !== undefined) touched.add(String(id))
+  const bump = () => { cache = null; window.dispatchEvent(new Event(CHANGED)) }
+  bump()
+  setTimeout(bump, 6_000)
+  setTimeout(bump, 15_000)
+}
 
 function trades(since: number) {
   if (!cache || cache.since !== since || Date.now() - cache.at > TTL) {
@@ -26,7 +39,8 @@ export function useRecentTrades(markets: Market[] | null): TradeEvent[] | null {
     const load = () => trades(since).then((t) => { if (alive) setData(t) }).catch(() => { if (alive) setData([]) })
     load()
     const t = setInterval(() => { if (!document.hidden) load() }, TTL)
-    return () => { alive = false; clearInterval(t) }
+    window.addEventListener(CHANGED, load)
+    return () => { alive = false; clearInterval(t); window.removeEventListener(CHANGED, load) }
   }, [since])
   return data
 }
@@ -59,7 +73,7 @@ export function usePositions(address: string | null, markets: Market[] | null, a
       if (t.buy) f.paid += t.amount; else f.received += t.amount
       flows.set(String(t.id), f)
     }
-    const ids = new Set(flows.keys())
+    const ids = new Set([...flows.keys(), ...touched])
     for (const m of markets) if (m.creator === address) ids.add(String(m.id))
     const cb = callboard()
     Promise.all(markets.filter((m) => ids.has(String(m.id))).map(async (m) => {
