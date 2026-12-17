@@ -66,7 +66,11 @@ export function TradePanel({ m, position, onDone, compact = false, initialYes = 
   const short = side === 'sell' ? units > held : balance !== null && units > balance
   const pickSide = (s: 'buy' | 'sell') => {
     setSide(s)
-    if (s === 'sell') sellAll(held)
+    if (s === 'sell') {
+      // Sell what you own: if only one side is held, that side is chosen for you.
+      const y = position.yes > 0n && (position.no === 0n || yes) ? true : position.no > 0n ? false : yes
+      setYes(y); sellAll(y ? position.yes : position.no)
+    }
   }
   const avg = side === 'buy' && quote && quote.out > 0n ? Number(toUnits(amount)) / Number(quote.out) : null
   return (
@@ -77,24 +81,68 @@ export function TradePanel({ m, position, onDone, compact = false, initialYes = 
             className={clsx('rounded-md py-1.5 text-sm font-semibold capitalize', side === s ? 'bg-surface text-text shadow-sm' : 'text-text-2 hover:text-text')}>{s}</button>
         ))}
       </div>
-      <div className="mb-4 grid grid-cols-2 gap-2">
-        <button onClick={() => { setYes(true); if (side === 'sell') sellAll(position.yes) }} aria-pressed={yes}
-          className={clsx('cursor-pointer rounded-xl py-3 text-sm font-bold ring-2 ring-inset transition-[background-color,box-shadow,transform] active:scale-[.98]', yes ? 'bg-yes text-on-yes ring-white/70 shadow-[0_8px_24px_-8px_rgb(24_236_117/0.9)]' : 'bg-yes/15 text-yes ring-yes hover:bg-yes/25')}>
-          Yes {cents(p)}¢ <span className="font-normal opacity-80">· {cents(p)}%</span>
-        </button>
-        <button onClick={() => { setYes(false); if (side === 'sell') sellAll(position.no) }} aria-pressed={!yes}
-          className={clsx('cursor-pointer rounded-xl py-3 text-sm font-bold ring-2 ring-inset transition-[background-color,box-shadow,transform] active:scale-[.98]', !yes ? 'bg-no text-on-no ring-white/70 shadow-[0_8px_24px_-8px_rgb(255_46_72/0.9)]' : 'bg-no/15 text-no ring-no hover:bg-no/25')}>
-          No {100 - cents(p)}¢ <span className="font-normal opacity-80">· {100 - cents(p)}%</span>
-        </button>
-      </div>
+      {side === 'buy' ? (
+        <div className="mb-4 grid grid-cols-2 gap-2">
+          <button onClick={() => setYes(true)} aria-pressed={yes}
+            className={clsx('cursor-pointer rounded-xl py-3 text-sm font-bold ring-2 ring-inset transition-[background-color,box-shadow,transform] active:scale-[.98]', yes ? 'bg-yes text-on-yes ring-white/70 shadow-[0_8px_24px_-8px_rgb(24_236_117/0.9)]' : 'bg-yes/15 text-yes ring-yes hover:bg-yes/25')}>
+            Yes {cents(p)}¢ <span className="font-normal opacity-80">· {cents(p)}%</span>
+          </button>
+          <button onClick={() => setYes(false)} aria-pressed={!yes}
+            className={clsx('cursor-pointer rounded-xl py-3 text-sm font-bold ring-2 ring-inset transition-[background-color,box-shadow,transform] active:scale-[.98]', !yes ? 'bg-no text-on-no ring-white/70 shadow-[0_8px_24px_-8px_rgb(255_46_72/0.9)]' : 'bg-no/15 text-no ring-no hover:bg-no/25')}>
+            No {100 - cents(p)}¢ <span className="font-normal opacity-80">· {100 - cents(p)}%</span>
+          </button>
+        </div>
+      ) : position.yes === 0n && position.no === 0n ? (
+        <p className="rounded-lg bg-surface px-4 py-6 text-center text-sm text-text-2 ring-1 ring-border">You don’t own shares in this market yet. Buy first, then sell them here any time before it closes.</p>
+      ) : (
+        <fieldset className="mb-4">
+          <legend className="mb-2 text-sm font-medium">Your shares</legend>
+          <div className="space-y-2">
+            {([true, false] as const).filter((y) => (y ? position.yes : position.no) > 0n).map((y) => {
+              const h = y ? position.yes : position.no
+              const both = position.yes > 0n && position.no > 0n
+              const on = yes === y
+              const inner = (
+                <>
+                  <span className={clsx('rounded-md px-2 py-0.5 text-[12px] font-bold', y ? 'bg-yes text-on-yes' : 'bg-no text-on-no')}>{y ? 'YES' : 'NO'}</span>
+                  <span className="num flex-1 text-left text-[15px] font-semibold">{floor2(h)} shares</span>
+                  <span className="num text-[12px] text-text-2">{y ? cents(p) : 100 - cents(p)}¢ each</span>
+                </>
+              )
+              return both ? (
+                <button key={String(y)} type="button" onClick={() => { setYes(y); sellAll(h) }} aria-pressed={on}
+                  className={clsx('flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 ring-1 ring-inset transition-colors', on ? 'bg-elevated ring-brand' : 'bg-surface ring-border hover:ring-border-hover')}>
+                  <span aria-hidden className={clsx('grid h-4 w-4 place-items-center rounded-full border', on ? 'border-brand' : 'border-border-hover')}>{on && <span className="h-2 w-2 rounded-full bg-brand" />}</span>
+                  {inner}
+                </button>
+              ) : (
+                <div key={String(y)} className="flex items-center gap-3 rounded-xl bg-surface px-3 py-2.5 ring-1 ring-inset ring-border">{inner}</div>
+              )
+            })}
+          </div>
+        </fieldset>
+      )}
+      {(side === 'buy' || held > 0n) && (<>
       <label className="block text-sm font-medium" htmlFor="amt">{side === 'buy' ? 'Amount (tUSD)' : 'Shares to sell'}</label>
       <div className="mt-1 flex gap-2">
         <input id="amt" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))}
           className="num w-full rounded-md bg-surface px-3 py-2 text-lg font-semibold ring-1 ring-border focus:outline-none focus:ring-2 focus:ring-brand" />
         {side === 'buy'
-          ? [10, 50, 100].map((v) => <button key={v} onClick={() => setAmount(String(v))} className="rounded-md px-2 text-sm text-text-2 ring-1 ring-border hover:text-text">{v}</button>)
+          ? [10, 50, 100].map((v) => <button key={v} onClick={() => setAmount(String(v))} className="cursor-pointer rounded-md px-2 text-sm text-text-2 ring-1 ring-border hover:text-text">{v}</button>)
           : <button onClick={() => sellAll(held)} aria-pressed={maxMode} className={clsx('cursor-pointer rounded-md px-3 text-sm font-semibold ring-1 transition-colors', maxMode ? 'bg-brand/15 text-brand ring-brand/50' : 'text-text-2 ring-border hover:text-text')}>Max</button>}
       </div>
+      {side === 'sell' && (
+        <div className="mt-3">
+          <input type="range" min={0} max={100} step={1} aria-label="Share of your shares to sell"
+            value={maxMode ? 100 : held > 0n ? Math.min(100, Math.round((Number(units) / Number(held)) * 100)) : 0}
+            onChange={(e) => { const v = Number(e.target.value); if (v >= 100) sellAll(held); else setAmount(floor2((held * BigInt(v)) / 100n)) }}
+            className="w-full accent-[#2563eb]" />
+          <div className="mt-1 flex justify-between text-[12px] text-text-2">
+            {[25, 50, 75].map((v) => <button key={v} type="button" onClick={() => setAmount(floor2((held * BigInt(v)) / 100n))} className="cursor-pointer rounded px-1.5 hover:text-text">{v}%</button>)}
+            <button type="button" onClick={() => sellAll(held)} className="cursor-pointer rounded px-1.5 hover:text-text">All</button>
+          </div>
+        </div>
+      )}
       <dl className="mt-4 space-y-1 text-sm">
         {side === 'buy' ? (
           <>
@@ -104,7 +152,6 @@ export function TradePanel({ m, position, onDone, compact = false, initialYes = 
           </>
         ) : (
           <>
-            <div className="flex justify-between"><dt className="text-text-2">You hold</dt><dd className="num">{tusd(held)} {yes ? 'Yes' : 'No'}</dd></div>
             <div className="flex justify-between"><dt className="text-text-2">You receive</dt><dd className="num font-semibold">{quote ? `${tusd(quote.out)} tUSD` : '–'}</dd></div>
           </>
         )}
@@ -113,8 +160,9 @@ export function TradePanel({ m, position, onDone, compact = false, initialYes = 
       </dl>
       <button onClick={submit} disabled={!!busy || !quote || quote.out <= 0n || short}
         className={clsx('mt-4 w-full cursor-pointer rounded-xl py-3.5 text-[15px] font-bold transition-[filter,transform] active:scale-[.98] disabled:opacity-50', yes ? 'bg-yes text-on-yes shadow-[0_10px_28px_-10px_rgb(24_236_117/0.95)] hover:brightness-110' : 'bg-no text-on-no shadow-[0_10px_28px_-10px_rgb(255_46_72/0.95)] hover:brightness-110')}>
-        {side === 'buy' ? `Buy ${yes ? 'Yes' : 'No'}` : `Sell ${yes ? 'Yes' : 'No'}`}
+        {side === 'buy' ? `Buy ${yes ? 'Yes' : 'No'}` : `Sell ${yes ? 'YES' : 'NO'} shares`}
       </button>
+      </>)}
       {short && <p className="mt-2 text-center text-xs text-no" role="alert">{side === 'sell' ? `You hold ${tusd(held)} ${yes ? 'Yes' : 'No'} shares.` : 'Not enough tUSD.'}</p>}
       {balance !== null && side === 'buy' && <p className="mt-2 text-center text-xs text-text-2">Balance: {tusd(balance)} tUSD</p>}
     </div>

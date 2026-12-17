@@ -11,7 +11,7 @@ import {
 import { config } from '../lib/config'
 import { cents, dateTime, humanRules, shortAddr, timeLeft, tusd } from '../lib/format'
 import { EstimatePanel } from '../components/EstimatePanel'
-import { TONES, buttonPrimary, buttonSmall } from '../components/ui'
+import { buttonPrimary, buttonSmall } from '../components/ui'
 import { IconWallet } from '../components/icons'
 import { TradePanel } from '../components/TradePanel'
 import type { ActionArgs, ActionName } from '../lib/actions'
@@ -227,12 +227,11 @@ function PositionCard({ m, position, trades, me, onSell }: { m: Market; position
   }
   const sides = ([true, false] as const).filter((yes) => (yes ? position.yes : position.no) > 0n)
   return (
-    <section aria-label="Your position" className="panel-glow relative overflow-hidden rounded-2xl border border-border-hover">
-      <div className="flex items-center justify-between border-b border-border px-4 py-3">
-        <h2 className="flex items-center gap-2 text-[15px] font-semibold"><span className="grid h-7 w-7 place-items-center rounded-lg bg-brand-strong text-white"><IconWallet size={16} /></span>Your position</h2>
-        <span className="text-[12px] text-text-2">{sides.length === 2 ? 'Both sides' : open ? 'Open' : o ? 'Resolved' : 'Closed'}</span>
-      </div>
-      <div className="divide-y divide-border">
+    <section aria-label="Your position" className="rounded-xl border border-border bg-surface">
+      <h2 className="flex items-center gap-2 border-b border-border px-4 py-2.5 text-[13px] font-semibold text-text-2">
+        <IconWallet size={15} className="text-brand" />Your position
+      </h2>
+      <ul className="divide-y divide-border">
         {sides.map((yes) => {
           const shares = yes ? position.yes : position.no
           const price = yes ? pYes : 1 - pYes
@@ -241,43 +240,23 @@ function PositionCard({ m, position, trades, me, onSell }: { m: Market; position
           const paid = flows.filter((t) => t.buy).reduce((s, t) => s + Number(t.amount), 0) - flows.filter((t) => !t.buy).reduce((s, t) => s + Number(t.amount), 0)
           const pl = value - paid
           const u = (x: number) => tusd(BigInt(Math.round(x)))
-          const pct = Math.round(price * 100)
           return (
-            <div key={String(yes)} className="relative p-4">
-              <span aria-hidden className={clsx('absolute inset-y-0 left-0 w-1', yes ? 'bg-yes' : 'bg-no')} />
-              <div className="flex items-start justify-between gap-3">
-                <span className={clsx('inline-flex rounded-md px-2 py-0.5 text-[12px] font-bold', yes ? 'bg-yes text-on-yes' : 'bg-no text-on-no')}>{label(yes)}</span>
-                {paid > 0 && (
-                  <span className={clsx('num rounded-md px-2 py-0.5 text-[13px] font-bold ring-1 ring-inset', pl >= 0 ? 'bg-yes/15 text-yes ring-yes/50' : 'bg-no/15 text-no ring-no/50')}>
-                    {pl >= 0 ? '▲ +' : '▼ −'}{u(Math.abs(pl))}
-                  </span>
-                )}
-              </div>
-              <div className="mt-3 flex items-end justify-between gap-3">
-                <div>
-                  <p className="text-[12px] text-text-2">{o ? 'Payout' : 'Value now'}</p>
-                  <p className="num text-[28px] font-bold leading-none tracking-[-0.02em]">{u(value)}<span className="ml-1 text-[13px] font-medium text-text-2">tUSD</span></p>
-                </div>
-                <p className="num text-right text-[12px] text-text-2"><span className="block text-[15px] font-semibold text-text">{tusd(shares)}</span>shares</p>
-              </div>
-              {!o && (
-                <div className="mt-3">
-                  <div className="prob-track h-2 overflow-hidden rounded-full" aria-hidden>
-                    <div className={clsx('prob-fill h-full rounded-full', yes ? TONES.yes.fill : TONES.no.fill)} style={{ width: `${Math.max(pct, 2)}%`, ['--glow' as string]: yes ? TONES.yes.glow : TONES.no.glow }} />
-                  </div>
-                  <p className="num mt-1.5 flex justify-between text-[12px] text-text-2"><span>Price now {pct}¢</span><span>Pays {tusd(shares)} tUSD if right</span></p>
-                </div>
-              )}
+            <li key={String(yes)} className="flex items-center gap-3 px-4 py-3">
+              <span className={clsx('shrink-0 rounded px-1.5 py-0.5 text-[11px] font-bold', yes ? 'bg-yes text-on-yes' : 'bg-no text-on-no')}>{label(yes)}</span>
+              <span className="min-w-0 flex-1">
+                <span className="num block text-[14px] font-semibold">{u(value)} tUSD{paid > 0 && <span className={clsx('ml-2 text-[12px] font-semibold', pl >= 0 ? 'text-yes' : 'text-no')}>{pl >= 0 ? '+' : '−'}{u(Math.abs(pl))}</span>}</span>
+                <span className="num block text-[12px] text-text-2">{tusd(shares)} shares · pays {tusd(shares)} if right</span>
+              </span>
               {open && (
                 <button type="button" onClick={() => onSell(yes)}
-                  className={clsx('mt-4 w-full cursor-pointer rounded-xl py-2.5 text-[14px] font-bold transition-[filter,transform] hover:brightness-110 active:scale-[.98]', yes ? 'bg-yes text-on-yes shadow-[0_8px_22px_-10px_rgb(24_236_117/0.9)]' : 'bg-no text-on-no shadow-[0_8px_22px_-10px_rgb(255_46_72/0.9)]')}>
-                  Sell {yes ? 'YES' : 'NO'} shares
+                  className="shrink-0 cursor-pointer rounded-lg px-3 py-1.5 text-[13px] font-semibold text-text ring-1 ring-inset ring-border-hover transition-colors hover:text-brand hover:ring-brand">
+                  Sell
                 </button>
               )}
-            </div>
+            </li>
           )
         })}
-      </div>
+      </ul>
     </section>
   )
 }
