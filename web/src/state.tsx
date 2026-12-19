@@ -2,13 +2,13 @@ import { tradesChanged } from './lib/recent'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { createWallet, loadWallet, type Wallet } from './lib/wallet'
-import { balanceOf, cachedMarkets, explainError, fetchMarket, fetchMarkets, txLink, type Market } from './lib/chain'
+import { balanceOf, cachedMarkets, explainError, fetchMarket, fetchMarkets, txLink, type Market, accountExists, faucetWait, FRIENDBOT_HELP } from './lib/chain'
 import { accountApi, ApiError, type Me } from './lib/account'
 import { connectExternal, disconnectExternal, savedExternal, signWithExternal, type ExternalWallet } from './lib/externalWallet'
 import { perform, type ActionArgs, type ActionName, type Signer } from './lib/actions'
 import { mergeFresh, progress } from './lib/freshness'
 
-interface Toast { id: number; kind: 'ok' | 'err'; text: string; href?: string }
+interface Toast { id: number; kind: 'ok' | 'err'; text: string; href?: string; hrefLabel?: string }
 
 /** Which wallet trades: the account's app wallet, a connected wallet, or the guest wallet. */
 export type TradingWith = 'app' | 'external' | 'guest'
@@ -306,8 +306,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [signer, refresh, refreshBalance, toast, upsertMarket])
 
   const faucet = useCallback(async () => {
-    await run('Getting tUSD', 'Added 1,000 tUSD to your wallet.', 'faucet', {})
-  }, [run])
+    if (!signer) {
+      setSignInOpen(true)
+      return
+    }
+    if (!(await accountExists(signer.address))) {
+      toast({ kind: 'err', text: 'This wallet has no test XLM yet. Fund it on testnet first (Friendbot), then try again.', href: FRIENDBOT_HELP, hrefLabel: 'Fund with Friendbot' })
+      return
+    }
+    const wait = await faucetWait(signer.address).catch(() => 0)
+    if (wait > 0) {
+      toast({ kind: 'err', text: `This wallet already got tUSD this hour. Try again in ${Math.ceil(wait / 60)} min.` })
+      return
+    }
+    await run('Getting 1,000 tUSD', 'Added 1,000 tUSD to your wallet.', 'faucet', {})
+  }, [signer, toast, run])
 
   const value = useMemo<AppState>(() => ({
     me, meLoading, external, guest, tradingWith, setTradingWith, address, balance, markets, marketsError, busy, now,
@@ -334,7 +347,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             <motion.div key={t.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
               className={`pointer-events-auto rounded-lg px-4 py-3 text-sm shadow-lg ${t.kind === 'ok' ? 'bg-surface text-text ring-1 ring-yes/40' : 'bg-surface text-no ring-1 ring-no/40'}`}>
               {t.text}{' '}
-              {t.href && <a className="font-semibold underline" href={t.href} target="_blank" rel="noreferrer">View transaction</a>}
+              {t.href && <a className="font-semibold underline" href={t.href} target="_blank" rel="noreferrer">{t.hrefLabel ?? 'View transaction'}</a>}
             </motion.div>
           ))}
         </AnimatePresence>

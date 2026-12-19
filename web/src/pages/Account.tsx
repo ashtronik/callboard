@@ -44,7 +44,7 @@ function WalletRow({ title, detail, address, balance, active, onUse, actions }: 
 export function Account() {
   const {
     me, meLoading, external, guest, tradingWith, setTradingWith, markets, busy,
-    openSignIn, signOut, connectWallet, disconnectWallet, linkWallet, unlinkWallet,
+    openSignIn, signOut, connectWallet, disconnectWallet, linkWallet, unlinkWallet, faucet,
   } = useApp()
   const [balances, setBalances] = useState<Record<string, bigint>>({})
   const [network, setNetwork] = useState<string | null>(null)
@@ -113,6 +113,7 @@ export function Account() {
           <WalletRow title="Connected wallet" active={tradingWith === 'external'} onUse={use('external')} address={external.address} balance={balances[external.address] ?? null}
             detail={network && network !== config.networkPassphrase ? 'Your wallet is not on Testnet. Switch it to Testnet to trade.' : 'Self-custody: you approve every trade in your wallet.'}
             actions={<>
+              {tradingWith === 'external' && <button onClick={() => faucet()} disabled={!!busy} className="rounded-md bg-yes px-3 py-1.5 text-sm font-semibold text-on-yes disabled:opacity-50">Get 1,000 tUSD</button>}
               {me && !linked.has(external.address) && <button onClick={linkWallet} disabled={!!busy} className="rounded-md bg-brand-strong px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">Link to account</button>}
               <button onClick={disconnectWallet} className="rounded-md border border-line px-3 py-1.5 text-sm font-medium hover:border-ink-soft">Disconnect</button>
             </>} />
@@ -139,7 +140,8 @@ export function Account() {
         )}
         {guest && (
           <WalletRow title="Guest wallet" active={tradingWith === 'guest'} onUse={use('guest')} address={guest.publicKey} balance={balances[guest.publicKey] ?? null}
-            detail="Kept in this browser only. Clearing site data removes it." />
+            detail="Kept in this browser only. Clearing site data removes it."
+            actions={tradingWith === 'guest' ? <button onClick={() => faucet()} disabled={!!busy} className="rounded-md bg-yes px-3 py-1.5 text-sm font-semibold text-on-yes disabled:opacity-50">Get 1,000 tUSD</button> : undefined} />
         )}
       </section>
 

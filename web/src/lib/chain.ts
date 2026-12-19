@@ -95,6 +95,23 @@ export async function balanceOf(addr: string): Promise<bigint> {
   return (await tusdToken().balance({ id: addr })).result
 }
 
+/** True when the account exists on the network (it has been funded with test XLM). */
+export async function accountExists(addr: string): Promise<boolean> {
+  try {
+    await server.getAccount(addr)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Seconds until this address can claim the tUSD faucet again (0 = now). */
+export async function faucetWait(addr: string): Promise<number> {
+  return Number((await tusdToken().faucet_wait({ who: addr })).result)
+}
+
+export const FRIENDBOT_HELP = 'https://lab.stellar.org/account/fund'
+
 // ---------- trade history from contract events ----------
 
 export interface TradeEvent {
