@@ -8,7 +8,7 @@ type Position = { yes: bigint; no: bigint }
 
 /** `sellRequest` switches the panel to selling a held side (e.g. from the position card); `n` makes each request new. */
 export function TradePanel({ m, position, onDone, compact = false, initialYes = true, sellRequest }: { m: Market; position: Position; onDone: () => void; compact?: boolean; initialYes?: boolean; sellRequest?: { yes: boolean; n: number } | null }) {
-  const { run, busy, balance, now } = useApp()
+  const { run, busy, balance, now, faucet, tradingWith } = useApp()
   const [side, setSide] = useState<'buy' | 'sell'>('buy')
   const [yes, setYes] = useState(initialYes)
   const [amount, setAmountRaw] = useState('25')
@@ -164,6 +164,9 @@ export function TradePanel({ m, position, onDone, compact = false, initialYes = 
       </button>
       </>)}
       {short && <p className="mt-2 text-center text-xs text-no" role="alert">{side === 'sell' ? `You hold ${tusd(held)} ${yes ? 'Yes' : 'No'} shares.` : 'Not enough tUSD.'}</p>}
+      {short && side === 'buy' && tradingWith !== 'app' && (
+        <button type="button" onClick={() => faucet()} disabled={!!busy} className="mx-auto mt-2 block rounded-md bg-yes px-3 py-1.5 text-xs font-semibold text-on-yes disabled:opacity-50">Get 1,000 tUSD</button>
+      )}
       {balance !== null && side === 'buy' && <p className="mt-2 text-center text-xs text-text-2">Balance: {tusd(balance)} tUSD</p>}
     </div>
   )

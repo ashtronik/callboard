@@ -43,7 +43,7 @@ export function Create() {
     if (question.trim().length < 8) return setError('Write the question in full, e.g. “Will Arsenal beat Chelsea on Dec 26?”')
     if (closeSec < Date.now() / 1000 + 600) return setError('The close time must be at least 10 minutes from now.')
     if (seedUnits < 100n * 10_000_000n) return setError('Seed liquidity must be at least 100 tUSD.')
-    if (balance !== null && seedUnits > balance) return setError('Your balance is lower than the seed. Use Get tUSD first.')
+    if (balance !== null && seedUnits > balance) return setError('Your balance is lower than the seed. Get 1,000 tUSD on the Account page first.')
     let kind: Kind = { tag: 'Event', values: undefined }
     let finalRules = rules.trim()
     if (type === 'price') {
