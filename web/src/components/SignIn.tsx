@@ -32,7 +32,8 @@ function GoogleButton({ clientId, onCredential }: { clientId: string; onCredenti
     return () => { alive = false }
   }, [clientId, onCredential])
   if (failed) return <p className="text-sm text-no">Google sign-in could not load. Check your connection or try a wallet.</p>
-  return <div ref={ref} className="flex min-h-11 justify-center" />
+  // The page is color-scheme: dark; Google's iframe is light. Matching schemes keeps the iframe transparent (no white box around the pill).
+  return <div ref={ref} className="flex min-h-11 justify-center" style={{ colorScheme: 'light' }} />
 }
 
 /** Sign-in choices: Google account (recommended), a Stellar wallet, or a guest wallet. */
