@@ -8,6 +8,8 @@ Trade real football and NBA fixtures, crypto prices, politics, AI and anything e
 
 **Live app: https://callboard-markets.vercel.app** · Stellar **testnet** · tUSD is a test dollar with no value.
 
+**Demo video (1:55, step by step): https://drive.google.com/file/d/1PoUaJph5rbSIwiAJJimo611j4iMrBR2x/view?usp=sharing**: guest sign-in → buy → position → estimate → sell half → open a market → portfolio → leaderboard, recorded on the live testnet app.
+
 Built for Stellar Hacks: Full Orbit (DoraHacks, Dec 2026). All code was written during the hackathon (first commit after Dec 14, 2026 16:00 UTC).
 
 | Try it in 30 seconds | |
