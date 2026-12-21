@@ -84,7 +84,7 @@ Checks (all run in CI):
 cargo test                                  # 24 contract tests (callboard 16, accounts 5, tusd 3)
 cd web && npm run typecheck && npm test     # 11 web tests
 cd web && npm run build                     # production build
-node --test estimate/test/                  # 8 estimate-engine tests
+node --test estimate/test/*.test.mjs        # 8 estimate-engine tests
 cd keeper && npm ci && npm test             # 8 keeper tests
 ```
 

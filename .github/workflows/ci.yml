@@ -41,4 +41,4 @@ jobs:
       - run: npm ci
       - run: npm test
       - name: Estimate engine tests
-        run: node --test ../estimate/test/
+        run: node --test ../estimate/test/*.test.mjs
