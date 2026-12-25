@@ -73,7 +73,7 @@ describe('deciding a trade', () => {
   const open = bet({ tag: 'Open', values: undefined })
   const match = readMatch('NBA', event('pre'))!
   const price = readPrice(body(), KNICKS, NOW)!
-  const t = (over: Partial<TradeRequest> = {}): TradeRequest => ({ bet: 1n, buy: true, yes: true, qty: 1n, seen: 3500n, request: 'r', ...over })
+  const t = (over: Partial<TradeRequest> = {}): TradeRequest => ({ bet: 1n, buy: true, yes: true, qty: 1n, seen: 3500n, request: 'r', before: Infinity, ...over })
   const now = NOW / 1000
   const refusal = (f: () => unknown) => { try { f() } catch (e) { return (e as HttpError).code } return 'allowed' }
 
@@ -90,10 +90,19 @@ describe('deciding a trade', () => {
   })
   it('allows 3¢ during play by either clock, no more', () => {
     for (const [m, at] of [[match, match.kickoff], [readMatch('NBA', event('in'))!, now]] as const) {
-      expect(decide(t({ seen: 3200n }), open, m, price, at)).toBe(3500n)
-      expect(refusal(() => decide(t({ seen: 3199n }), open, m, price, at))).toBe('price_moved')
-      expect(refusal(() => decide(t({ buy: false, seen: 3701n }), open, m, price, at))).toBe('price_moved')
+      const no = { yes: false }
+      expect(decide(t({ ...no, seen: 6300n }), open, m, price, at)).toBe(6600n)
+      expect(refusal(() => decide(t({ ...no, seen: 6299n }), open, m, price, at))).toBe('price_moved')
+      expect(decide(t({ ...no, buy: false, seen: 6800n }), open, m, price, at)).toBe(6500n)
+      expect(refusal(() => decide(t({ ...no, buy: false, seen: 6801n }), open, m, price, at))).toBe('price_moved')
     }
+  })
+  it('allows less on a cheap bet, where 3¢ is a big part of the prize', () => {
+    const live = readMatch('NBA', event('in'))!
+    expect(decide(t({ seen: 3325n }), open, live, price, now)).toBe(3500n)
+    expect(refusal(() => decide(t({ seen: 3324n }), open, live, price, now))).toBe('price_moved')
+    expect(decide(t({ buy: false, seen: 3578n }), open, live, price, now)).toBe(3400n)
+    expect(refusal(() => decide(t({ buy: false, seen: 3579n }), open, live, price, now))).toBe('price_moved')
   })
   it('stops when the match is over, finished or called off', () => {
     expect(refusal(() => decide(t(), open, readMatch('NBA', event('post', true))!, price, now))).toBe('started')
@@ -114,6 +123,8 @@ it('writes and reads a bet key', () => {
 })
 
 it('counts one press once, and keeps people apart', () => {
+  // The page looks for this same number on Stellar when an answer gets lost.
+  expect(nonceFor('GCJIPCKZFNMDRNTIFDSIG47HMJGZIVR4NEWIBVOVWKVKGBHEC3I4BZ4T', 'a-request')).toBe(11895252878493504071n)
   expect(nonceFor('A', 'press-1')).toBe(nonceFor('A', 'press-1'))
   expect(nonceFor('A', 'press-1')).not.toBe(nonceFor('A', 'press-2'))
   expect(nonceFor('A', 'press-1')).not.toBe(nonceFor('B', 'press-1'))

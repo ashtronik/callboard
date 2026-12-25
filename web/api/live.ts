@@ -24,6 +24,7 @@ import { openBet } from '../server/liveOps.js'
 import { readRecords } from '../server/record.js'
 import { getSession } from '../server/session.js'
 import { settle } from '../server/settle.js'
+import { SIGN_WITHIN } from '../src/lib/liveRules.js'
 
 const MAX_QTY = 10n ** 15n
 
@@ -37,12 +38,15 @@ function readTrade(b: Record<string, unknown>): Omit<TradeRequest, 'bet'> {
   if (b.action !== 'buy' && b.action !== 'sell') throw new HttpError(400, 'action must be buy or sell.')
   if (typeof b.yes !== 'boolean') throw new HttpError(400, 'yes must be true or false.')
   if (typeof b.request !== 'string' || !/^[\w-]{8,64}$/.test(b.request)) throw new HttpError(400, 'request is invalid.')
+  if (typeof b.before !== 'number' || !Number.isSafeInteger(b.before)) throw new HttpError(400, 'before is invalid.')
   return {
     buy: b.action === 'buy',
     yes: b.yes,
     qty: whole(b.qty, 'qty', MAX_QTY),
     seen: whole(b.seen, 'seen', 9_900n),
     request: b.request,
+    // Counted from the press, not from now: a slow connection can deliver it a minute late.
+    before: Math.min(b.before, Date.now() + SIGN_WITHIN),
   }
 }
 

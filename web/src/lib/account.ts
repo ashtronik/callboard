@@ -20,12 +20,14 @@ export class ApiError extends Error {
   }
 }
 
-async function api<T>(path: string, body?: unknown): Promise<T> {
+/** `patience` is how many milliseconds to wait for an answer. */
+export async function api<T>(path: string, body?: unknown, patience?: number): Promise<T> {
   const res = await fetch(path, {
     method: body === undefined ? 'GET' : 'POST',
     headers: body === undefined ? undefined : { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
     credentials: 'same-origin',
+    signal: patience === undefined ? undefined : AbortSignal.timeout(patience),
   })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new ApiError(data.error ?? 'Request failed.', res.status, data.code)

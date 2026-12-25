@@ -2,7 +2,7 @@
 // - a Google account: the server signs from the user's app wallet (/api/tx)
 // - an external wallet or the guest wallet: signed here in the browser.
 // The arguments never include the acting address; it is always "me".
-import type { contract } from '@stellar/stellar-sdk'
+import type { SignTransaction } from '@stellar/stellar-sdk/contract'
 import { Client as CallboardClient, type Kind, type Outcome } from '../contracts/callboard'
 import { Client as TusdClient } from '../contracts/tusd'
 import { config } from './config'
@@ -29,7 +29,7 @@ export type ActionName = keyof ActionArgs
 
 export interface LocalSigner {
   publicKey: string
-  signTransaction: NonNullable<contract.ClientOptions['signTransaction']>
+  signTransaction: SignTransaction
 }
 
 export type Signer =

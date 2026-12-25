@@ -5,6 +5,7 @@
 import { createHash } from 'node:crypto'
 import { Keypair, StrKey } from '@stellar/stellar-sdk'
 import type { LiveBet } from '../src/contracts/live.js'
+import { APP_LIFE, LIVE_ERRORS, worstPrice } from '../src/lib/liveRules.js'
 import { marketFor, pickOf, readPick, yesOutcome, type Bet } from './bets.js'
 import { fetchPlayerOffer } from './bookmakers.js'
 import { contractError, liveAs, liveReader } from './chain.js'
@@ -16,11 +17,7 @@ import { signQuote, type Quote } from './quote.js'
 import { sendTx } from './send.js'
 
 /** Seconds a signed price lasts. A wallet pop-up needs longer than our server. */
-const LIFE = { app: 20, wallet: 45 }
-/** The price may move this much against the person after they saw it: 1¢. */
-const MAX_MOVE = 100n
-/** During play prices move all the time, so a little more: 3¢. */
-const MAX_MOVE_LIVE = 300n
+const LIFE = { app: APP_LIFE, wallet: 45 }
 /**
  * How long a live bet waits after the press before its price is taken.
  * Measured on Spurs at Knicks, Dec 25, 2026: a basket was in the price after
@@ -97,6 +94,8 @@ export interface TradeRequest {
   seen: bigint
   /** Made once per press, and repeated on a retry, so it can only count once. */
   request: string
+  /** No price is signed after this moment, so the page knows when a lost bet can no longer happen. */
+  before: number
 }
 
 /** Same press by the same person, same number; nobody else can use it up. */
@@ -110,8 +109,8 @@ export function decide(t: TradeRequest, bet: LiveBet, match: Match, price: BetPr
   if (match.state === 'post') throw new HttpError(409, 'This match is over, so this bet is closed.', 'started')
   const side = t.yes ? price.yes : price.no
   const real = t.buy ? side.buy : side.sell
-  const worse = t.buy ? real - t.seen : t.seen - real
-  if (worse > (inPlay(match, now) ? MAX_MOVE_LIVE : MAX_MOVE)) throw new HttpError(409, `The price moved to ${cents(real)}. Check it and try again.`, 'price_moved')
+  const worst = worstPrice(t.buy, t.seen, inPlay(match, now))
+  if (t.buy ? real > worst : real < worst) throw new HttpError(409, `The price moved to ${cents(real)}. Check it and try again.`, 'price_moved')
   return real
 }
 
@@ -122,6 +121,7 @@ export async function quoteFor(who: string, t: TradeRequest, ownWallet = false):
   const bet = await getBet(t.bet)
   const ref = parseBetKey(bet.key)
   const { match, price } = await look(ref, ownWallet)
+  if (Date.now() > t.before) throw new HttpError(503, 'That took too long, so nothing was placed. Try again.', 'slow')
   const now = Math.floor(Date.now() / 1000)
   const quote: Quote = {
     contract: chain.live,
@@ -160,21 +160,8 @@ async function getBet(id: bigint): Promise<LiveBet> {
   }
 }
 
-const MESSAGES: Record<number, [status: number, message: string, code: string]> = {
-  3: [409, "You don't have enough tUSD for this bet.", 'low_balance'],
-  101: [404, 'No such bet.', 'not_found'],
-  103: [409, 'This bet is closed.', 'closed'],
-  104: [409, 'That price ran out. Try again.', 'price_expired'],
-  105: [409, 'The match just changed, so that price was cancelled. Try again.', 'price_cancelled'],
-  106: [409, 'This bet was already placed.', 'already_placed'],
-  107: [409, "This bet is too big for us to cover right now. Try a smaller amount.", 'reserve_full'],
-  108: [409, 'This side is full right now. Try a smaller amount.', 'side_full'],
-  109: [400, 'The most you can bet at once is 100 tUSD.', 'too_big'],
-  110: [409, "You don't have that many shares to sell.", 'few_shares'],
-}
-
 /** Contract refusals in plain words; anything else stays an unknown error. */
 export function plainError(e: unknown): unknown {
-  const known = MESSAGES[contractError(e) ?? 0]
+  const known = LIVE_ERRORS[contractError(e) ?? 0]
   return known ? new HttpError(...known) : e
 }

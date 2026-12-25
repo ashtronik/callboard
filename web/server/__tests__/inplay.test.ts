@@ -85,10 +85,17 @@ describe('looking at a match during play', () => {
   })
   it('signs the new price for a short time only, counted from after the wait', async () => {
     source.bet.mockResolvedValue({ result: { id: 7n, key: 'EPL:401878737:goals-2.5:epl-ast-lee-2026-12-26-total-2pt5', status: { tag: 'Open' }, round: 2 } })
-    const t = { bet: 7n, buy: true, yes: true, qty: 1n, seen: 4900n, request: 'r' }
+    const t = { bet: 7n, buy: true, yes: true, qty: 1n, seen: 4940n, request: 'r', before: Infinity }
     const { value } = await run(() => quoteFor(Keypair.random().publicKey(), t, true))
     expect(value?.quote).toMatchObject({ price: 5200n, round: 2, until: BigInt((START + LIVE_WAIT) / 1000 + 20) })
-    expect((await run(() => quoteFor(Keypair.random().publicKey(), { ...t, seen: 4899n }, true))).code).toBe('price_moved')
+    expect((await run(() => quoteFor(Keypair.random().publicKey(), { ...t, seen: 4939n }, true))).code).toBe('price_moved')
+  })
+  it('signs nothing after the moment the page stops waiting', async () => {
+    source.bet.mockResolvedValue({ result: { id: 7n, key: 'EPL:401878737:goals-2.5:epl-ast-lee-2026-12-26-total-2pt5', status: { tag: 'Open' }, round: 2 } })
+    const t = { bet: 7n, buy: true, yes: true, qty: 1n, seen: 5200n, request: 'r' }
+    const at = async (before: number) => { vi.setSystemTime(START); return (await run(() => quoteFor(Keypair.random().publicKey(), { ...t, before }, true))).code }
+    expect(await at(START + LIVE_WAIT)).toBe('ok')
+    expect(await at(START + LIVE_WAIT - 1)).toBe('slow')
   })
 })
 
