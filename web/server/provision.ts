@@ -10,8 +10,9 @@
 // faucet); we never pay twice to recover from it.
 import type { Keypair } from '@stellar/stellar-sdk'
 import { STARTING_BALANCE } from './env.js'
-import { accountExists, accountsAs, contractError, fundWithFriendbot, sendTx, tusdAs } from './chain.js'
+import { accountExists, accountsAs, contractError, fundWithFriendbot, tusdAs } from './chain.js'
 import { adminKeypair } from './keys.js'
+import { sendTx } from './send.js'
 
 const ALREADY_REGISTERED = 1
 const ALREADY_GRANTED = 3

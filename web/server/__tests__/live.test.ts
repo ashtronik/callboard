@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest'
+import type { LiveBet } from '../../src/contracts/live'
+import { HttpError } from '../http'
+import { betKey, decide, nonceFor, parseBetKey, plainError, type TradeRequest } from '../live'
+import { readMatch } from '../match'
+import { readPrice } from '../price'
+
+const NOW = Date.parse('2026-12-25T11:42:30Z')
+// The real answer for Knicks v Spurs on Dec 25, 2026: "yes" is the Spurs.
+const body = (over = {}) => ({
+  data: {
+    outcomes: ['Spurs', 'Knicks'],
+    prices: { yes: { bestBid: 0.65, bestAsk: 0.66 }, no: { bestBid: 0.34, bestAsk: 0.35 } },
+    lastUpdated: '2026-12-25T11:42:04.990Z',
+    ...over,
+  },
+})
+const KNICKS = 'New York Knicks', SPURS = 'San Antonio Spurs'
+
+describe('reading a price', () => {
+  it('picks the side by team name, not by position', () => {
+    expect(readPrice(body(), KNICKS, NOW)).toMatchObject({ yes: { buy: 3500n, sell: 3400n }, no: { buy: 6600n, sell: 6500n } })
+    expect(readPrice(body(), SPURS, NOW)).toMatchObject({ yes: { buy: 6600n, sell: 6500n }, no: { buy: 3500n, sell: 3400n } })
+  })
+  it('rounds in the reserve’s favour', () => {
+    const p = { yes: { bestBid: 0.65001, bestAsk: 0.65999 }, no: { bestBid: 0.34001, bestAsk: 0.34999 } }
+    expect(readPrice(body({ prices: p }), SPURS, NOW)?.yes).toEqual({ buy: 6600n, sell: 6500n })
+  })
+  it.each([
+    ['an old price', {}, KNICKS, NOW + 60_000],
+    ['no time on it', { lastUpdated: undefined }, KNICKS, NOW],
+    ['the wrong match', { outcomes: ['Heat', 'Celtics'] }, KNICKS, NOW],
+    ['both names matching', { outcomes: ['Knicks', 'New York Knicks'] }, KNICKS, NOW],
+    ['a wide spread', { prices: { yes: { bestBid: 0.5, bestAsk: 0.66 }, no: { bestBid: 0.34, bestAsk: 0.5 } } }, KNICKS, NOW],
+    ['an empty side', { prices: { yes: { bestBid: 0.65, bestAsk: 0.66 }, no: {} } }, KNICKS, NOW],
+    ['a nearly decided match', { prices: { yes: { bestBid: 0.985, bestAsk: 0.99 }, no: { bestBid: 0.01, bestAsk: 0.015 } } }, KNICKS, NOW],
+    ['free money across both sides', { prices: { yes: { bestBid: 0.6, bestAsk: 0.61 }, no: { bestBid: 0.34, bestAsk: 0.35 } } }, KNICKS, NOW],
+  ])('refuses %s', (_name, over, team, now) => {
+    expect(readPrice(body(over), team, now)).toBeNull()
+  })
+  it('refuses an empty answer', () => expect(readPrice({}, KNICKS, NOW)).toBeNull())
+})
+
+const event = (state: string, completed = false, scores = ['0', '0']) => ({
+  date: '2026-12-25T17:00Z',
+  status: { type: { state, completed } },
+  competitions: [{ competitors: [
+    { homeAway: 'home', score: scores[0], team: { displayName: KNICKS } },
+    { homeAway: 'away', score: scores[1], team: { displayName: SPURS } },
+  ] }],
+})
+
+describe('reading a match', () => {
+  it('knows teams, score and stage', () => {
+    expect(readMatch(event('in', false, ['51', '48']))).toMatchObject({ home: KNICKS, away: SPURS, homeScore: 51, awayScore: 48, state: 'in', finished: false })
+    expect(readMatch(event('post', true))?.finished).toBe(true)
+  })
+  it('does not call a postponed match finished', () => expect(readMatch(event('post', false))?.finished).toBe(false))
+  it('refuses answers it does not understand', () => {
+    expect(readMatch({})).toBeNull()
+    expect(readMatch(event('unknown'))).toBeNull()
+  })
+})
+
+describe('deciding a trade', () => {
+  const bet = (status: LiveBet['status']) => ({ id: 1n, status, round: 0 }) as LiveBet
+  const open = bet({ tag: 'Open', values: undefined })
+  const match = readMatch(event('pre'))!
+  const price = readPrice(body(), KNICKS, NOW)!
+  const t = (over: Partial<TradeRequest> = {}): TradeRequest => ({ bet: 1n, buy: true, yes: true, qty: 1n, seen: 3500n, request: 'r', ...over })
+  const now = NOW / 1000
+  const refusal = (f: () => unknown) => { try { f() } catch (e) { return (e as HttpError).code } return 'allowed' }
+
+  it('uses the buying price to buy and the lower selling price to sell', () => {
+    expect(decide(t(), open, match, price, now)).toBe(3500n)
+    expect(decide(t({ buy: false, seen: 3400n }), open, match, price, now)).toBe(3400n)
+    expect(decide(t({ yes: false, seen: 6600n }), open, match, price, now)).toBe(6600n)
+  })
+  it('allows 1¢ of movement, no more, and always gives a better price', () => {
+    expect(decide(t({ seen: 3400n }), open, match, price, now)).toBe(3500n)
+    expect(refusal(() => decide(t({ seen: 3399n }), open, match, price, now))).toBe('price_moved')
+    expect(refusal(() => decide(t({ buy: false, seen: 3501n }), open, match, price, now))).toBe('price_moved')
+    expect(decide(t({ seen: 5000n }), open, match, price, now)).toBe(3500n)
+  })
+  it('stops at kick-off by either clock', () => {
+    expect(refusal(() => decide(t(), open, match, price, match.kickoff))).toBe('started')
+    expect(refusal(() => decide(t(), open, readMatch(event('in'))!, price, now))).toBe('started')
+  })
+  it('stops when the bet is paused or decided', () => {
+    expect(refusal(() => decide(t(), bet({ tag: 'Paused', values: undefined }), match, price, now))).toBe('paused')
+    expect(refusal(() => decide(t(), bet({ tag: 'Called', values: [{ tag: 'Yes', values: undefined }, 1n] }), match, price, now))).toBe('closed')
+  })
+})
+
+it('writes and reads a bet key', () => {
+  const ref = { league: 'NBA', eventId: '401909097', team: 'home', slug: 'nba-sas-nyk-2026-12-25' } as const
+  expect(parseBetKey(betKey(ref))).toEqual(ref)
+  for (const bad of ['', 'NBA:1:home', 'XYZ:1:home:a', 'NBA:1:home:../x', 'toString:1:home:a']) expect(() => parseBetKey(bad)).toThrow('No such bet')
+})
+
+it('counts one press once, and keeps people apart', () => {
+  expect(nonceFor('A', 'press-1')).toBe(nonceFor('A', 'press-1'))
+  expect(nonceFor('A', 'press-1')).not.toBe(nonceFor('A', 'press-2'))
+  expect(nonceFor('A', 'press-1')).not.toBe(nonceFor('B', 'press-1'))
+})
+
+it('turns contract refusals into plain words and leaves the rest alone', () => {
+  expect((plainError(new Error('HostError: Error(Contract, #106)')) as HttpError).code).toBe('already_placed')
+  const other = new Error('network down')
+  expect(plainError(other)).toBe(other)
+})
