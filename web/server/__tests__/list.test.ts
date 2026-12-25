@@ -1,0 +1,92 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { LiveBet } from '../../src/contracts/live'
+import { readMatch } from '../match'
+import { readOffers } from '../offers'
+import recorded from './fixtures/markets.json'
+
+const chain = vi.hoisted(() => ({ find: vi.fn(), open: vi.fn(), balance: vi.fn(), fetchMatch: vi.fn(), fetchOffers: vi.fn(), fetchPrice: vi.fn() }))
+vi.mock('../chain', async (original) => ({
+  ...(await original<typeof import('../chain')>()),
+  liveReader: () => ({ find: chain.find }), liveAs: () => ({ open: chain.open }), tusdBalance: chain.balance,
+}))
+vi.mock('../env', async (original) => {
+  const { Keypair } = await import('@stellar/stellar-sdk')
+  return { ...(await original<typeof import('../env')>()), env: { liveOperatorSecret: Keypair.random().secret() } }
+})
+vi.mock('../send', () => ({ server: {}, sendTx: async (build: () => Promise<{ result: bigint }>) => ({ result: (await build()).result, hash: 'abc' }) }))
+vi.mock('../match', async (original) => ({ ...(await original<typeof import('../match')>()), fetchMatch: chain.fetchMatch }))
+vi.mock('../offers', async (original) => ({ ...(await original<typeof import('../offers')>()), fetchOffers: chain.fetchOffers }))
+vi.mock('../price', async (original) => ({ ...(await original<typeof import('../price')>()), fetchPrice: chain.fetchPrice }))
+const { joinBets, readMatchId } = await import('../list')
+const { openBet } = await import('../liveOps')
+
+const villa = readMatch('EPL', recorded.epl.match)!
+const offers = readOffers(recorded.epl.markets, villa)
+const KEY = 'EPL:401878737:goals-2.5:epl-ast-lee-2026-12-26-total-2pt5'
+const opened = (over: Partial<LiveBet> = {}): LiveBet => ({
+  id: 7n, key: KEY, question: 'Aston Villa v Leeds: over 2.5 goals', status: { tag: 'Open', values: undefined as unknown as void },
+  round: 0, hold: 600n, refund_after: 0n, yes: 50n, no: 20n, cost: 30n, holders: 2, ...over,
+} as LiveBet)
+
+describe('a match with its bets', () => {
+  it('shows what people already hold beside the real price', () => {
+    const bets = joinBets(villa, offers, [opened()])
+    expect(bets).toHaveLength(offers.length)
+    expect(bets.find((b) => b.pick === 'goals-2.5')).toMatchObject({ id: 7n, status: 'open', shares: { yes: 50n, no: 20n }, price: { yes: { buy: 5200n } } })
+    expect(bets.find((b) => b.pick === 'home')).toMatchObject({ id: null, status: 'open' })
+  })
+  it('never prices a bet that is paused or called', () => {
+    const paused = joinBets(villa, offers, [opened({ status: { tag: 'Paused', values: undefined } as never })])
+    expect(paused.find((b) => b.id === 7n)).toMatchObject({ status: 'paused', price: null })
+    const called = joinBets(villa, offers, [opened({ status: { tag: 'Called', values: [{ tag: 'No', values: undefined }, 5n] } as never })])
+    expect(called.find((b) => b.id === 7n)).toMatchObject({ status: 'No', price: null })
+  })
+  it('keeps a bet people hold when its price is gone', () => {
+    expect(joinBets(villa, [], [opened()])).toMatchObject([{ id: 7n, label: 'Over 2.5 goals', group: 'Goals', price: null }])
+  })
+  it('ignores other matches and unreadable bets', () => {
+    expect(joinBets(villa, [], [opened({ key: KEY.replace('401878737', '1') }), opened({ key: 'old format' })])).toEqual([])
+  })
+  it.each(['', 'EPL', 'EPL:', 'epl:1', 'XXX:1', 'EPL:1:2', 'EPL:../1'])('refuses %o as a match', (id) => expect(() => readMatchId(id)).toThrow('No such match.'))
+})
+
+describe('opening a bet for its first buyer', () => {
+  const buyer = { who: 'G...', amount: 5n }
+  beforeEach(() => {
+    vi.clearAllMocks()
+    chain.fetchMatch.mockResolvedValue(villa)
+    chain.fetchOffers.mockResolvedValue(offers)
+    chain.fetchPrice.mockResolvedValue({})
+    chain.find.mockResolvedValue({ result: 0n })
+    chain.open.mockResolvedValue({ result: 9n })
+    chain.balance.mockResolvedValue(5n)
+  })
+  it('opens it once, with our wording and the market it came from', async () => {
+    expect(await openBet('EPL', '401878737', 'goals-2.5', buyer)).toEqual({ id: 9n, hash: 'abc' })
+    expect(chain.open).toHaveBeenCalledWith({ question: 'Aston Villa v Leeds: over 2.5 goals', key: KEY, hold: 600n, refund_after: BigInt(villa.kickoff + 48 * 3600) })
+  })
+  it('gives corners a longer check before paying', async () => {
+    await openBet('EPL', '401878737', 'corners-9.5')
+    expect(chain.open.mock.calls[0][0]).toMatchObject({ hold: 3600n })
+  })
+  it('uses the one already open', async () => {
+    chain.find.mockResolvedValue({ result: 7n })
+    expect((await openBet('EPL', '401878737', 'goals-2.5', buyer)).id).toBe(7n)
+    expect(chain.open).not.toHaveBeenCalled()
+  })
+  it('uses the other person\'s when two people open it at once', async () => {
+    chain.find.mockResolvedValueOnce({ result: 0n }).mockResolvedValue({ result: 8n })
+    chain.open.mockRejectedValue(new Error('HostError: Error(Contract, #113)'))
+    expect((await openBet('EPL', '401878737', 'goals-2.5', buyer)).id).toBe(8n)
+  })
+  it.each([
+    ['someone who cannot pay', () => chain.balance.mockResolvedValue(4n), 'low_balance'],
+    ['a match that started', () => chain.fetchMatch.mockResolvedValue({ ...villa, state: 'in' }), 'started'],
+    ['a bet nobody prices', () => chain.fetchOffers.mockResolvedValue([]), 'no_price'],
+    ['a price that is gone now', () => chain.fetchPrice.mockRejectedValue(Object.assign(new Error('gone'), { code: 'no_price' })), 'no_price'],
+  ])('never opens one for %s', async (_who, change, code) => {
+    change()
+    await expect(openBet('EPL', '401878737', 'goals-2.5', buyer)).rejects.toMatchObject({ code })
+    expect(chain.open).not.toHaveBeenCalled()
+  })
+})

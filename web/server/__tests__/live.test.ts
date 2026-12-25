@@ -42,6 +42,7 @@ describe('reading a price', () => {
 })
 
 const event = (state: string, completed = false, scores = ['0', '0']) => ({
+  id: '401909097',
   date: '2026-12-25T17:00Z',
   status: { type: { state, completed } },
   competitions: [{ competitors: [
@@ -52,20 +53,20 @@ const event = (state: string, completed = false, scores = ['0', '0']) => ({
 
 describe('reading a match', () => {
   it('knows teams, score and stage', () => {
-    expect(readMatch(event('in', false, ['51', '48']))).toMatchObject({ home: KNICKS, away: SPURS, homeScore: 51, awayScore: 48, state: 'in', finished: false })
-    expect(readMatch(event('post', true))?.finished).toBe(true)
+    expect(readMatch('NBA', event('in', false, ['51', '48']))).toMatchObject({ home: { name: KNICKS, score: 51 }, away: { name: SPURS, score: 48 }, state: 'in', finished: false })
+    expect(readMatch('NBA', event('post', true))?.finished).toBe(true)
   })
-  it('does not call a postponed match finished', () => expect(readMatch(event('post', false))?.finished).toBe(false))
+  it('does not call a postponed match finished', () => expect(readMatch('NBA', event('post', false))?.finished).toBe(false))
   it('refuses answers it does not understand', () => {
-    expect(readMatch({})).toBeNull()
-    expect(readMatch(event('unknown'))).toBeNull()
+    expect(readMatch('NBA', {})).toBeNull()
+    expect(readMatch('NBA', event('unknown'))).toBeNull()
   })
 })
 
 describe('deciding a trade', () => {
   const bet = (status: LiveBet['status']) => ({ id: 1n, status, round: 0 }) as LiveBet
   const open = bet({ tag: 'Open', values: undefined })
-  const match = readMatch(event('pre'))!
+  const match = readMatch('NBA', event('pre'))!
   const price = readPrice(body(), KNICKS, NOW)!
   const t = (over: Partial<TradeRequest> = {}): TradeRequest => ({ bet: 1n, buy: true, yes: true, qty: 1n, seen: 3500n, request: 'r', ...over })
   const now = NOW / 1000
@@ -84,7 +85,7 @@ describe('deciding a trade', () => {
   })
   it('stops at kick-off by either clock', () => {
     expect(refusal(() => decide(t(), open, match, price, match.kickoff))).toBe('started')
-    expect(refusal(() => decide(t(), open, readMatch(event('in'))!, price, now))).toBe('started')
+    expect(refusal(() => decide(t(), open, readMatch('NBA', event('in'))!, price, now))).toBe('started')
   })
   it('stops when the bet is paused or decided', () => {
     expect(refusal(() => decide(t(), bet({ tag: 'Paused', values: undefined }), match, price, now))).toBe('paused')
@@ -93,9 +94,11 @@ describe('deciding a trade', () => {
 })
 
 it('writes and reads a bet key', () => {
-  const ref = { league: 'NBA', eventId: '401909097', team: 'home', slug: 'nba-sas-nyk-2026-12-25' } as const
+  const ref = { league: 'NBA', eventId: '401909097', bet: { kind: 'win', side: 'home' }, slug: 'nba-sas-nyk-2026-12-25' } as const
+  // The key of the first bet on testnet must keep working.
+  expect(betKey(ref)).toBe('NBA:401909097:home:nba-sas-nyk-2026-12-25')
   expect(parseBetKey(betKey(ref))).toEqual(ref)
-  for (const bad of ['', 'NBA:1:home', 'XYZ:1:home:a', 'NBA:1:home:../x', 'toString:1:home:a']) expect(() => parseBetKey(bad)).toThrow('No such bet')
+  for (const bad of ['', 'NBA:1:home', 'XYZ:1:home:a', 'NBA:1:home:../x', 'NBA:1:draw:a', 'NBA:1:goals-2.5:a', 'toString:1:home:a']) expect(() => parseBetKey(bad)).toThrow('No such bet')
 })
 
 it('counts one press once, and keeps people apart', () => {

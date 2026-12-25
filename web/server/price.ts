@@ -1,8 +1,9 @@
 // Real prices for match bets, from the prediction markets CoinStats carries
-// (https://openapi.coinstats.app). A price is only used when it is fresh,
-// tight and clearly about the right team; otherwise the bet is not offered.
+// (https://coinstats.app/api-docs). A price is only used when it is fresh,
+// tight and clearly about the right outcome; otherwise the bet is not offered.
 import { sameTeam } from '../../estimate/index.mjs'
 import { HttpError } from './http.js'
+import { forget, pacer, remember } from './remember.js'
 
 /** What a person pays or gets per share, in hundredths of a cent (6,400 = 64¢). */
 export interface SidePrice { buy: bigint; sell: bigint }
@@ -19,7 +20,7 @@ const MAX_TRIES = 3
 
 export const noPrice = () => new HttpError(503, 'No price right now. Try again in a moment.', 'no_price')
 
-interface Side { bestBid?: number; bestAsk?: number }
+export interface Side { bestBid?: number; bestAsk?: number }
 interface Body {
   data?: { outcomes?: string[]; prices?: { yes?: Side; no?: Side }; lastUpdated?: string }
 }
@@ -35,66 +36,69 @@ function side(s: Side | undefined): SidePrice | null {
 const tooOld = (body: Body, now = Date.now()) => !(now - Date.parse(body.data?.lastUpdated ?? '') <= MAX_AGE)
 
 /**
- * Reads a price for "`team` wins". CoinStats' "yes" is simply the first team
- * listed, not the home team, so the side is always picked by name.
+ * Puts a market's two sides in our order. Its first outcome is not always the
+ * one our bet calls "Yes", so the side is picked by name: "Over", or a team.
  */
-export function readPrice(body: Body, team: string, now = Date.now()): BetPrice | null {
-  const d = body.data
-  const at = Date.parse(d?.lastUpdated ?? '')
-  if (!d || tooOld(body, now)) return null
-  const named = (d.outcomes ?? []).map((o) => sameTeam(o, team))
+export function pairUp(outcomes: string[] | undefined, yes: string, a: Side | undefined, b: Side | undefined): Omit<BetPrice, 'at'> | null {
+  const named = (outcomes ?? []).map((o) => sameTeam(o, yes))
   if (named.length !== 2 || named[0] === named[1]) return null
-  const first = side(d.prices?.yes), second = side(d.prices?.no)
+  const first = side(a), second = side(b)
   if (!first || !second) return null
   // Buying both sides must never cost less than the 1 tUSD one of them pays.
   if (first.buy + second.buy < 10_000n) return null
-  return named[0] ? { yes: first, no: second, at } : { yes: second, no: first, at }
+  return named[0] ? { yes: first, no: second } : { yes: second, no: first }
 }
 
-const cache = new Map<string, { at: number; body: Promise<Body> }>()
-
-async function load(slug: string): Promise<Body> {
-  const url = `https://api.coinstats.app/v1/prediction/markets/${encodeURIComponent(slug)}/prices`
-  const res = await fetch(url, {
-    headers: { 'X-API-KEY': process.env.COINSTATS_API_KEY ?? '' },
-    signal: AbortSignal.timeout(TIMEOUT),
-  })
-  if (!res.ok) throw new Error(`coinstats ${res.status}`)
-  return (await res.json()) as Body
+/** Reads the live price of a bet whose "Yes" is the outcome named `yes`. */
+export function readPrice(body: Body, yes: string, now = Date.now()): BetPrice | null {
+  const d = body.data
+  if (!d || tooOld(body, now)) return null
+  const pair = pairUp(d.outcomes, yes, d.prices?.yes, d.prices?.no)
+  return pair && { ...pair, at: Date.parse(d.lastUpdated ?? '') }
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-/** One answer shared by everyone who asks within a few seconds. */
-function shared(slug: string): Promise<Body> {
-  const hit = cache.get(slug)
-  if (hit && Date.now() - hit.at <= CACHE_FOR) return hit.body
-  const body = load(slug)
-  cache.set(slug, { at: Date.now(), body })
-  body.catch(() => cache.delete(slug))
-  return body
+/**
+ * CoinStats refuses the 31st call in a second (measured Dec 25, 2026). Lists
+ * take turns below that, so there is always room for the price of a trade.
+ */
+const listTurn = pacer(18)
+
+export async function coinstats<T>(path: string, list = false): Promise<T> {
+  for (let tries = 0; ; tries++) {
+    if (list) await listTurn()
+    const res = await fetch(`https://api.coinstats.app/v1/prediction/${path}`, {
+      headers: { 'X-API-KEY': process.env.COINSTATS_API_KEY ?? '' },
+      signal: AbortSignal.timeout(TIMEOUT),
+    })
+    if (res.ok) return (await res.json()) as T
+    if (res.status !== 429 || tries === 2) throw new Error(`coinstats ${res.status}`)
+    await wait(1_000)
+  }
 }
 
 /**
  * CoinStats refreshes a market when someone asks for it, so after a quiet
  * spell the first answer is old and a fresh one follows a moment later.
  */
-export async function fetchPrice(slug: string, team: string): Promise<BetPrice> {
+export async function fetchPrice(slug: string, yes: string): Promise<BetPrice> {
+  const key = `price:${slug}`
   for (let tries = 0; ; tries++) {
     let body: Body
     try {
-      body = await shared(slug)
+      body = await remember(key, CACHE_FOR, () => coinstats<Body>(`markets/${encodeURIComponent(slug)}/prices`))
     } catch (e) {
       console.error('price source failed', slug, e)
       throw noPrice()
     }
-    const price = readPrice(body, team)
+    const price = readPrice(body, yes)
     if (price) return price
     if (!tooOld(body) || tries === MAX_TRIES) {
       console.error('price refused', slug, JSON.stringify(body.data))
       throw noPrice()
     }
-    cache.delete(slug)
+    forget(key)
     await wait(RETRY_AFTER)
   }
 }

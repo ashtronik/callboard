@@ -1,10 +1,19 @@
-// POST /api/live: buy or sell one live bet at the real price right now.
+// GET /api/live: matches with their real prices.
+//   (nothing)            every match from the last day to five days ahead
+//   ?match=ID            one match with everything offered on it
+//   ?match=ID&pick=NAME  the live price of one bet
+//   ?who=ADDRESS         the bets an address holds
+// POST /api/live: buy or sell one bet at the real price right now. The bet is
+// named by `match` and `pick`, or by its number once it is open.
 // Signed in: placed from the person's app wallet. Otherwise `who` is a wallet
 // address, and the signed price goes back for that wallet to submit itself.
 import { Buffer } from 'node:buffer'
+import { StrKey } from '@stellar/stellar-sdk'
 import { handle, HttpError, json, readJson, requireSameOrigin } from '../server/http.js'
 import { appWalletFor } from '../server/keys.js'
+import { betsOf, listMatch, listMatches, livePrice, readMatchId } from '../server/list.js'
 import { quoteFor, trade, type TradeRequest } from '../server/live.js'
+import { openBet } from '../server/liveOps.js'
 import { getSession } from '../server/session.js'
 
 const MAX_QTY = 10n ** 15n
@@ -14,12 +23,12 @@ function whole(v: unknown, name: string, max: bigint): bigint {
   return BigInt(v)
 }
 
-function readTrade(b: Record<string, unknown>): TradeRequest {
+/** Everything about a trade except which bet it is. */
+function readTrade(b: Record<string, unknown>): Omit<TradeRequest, 'bet'> {
   if (b.action !== 'buy' && b.action !== 'sell') throw new HttpError(400, 'action must be buy or sell.')
   if (typeof b.yes !== 'boolean') throw new HttpError(400, 'yes must be true or false.')
   if (typeof b.request !== 'string' || !/^[\w-]{8,64}$/.test(b.request)) throw new HttpError(400, 'request is invalid.')
   return {
-    bet: whole(b.bet, 'bet', 10n ** 12n),
     buy: b.action === 'buy',
     yes: b.yes,
     qty: whole(b.qty, 'qty', MAX_QTY),
@@ -28,17 +37,46 @@ function readTrade(b: Record<string, unknown>): TradeRequest {
   }
 }
 
+/** Reads which bet it is, opening it on Stellar if this is its first buyer. */
+async function readBet(b: Record<string, unknown>, t: Omit<TradeRequest, 'bet'>, who: string): Promise<bigint> {
+  if (b.bet !== undefined) return whole(b.bet, 'bet', 10n ** 12n)
+  if (typeof b.match !== 'string' || typeof b.pick !== 'string') throw new HttpError(400, 'Name the bet by match and pick.')
+  if (!t.buy) throw new HttpError(400, 'Selling needs the number of the bet.')
+  return (await openBet(...readMatchId(b.match), b.pick, { who, amount: t.qty })).id
+}
+
+/**
+ * Shared by everyone for `seconds`. After that the last answer still goes out
+ * at once while a new one is fetched, so nobody waits; `at` says how old it is.
+ * A trade never uses these prices: it reads its own.
+ */
+const cached = (seconds: number) => ({ headers: { 'cache-control': `public, max-age=0, s-maxage=${seconds}, stale-while-revalidate=3600` } })
+
+export const GET = handle(async (req) => {
+  const q = new URL(req.url).searchParams
+  const match = q.get('match'), pick = q.get('pick'), who = q.get('who')
+  if (who) return json({ bets: await betsOf(who) })
+  if (match && pick) return json(await livePrice(match, pick))
+  if (match) {
+    const found = await listMatch(match)
+    return json({ match: found, at: Date.now() }, cached(found.pricesDown ? 3 : 15))
+  }
+  const matches = await listMatches()
+  return json({ matches, at: Date.now() }, cached(matches.some((m) => m.pricesDown) ? 3 : 30))
+})
+
 export const POST = handle(async (req) => {
   requireSameOrigin(req)
-  const body = await readJson<Record<string, unknown>>(req)
-  const t = readTrade(body ?? {})
+  const body = (await readJson<Record<string, unknown>>(req)) ?? {}
+  const wanted = readTrade(body)
   if (typeof body.who === 'string') {
-    const { quote, sig } = await quoteFor(body.who, t)
+    if (!StrKey.isValidEd25519PublicKey(body.who)) throw new HttpError(400, 'That is not a Stellar address.')
+    const { quote, sig } = await quoteFor(body.who, { ...wanted, bet: await readBet(body, wanted, body.who) })
     return json({ ok: true, quote, sig: sig.toString('hex') })
   }
   const s = await getSession(req)
   if (!s) throw new HttpError(401, 'Sign in to continue.', 'signed_out')
   const app = appWalletFor(Buffer.from(s.uid, 'hex'))
   if (app.publicKey() !== s.app) throw new HttpError(401, 'Session no longer matches this account. Sign in again.')
-  return json({ ok: true, ...(await trade(app, t)) })
+  return json({ ok: true, ...(await trade(app, { ...wanted, bet: await readBet(body, wanted, app.publicKey()) })) })
 })

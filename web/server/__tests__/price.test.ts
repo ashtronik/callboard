@@ -55,7 +55,8 @@ it('does not keep asking when the price is fresh but unusable', async () => {
   expect(asked).toBe(1)
 })
 it.each([401, 429, 500])('refuses on error %i and remembers nothing', async (status) => {
-  answers = [() => new Response('', { status }), aged(2)]
+  // Being refused for asking too often is tried three times; an error once.
+  answers = [...Array(status === 429 ? 3 : 1).fill(() => new Response('', { status })), aged(2)]
   const slug = `down-${status}`
   expect(await ask(slug)).toBe('no_price')
   expect(await ask(slug)).toBe(3500n)
@@ -63,4 +64,9 @@ it.each([401, 429, 500])('refuses on error %i and remembers nothing', async (sta
 it('refuses when the source does not answer', async () => {
   answers = [() => { throw new Error('timed out') }]
   expect(await ask()).toBe('no_price')
+})
+
+it('gets the price when it is only refused once', async () => {
+  answers = [() => new Response('', { status: 429 }), aged(2)]
+  expect(await ask('busy')).toBe(3500n)
 })

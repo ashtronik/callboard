@@ -3,10 +3,11 @@
 import { createHash } from 'node:crypto'
 import { Keypair, StrKey } from '@stellar/stellar-sdk'
 import type { LiveBet } from '../src/contracts/live.js'
+import { marketFor, pickOf, readPick, yesOutcome, type Bet } from './bets.js'
 import { contractError, liveAs, liveReader } from './chain.js'
 import { chain, env } from './env.js'
 import { HttpError } from './http.js'
-import { fetchMatch, LEAGUE_PATH, type League, type Match } from './match.js'
+import { fetchMatch, isLeague, type League, type Match } from './match.js'
 import { fetchPrice, type BetPrice } from './price.js'
 import { signQuote, type Quote } from './quote.js'
 import { sendTx } from './send.js'
@@ -16,15 +17,22 @@ const LIFE = { app: 20, wallet: 45 }
 /** The price may move this much against the person after they saw it: 1¢. */
 const MAX_MOVE = 100n
 
-/** What a bet's on-chain `key` says: which match and team, and who prices it. */
-export interface BetRef { league: League; eventId: string; team: 'home' | 'away'; slug: string }
+/** What a bet's on-chain `key` says: which match, which bet, and who prices it. */
+export interface BetRef { league: League; eventId: string; bet: Bet; slug: string }
 
-export const betKey = (r: BetRef) => [r.league, r.eventId, r.team, r.slug].join(':')
+export const betKey = (r: BetRef) => [r.league, r.eventId, pickOf(r.bet), r.slug].join(':')
 
 export function parseBetKey(key: string): BetRef {
-  const m = /^([A-Za-z]+):(\d+):(home|away):([a-z0-9-]+)$/.exec(key)
-  if (!m || !Object.hasOwn(LEAGUE_PATH, m[1])) throw new HttpError(404, 'No such bet.')
-  return { league: m[1] as League, eventId: m[2], team: m[3] as BetRef['team'], slug: m[4] }
+  const m = /^([A-Z]+):(\d+):([a-z0-9.-]+):([a-z0-9-]+)$/.exec(key)
+  const bet = m && isLeague(m[1]) ? readPick(m[3], m[1]) : null
+  if (!m || !bet) throw new HttpError(404, 'No such bet.')
+  return { league: m[1] as League, eventId: m[2], bet, slug: m[4] }
+}
+
+/** The key a bet on this match has, opened or not. */
+export function refFor(match: Match, bet: Bet): BetRef | null {
+  const slug = marketFor(bet, match)
+  return slug === null ? null : { league: match.league, eventId: match.eventId, bet, slug }
 }
 
 export interface TradeRequest {
@@ -62,7 +70,7 @@ export async function quoteFor(who: string, t: TradeRequest, life = LIFE.wallet)
   const bet = await getBet(t.bet)
   const ref = parseBetKey(bet.key)
   const match = await fetchMatch(ref.league, ref.eventId)
-  const price = await fetchPrice(ref.slug, match[ref.team])
+  const price = await fetchPrice(ref.slug, yesOutcome(ref.bet, match))
   const now = Math.floor(Date.now() / 1000)
   const quote: Quote = {
     contract: chain.live,

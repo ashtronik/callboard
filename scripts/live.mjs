@@ -1,5 +1,5 @@
 // Operator tool for live bets. Uses the same code as the server.
-//   node scripts/live.mjs open NBA <espn event> home|away <price slug> [hold seconds]
+//   node scripts/live.mjs open NBA|EPL <espn event> <pick, e.g. home or goals-2.5>
 //   node scripts/live.mjs show|pause|resume|pay <id>
 //   node scripts/live.mjs call <id> Yes|No|Void
 import { createRequire } from 'node:module'
@@ -12,10 +12,10 @@ loadEnvFile('.env.local')
 const { runnerImport } = await import(pathToFileURL(createRequire(web).resolve('vite')))
 const load = async (file) => (await runnerImport(`./server/${file}.ts`, { configFile: false, root: web, logLevel: 'error' })).module
 
-const [command, a, b, c, d, e] = process.argv.slice(2)
+const [command, a, b, c] = process.argv.slice(2)
 const ops = await load('liveOps')
 const run = {
-  open: () => ops.openWinner({ league: a, eventId: b, team: c, slug: d }, e ? Number(e) : undefined),
+  open: () => ops.openBet(a, b, c),
   show: async () => (await (await load('chain')).liveReader().bet({ id: BigInt(a) })).result,
   pause: () => ops.pause(BigInt(a)),
   resume: () => ops.resume(BigInt(a)),

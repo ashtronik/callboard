@@ -28,6 +28,8 @@ export const callboardAs = (kp: Keypair) => new CallboardClient(opts(kp, chain.c
 export const liveAs = (kp: Keypair) => new LiveClient(opts(kp, chain.live))
 export const tusdAs = (kp: Keypair) => new TusdClient(opts(kp, chain.tusd))
 
+export const tusdBalance = async (who: string): Promise<bigint> => (await new TusdClient(readOpts(chain.tusd)).balance({ id: who })).result
+
 export async function accountExists(address: string): Promise<boolean> {
   try {
     await server.getAccount(address)
