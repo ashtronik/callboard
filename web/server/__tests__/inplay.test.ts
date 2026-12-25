@@ -12,12 +12,12 @@ vi.mock('../bookmakers', () => ({ fetchPlayerOffer: source.fetchPlayerOffer }))
 vi.mock('../chain', async (original) => ({ ...(await original<typeof import('../chain')>()), liveReader: () => ({ bet: source.bet }) }))
 vi.mock('../env', async (original) => ({ ...(await original<typeof import('../env')>()), env: { livePriceSecret: Keypair.random().secret() } }))
 const { changed, LIVE_WAIT, look, quoteFor } = await import('../live')
-const { readMatch } = await import('../match')
+const { isClosing, readMatch } = await import('../match')
 
 const START = Date.parse('2026-12-26T13:00:00Z')
 const team = (id: string, name: string, score: number) => ({ id, name, short: name, letters: '', logo: '', color: '', score })
 const playing = (over: Partial<Match> = {}, home = 1, away = 0): Match => ({
-  league: 'EPL', eventId: '401878737', kickoff: START / 1000 - 1_800, state: 'in', finished: false, detail: "30'",
+  league: 'EPL', eventId: '401878737', kickoff: START / 1000 - 1_800, state: 'in', finished: false, closing: false, detail: "30'",
   home: team('362', 'Aston Villa', home), away: team('357', 'Leeds United', away), reds: 0, corners: 4, ...over,
 })
 const bet = (pick: string, league: League = 'EPL') => readPick(pick, league) as Bet
@@ -79,6 +79,16 @@ describe('looking at a match during play', () => {
     expect((await run(() => look(ref(), false))).code).toBe('account_only')
     expect(source.fetchPriceAfter).not.toHaveBeenCalled()
   })
+  it('closes near the end of a basketball game, without waiting', async () => {
+    source.fetchMatch.mockResolvedValue(playing({ closing: true }))
+    expect((await run(() => look(ref(), true))).code).toBe('closing')
+    expect(source.fetchPriceAfter).not.toHaveBeenCalled()
+    expect(Date.now()).toBe(START)
+  })
+  it('closes when the last minutes begin while it waited', async () => {
+    source.fetchMatch.mockResolvedValueOnce(playing()).mockResolvedValue(playing({ closing: true }))
+    expect((await run(() => look(ref(), true))).code).toBe('closing')
+  })
   it('has no bets on players', async () => {
     expect((await run(() => look({ ...ref('player-308524-goals-0.5'), slug: 'bookmakers' }, true))).code).toBe('started')
     expect(source.fetchPlayerOffer).not.toHaveBeenCalled()
@@ -96,6 +106,28 @@ describe('looking at a match during play', () => {
     const at = async (before: number) => { vi.setSystemTime(START); return (await run(() => quoteFor(Keypair.random().publicKey(), { ...t, before }, true))).code }
     expect(await at(START + LIVE_WAIT)).toBe('ok')
     expect(await at(START + LIVE_WAIT - 1)).toBe('slow')
+  })
+})
+
+describe('the last minutes of a basketball game', () => {
+  const at = (period?: number, clock?: number, name = 'STATUS_IN_PROGRESS', state = 'in') => ({ period, clock, type: { state, name } })
+  it.each([
+    ['the start', at(1, 720), false], ['the end of the third quarter', at(3, 0, 'STATUS_END_PERIOD'), false], ['half-time', at(2, 0, 'STATUS_HALFTIME'), false],
+    ['the start of the last quarter', at(4, 720), false], ['5:01 left', at(4, 301), false], ['5:00 left', at(4, 300), true], ['the last second', at(4, 0.4), true],
+    ['the buzzer, with the clock back at 12:00', at(4, 720, 'STATUS_END_PERIOD'), true], ['overtime', at(5, 300), true], ['the start of a second overtime', at(6, 720), true],
+    ['no quarter', at(undefined, 700), true], ['quarter 0', at(0, 0), true], ['no clock', at(4), true],
+    ['before the game', at(0, 0, 'STATUS_SCHEDULED', 'pre'), false],
+  ])('%s', (_n, status, closing) => { expect(isClosing('NBA', status)).toBe(closing) })
+  it('says nothing about football, or an answer without a status', () => {
+    expect(isClosing('EPL', at(2, 5_400))).toBe(false)
+    expect(isClosing('EPL', at(5, 200))).toBe(false)
+    expect(isClosing('NBA', undefined)).toBe(false)
+  })
+  it('is read from the score source with the match', () => {
+    const side = (homeAway: string) => ({ homeAway, score: '99', team: { displayName: homeAway } })
+    const event = { id: '1', date: '2026-12-25T22:00Z', status: at(4, 299), competitions: [{ competitors: [side('home'), side('away')] }] }
+    expect(readMatch('NBA', event)).toMatchObject({ closing: true })
+    expect(readMatch('NBA', { ...event, status: at(4, 400) })).toMatchObject({ closing: false })
   })
 })
 

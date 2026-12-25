@@ -13,7 +13,7 @@ const bet: ListedBet = {
 }
 const match: ListedMatch = {
   id: 'NBA:1', league: 'NBA', eventId: '1', home: team('Knicks'), away: team('Spurs'), kickoff: 1_800_000_000,
-  state: 'pre', finished: false, detail: '', reds: 0, corners: 0, bets: [bet, { ...bet, pick: 'away', id: null, price: null }], pricesDown: false,
+  state: 'pre', finished: false, closing: false, detail: '', reds: 0, corners: 0, bets: [bet, { ...bet, pick: 'away', id: null, price: null }], pricesDown: false,
 }
 
 it('gives the pages exactly what the server listed, after the trip as text', async () => {

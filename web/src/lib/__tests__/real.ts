@@ -18,7 +18,7 @@ export const bet = (pick: string, question: string, over: Partial<Bet> = {}): Be
 export const matches: Match[] = (data.matches as unknown as [string, string, string, number][]).map(([eventId, homeKey, awayKey, kickoff]) => {
   const league = homeKey.split(':')[0] as League, home = team(homeKey), away = team(awayKey), h = home.short, a = away.short
   const bets = league === 'NBA' ? [bet('home', `${h} to beat ${a}`)] : [bet('home', `${h} to beat ${a}`), bet('draw', `${h} v ${a}: draw`), bet('away', `${a} to beat ${h}`)]
-  return { id: `${league}:${eventId}`, league, eventId, home, away, kickoff, state: 'pre', finished: false, detail: '', reds: 0, corners: 0, bets, pricesDown: false }
+  return { id: `${league}:${eventId}`, league, eventId, home, away, kickoff, state: 'pre', finished: false, closing: false, detail: '', reds: 0, corners: 0, bets, pricesDown: false }
 })
 
 /** The bets a real match had that day: Villa v Leeds for football, Knicks v Spurs for basketball. */

@@ -14,7 +14,7 @@ const bet = (pick: string, group: string, over: Partial<Bet> = {}): Bet => ({
   pick, group, label: pick, question: pick, id: null, status: 'open', shares: { yes: 0n, no: 0n }, price: priced(5_100, 5_100), ...over,
 })
 const match = (over: Partial<Match> = {}): Match => ({
-  id: 'EPL:1', league: 'EPL', eventId: '1', home: team('Arsenal'), away: team('Chelsea'), kickoff: KICKOFF, state: 'pre', finished: false,
+  id: 'EPL:1', league: 'EPL', eventId: '1', home: team('Arsenal'), away: team('Chelsea'), kickoff: KICKOFF, state: 'pre', finished: false, closing: false,
   detail: '', reds: 0, corners: 0, bets: [], pricesDown: false, ...over,
 })
 
@@ -63,6 +63,13 @@ describe('what can be done with a bet', () => {
     for (const status of ['Yes', 'No', 'Void'] as const) {
       expect(stateOf(match({ state: 'in' }), { ...scorer, status }, at(DURING), DURING)).toBe(status)
     }
+  })
+  it('closes in the last minutes of a basketball game, until there is a result', () => {
+    const end = match({ league: 'NBA', state: 'in', closing: true })
+    expect(stateOf(end, home, at(DURING), DURING)).toBe('closing')
+    expect(stateOf(end, { ...home, price: null }, at(DURING), DURING)).toBe('closing')
+    expect(stateOf({ ...end, state: 'post', finished: true }, home, at(DURING), DURING)).toBe('waiting')
+    expect(stateOf(end, { ...home, status: 'Yes' }, at(DURING), DURING)).toBe('Yes')
   })
   it('shows a paused bet as paused', () => {
     expect(stateOf(match({ state: 'in' }), { ...home, status: 'paused', price: null }, at(DURING), DURING)).toBe('paused')

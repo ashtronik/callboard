@@ -6,7 +6,7 @@ import { group, label, readPick, type Group } from './bets.js'
 import { fetchPlayerOffers } from './bookmakers.js'
 import { liveReader, readHoldings } from './chain.js'
 import { HttpError } from './http.js'
-import { betKey, inPlay, priceOf, refFor, refOf } from './live.js'
+import { betKey, mustBeOpen, priceOf, refFor, refOf } from './live.js'
 import { fetchMatch, fetchMatches, isLeague, LEAGUE_PATH, type League, type Match } from './match.js'
 import { fetchMainOffers, fetchOffers, type Offer } from './offers.js'
 import { fetchSquad, type Player } from './players.js'
@@ -169,7 +169,7 @@ export async function livePrice(id: string, pick: string): Promise<BetPrice> {
   const match = await fetchMatch(league, eventId)
   const ref = bet && refFor(match, bet)
   if (!ref) throw new HttpError(404, 'No such bet.')
-  if (!isOpen(match) || (ref.bet.kind === 'player' && inPlay(match))) throw new HttpError(409, 'This match has started, so this bet is closed.', 'started')
+  mustBeOpen(ref.bet, match)
   return priceOf(ref, match)
 }
 

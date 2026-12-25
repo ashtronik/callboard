@@ -10,7 +10,7 @@ const HOLD = 600
 const after = KICKOFF + 2 * HOUR
 
 const match: Match = {
-  league: 'EPL', eventId: '401878737', kickoff: KICKOFF, state: 'post', finished: true, detail: 'FT', reds: 0, corners: 10,
+  league: 'EPL', eventId: '401878737', kickoff: KICKOFF, state: 'post', finished: true, closing: false, detail: 'FT', reds: 0, corners: 10,
   home: { id: '362', name: 'Aston Villa', short: 'Aston Villa', letters: 'AVL', logo: '', color: '', score: 2 },
   away: { id: '357', name: 'Leeds United', short: 'Leeds', letters: 'LEE', logo: '', color: '', score: 1 },
 }

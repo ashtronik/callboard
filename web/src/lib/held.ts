@@ -51,7 +51,7 @@ export interface HeldRow {
   match: Match | null
   state: HeldState
   why: BetState | null
-  /** What selling pays now, or what the result pays. Null when there is no price to say it with. */
+  /** What selling pays now, or what the result pays. In a game's last minutes, what it is worth. Null when there is no price to say it with. */
   worth: bigint | null
   /** Unix seconds. Only while the result is called and not paid yet. */
   paidAfter: bigint | null
@@ -79,7 +79,7 @@ export function rowOf(held: Held, match: Match | null | undefined, at: number, n
   const now_ = bet ? stateOf(match, bet, at, now) : match.state === 'post' ? (match.finished ? 'waiting' : 'off') : 'unpriced'
   if (now_ === 'waiting' || now_ === 'off') return { ...row, state: 'waiting', why: now_ }
   const worth = bet?.price ? moneyFor(h.yes, bet.price.yes.sell) + moneyFor(h.no, bet.price.no.sell) : null
-  return now_ === 'open' || now_ === 'updating' ? { ...row, state: 'open', worth } : { ...row, state: 'stuck', why: now_ }
+  return now_ === 'open' || now_ === 'updating' ? { ...row, state: 'open', worth } : { ...row, state: 'stuck', why: now_, worth: now_ === 'closing' ? worth : null }
 }
 
 const running = (h: Held) => (h.status === 'open' || h.status === 'paused') && (h.holding.yes > 0n || h.holding.no > 0n)

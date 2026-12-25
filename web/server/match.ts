@@ -30,6 +30,8 @@ export interface Match {
   state: 'pre' | 'in' | 'post'
   /** Played to the end: false for postponed or abandoned matches. */
   finished: boolean
+  /** Too close to the end for live bets, see `isClosing`. */
+  closing: boolean
   /** "FT", "Q3 4:12", "Postponed". */
   detail: string
   /** Red cards and corners so far, both teams together. Football only. */
@@ -47,7 +49,7 @@ interface Competitor {
 export interface Event {
   id?: string
   date?: string
-  status?: { type?: { name?: string; state?: string; completed?: boolean; shortDetail?: string } }
+  status?: { period?: number; clock?: number; type?: { name?: string; state?: string; completed?: boolean; shortDetail?: string } }
   competitions?: { timeValid?: boolean; competitors?: Competitor[]; details?: { redCard?: boolean }[] }[]
 }
 
@@ -72,6 +74,25 @@ function team(c: Competitor | undefined): Team | null {
   }
 }
 
+/**
+ * Seconds left in the last quarter when live basketball bets close.
+ * Measured on 13 games that ended within 5 points or in overtime (Dec 18-23,
+ * 2026): the price moves 2¢ in a normal minute of the third quarter, and in the
+ * last 3 minutes one minute in ten moves it 28¢ or more. One basket seen early
+ * is worth too much there. ESPN has been up to 211 s late, so we stop at 5:00.
+ */
+export const CLOSING = 300
+
+/** Basketball only. A clock that can't be read counts as the end, not as open. */
+export function isClosing(league: League, s: Event['status']): boolean {
+  if (league !== 'NBA' || s?.type?.state !== 'in') return false
+  const { period, clock } = s
+  if (!period || period > 4) return true
+  if (period < 4) return false
+  // Between periods ESPN's clock can say 12:00 again, so it only counts while playing.
+  return s.type.name !== 'STATUS_IN_PROGRESS' || typeof clock !== 'number' || clock <= CLOSING
+}
+
 const cornersOf = (c: Competitor) => Number(c.statistics?.find((s) => s.name === 'wonCorners')?.displayValue ?? 0)
 
 export function readMatch(league: League, e: Event): Match | null {
@@ -91,6 +112,7 @@ export function readMatch(league: League, e: Event): Match | null {
     kickoff,
     state,
     finished: state === 'post' && e.status?.type?.completed === true,
+    closing: isClosing(league, e.status),
     detail: e.status?.type?.shortDetail ?? '',
     reds: game?.details?.filter((d) => d.redCard).length ?? 0,
     corners: (game?.competitors ?? []).reduce((n, c) => n + cornersOf(c), 0),

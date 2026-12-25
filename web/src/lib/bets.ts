@@ -39,6 +39,8 @@ export interface Match {
   kickoff: number
   state: 'pre' | 'in' | 'post'
   finished: boolean
+  /** The last minutes of a basketball game, when nothing can be bought or sold. */
+  closing: boolean
   detail: string
   reds: number
   corners: number
@@ -139,6 +141,8 @@ export type BetState =
   | 'unreadable'
   /** Player bets close at kick-off. */
   | 'closed'
+  /** The last minutes of a basketball game. */
+  | 'closing'
   /** The match is over and the result is being checked. */
   | 'waiting'
   /** Postponed or abandoned: money goes back. */
@@ -150,6 +154,7 @@ export function stateOf(m: Match, b: Bet, at: number, now: number): BetState {
   if (m.state === 'post') return m.finished ? 'waiting' : 'off'
   const player = isPlayerBet(b)
   if (player && phaseOf(m, now) === 'live') return 'closed'
+  if (m.closing) return 'closing'
   if (b.status === 'paused') return 'paused'
   if (!b.price) return m.pricesDown && !player ? 'unreadable' : 'unpriced'
   // Player prices are shared for hours; the server checks them when one is bought.

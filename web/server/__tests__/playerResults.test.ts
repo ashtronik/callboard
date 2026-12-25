@@ -5,7 +5,7 @@ import { playerAnswers, readPlayerLines, type PlayerSummary } from '../playerRes
 
 const team = (id: string) => ({ id, name: id, short: id, letters: '', logo: '', color: '', score: 0 })
 const match = (league: 'EPL' | 'NBA'): Match =>
-  ({ league, eventId: '9', kickoff: 0, state: 'post', finished: true, detail: 'FT', reds: 0, corners: 0, home: team('100'), away: team('200') })
+  ({ league, eventId: '9', kickoff: 0, state: 'post', finished: true, closing: false, detail: 'FT', reds: 0, corners: 0, home: team('100'), away: team('200') })
 const who = (...ids: (number | string)[]) => ids.map((id) => ({ athlete: { id: String(id) } }))
 
 // Football: players 1-11 start at home and 21-31 away; 12 comes on, 13 never does.

@@ -8,7 +8,7 @@ import { fetchPlayerOffer } from './bookmakers.js'
 import { contractError, liveAs, liveReader, tusdBalance, type Held } from './chain.js'
 import { env } from './env.js'
 import { HttpError } from './http.js'
-import { betKey, inPlay, priceOf, refFor } from './live.js'
+import { betKey, mustBeOpen, priceOf, refFor } from './live.js'
 import { fetchMatch, type League } from './match.js'
 import { fetchOffers } from './offers.js'
 import { noPrice } from './price.js'
@@ -43,8 +43,7 @@ export async function openBet(league: League, eventId: string, pick: string, buy
   const existing = await findBet(key)
   if (existing > 0n) return { id: existing, hash: '' }
   if (buyer && (await tusdBalance(buyer.who)) < buyer.amount) throw new HttpError(409, "You don't have enough tUSD for this bet.", 'low_balance')
-  // Bets on players close at kick-off; bets on the match stay open to the end.
-  if (match.state === 'post' || (bet.kind === 'player' && inPlay(match))) throw new HttpError(409, 'This match has started, so this bet is closed.', 'started')
+  mustBeOpen(bet, match)
   let words: string
   if (bet.kind === 'player') words = (await fetchPlayerOffer(match, bet)).question
   else {

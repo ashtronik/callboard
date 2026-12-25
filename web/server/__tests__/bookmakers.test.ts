@@ -9,7 +9,7 @@ const NOW = Date.parse('2026-12-26T09:00:00Z')
 const HOUR = 3_600_000
 const team = (id: string, name: string, short = name) => ({ id, name, short, letters: '', logo: '', color: '', score: 0 })
 const epl: Match = {
-  league: 'EPL', eventId: '401', kickoff: (NOW + 6 * HOUR) / 1000, state: 'pre', finished: false, detail: '', reds: 0, corners: 0,
+  league: 'EPL', eventId: '401', kickoff: (NOW + 6 * HOUR) / 1000, state: 'pre', finished: false, closing: false, detail: '', reds: 0, corners: 0,
   home: team('1', 'Fulham'), away: team('2', 'Brighton & Hove Albion', 'Brighton'),
 }
 const nba: Match = { ...epl, league: 'NBA', eventId: '402', home: team('3', 'Boston Celtics', 'Celtics'), away: team('4', 'Miami Heat', 'Heat') }

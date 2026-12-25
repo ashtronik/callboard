@@ -116,6 +116,13 @@ describe('the player bets of a match', () => {
     expect(chain.fetchPlayerOffer).not.toHaveBeenCalled()
     expect(chain.open).not.toHaveBeenCalled()
   })
+  it('and match bets are neither priced nor opened in the last minutes of a game', async () => {
+    chain.fetchMatch.mockResolvedValue({ ...villa, state: 'in', closing: true })
+    chain.find.mockResolvedValue({ result: 0n })
+    await expect(livePrice('EPL:401878737', 'goals-2.5')).rejects.toMatchObject({ code: 'closing' })
+    await expect(openBet('EPL', '401878737', 'goals-2.5')).rejects.toMatchObject({ code: 'closing' })
+    expect(chain.open).not.toHaveBeenCalled()
+  })
   it('get their price from bookmakers, never from the market', async () => {
     chain.fetchPlayerOffer.mockResolvedValue(saka)
     expect(await livePrice('EPL:401878737', SAKA)).toMatchObject({ yes: { buy: 3200n } })

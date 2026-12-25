@@ -27,10 +27,11 @@ describe('a bet that is still running', () => {
   })
   it('says why it can’t be sold', () => {
     const having = (over: object, m: object = {}) => ({ ...villa, ...m, bets: [bet('home', 'Aston Villa to beat Leeds', over)] })
-    expect(row(held(ten), having({ status: 'paused' }))).toMatchObject({ state: 'stuck', why: 'paused' })
+    expect(row(held(ten), having({ status: 'paused' }))).toMatchObject({ state: 'stuck', why: 'paused', worth: null })
     expect(row(held(ten), having({ price: null }))).toMatchObject({ state: 'stuck', why: 'unpriced', worth: null })
     expect(row(held(ten), having({ price: null }, { pricesDown: true }))).toMatchObject({ state: 'stuck', why: 'unreadable' })
     expect(row(held(ten), { ...villa, bets: [] })).toMatchObject({ state: 'stuck', why: 'unpriced' })
+    expect(row(held(ten), having({}, { state: 'in', closing: true }))).toMatchObject({ state: 'stuck', why: 'closing', worth: expect.any(BigInt) })
     expect(rowOf(held(ten), undefined, 0, NOW)).toMatchObject({ state: 'stuck', why: 'unreadable', worth: null })
   })
   it('closes a player bet at kick-off', () => {

@@ -231,6 +231,7 @@ describe('when a bet can’t be placed', () => {
     await check('villa to beat leeds 10', 'ask|no price for that bet', changed('Aston Villa', { bets: villa.bets.map((b) => ({ ...b, price: null })) }))
     await check('villa to beat leeds 10', 'ask|can’t be read', changed('Aston Villa', { pricesDown: true, bets: villa.bets.map((b) => ({ ...b, price: null })) }))
     await check('villa to beat leeds 10', 'ask|paused for a moment', changed('Aston Villa', { bets: villa.bets.map((b) => ({ ...b, status: 'paused' })) }))
+    await check('villa to beat leeds 10', 'ask|last 5 minutes', changed('Aston Villa', { ...live, closing: true }))
     await check('villa to beat leeds 10', 'ask|don’t play each other', changed('Aston Villa', { state: 'post', finished: true }))
   })
   it('doesn’t call a bet "not offered" when its prices could not be read', () =>

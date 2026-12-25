@@ -77,6 +77,7 @@ const CLOSED: Record<Exclude<BetState, 'open' | 'updating'>, string> = {
   unpriced: 'There’s no price for that bet right now.',
   unreadable: 'Prices can’t be read right now. Try again in a moment.',
   closed: 'The match has started, so bets on players are closed.',
+  closing: 'Bets close for the last 5 minutes of a basketball game.',
   waiting: 'That match is over.', off: 'That match was called off.', Yes: 'That bet is already decided.', No: 'That bet is already decided.', Void: 'That bet was refunded.',
 }
 /** Why it can't be bought now, or null when it can. */

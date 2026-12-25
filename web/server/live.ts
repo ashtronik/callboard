@@ -56,6 +56,12 @@ export const priceOf = ({ bet, slug }: BetRef, match: Match): Promise<BetPrice> 
 /** Closed for good: over, called off, or a bet that is not offered during play. */
 const started = () => new HttpError(409, 'This match has started, so this bet is closed.', 'started')
 
+/** Nobody can buy or sell a bet that is over, is on a player once play starts, or is near the end of a game. */
+export function mustBeOpen(bet: Bet, match: Match): void {
+  if (match.state === 'post' || (bet.kind === 'player' && inPlay(match))) throw started()
+  if (match.closing) throw new HttpError(409, 'Bets close for the last 5 minutes of a basketball game. The result is paid by itself.', 'closing')
+}
+
 /** True from kick-off, also while the score source still says "not started". */
 export const inPlay = (m: Match, now = Date.now() / 1000) => m.state === 'in' || (m.state === 'pre' && now >= m.kickoff)
 
@@ -73,6 +79,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 /** The match and the price for one trade. During play both are newer than the press. */
 export async function look(ref: BetRef, ownWallet: boolean): Promise<{ match: Match; price: BetPrice }> {
   const match = await fetchMatch(ref.league, ref.eventId)
+  mustBeOpen(ref.bet, match)
   if (!inPlay(match)) return { match, price: await priceOf(ref, match) }
   if (ref.bet.kind === 'player') throw started()
   // A price handed to an outside wallet could be held while watching the match.
@@ -80,6 +87,7 @@ export async function look(ref: BetRef, ownWallet: boolean): Promise<{ match: Ma
   await wait(LIVE_WAIT)
   const price = await fetchPriceAfter(ref.slug, yesOutcome(ref.bet, match), Date.now())
   const later = await fetchMatch(ref.league, ref.eventId)
+  if (later.closing) mustBeOpen(ref.bet, later)
   if (changed(ref.bet, match, later)) throw new HttpError(409, 'The match just changed. Check the new price and try again.', 'match_changed')
   return { match, price }
 }
