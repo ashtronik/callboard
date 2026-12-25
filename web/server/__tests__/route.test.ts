@@ -46,9 +46,9 @@ describe('asking what people did', () => {
     expect(people.latest).toHaveBeenLastCalledWith(100, 'GABC')
   })
   it('shares the track records', async () => {
-    people.readRecords.mockResolvedValue([{ who: 'GABC', spent: 5n }])
+    people.readRecords.mockResolvedValue({ people: [{ who: 'GABC', spent: 5n }], bet: 12n })
     const res = await get('?record')
     expect(res.headers.get('cache-control')).toContain('s-maxage=60,')
-    expect(await res.json()).toMatchObject({ people: [{ who: 'GABC', spent: '5' }] })
+    expect(await res.json()).toEqual({ people: [{ who: 'GABC', spent: '5' }], bet: '12', at: expect.any(Number) })
   })
 })

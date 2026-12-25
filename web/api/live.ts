@@ -5,7 +5,8 @@
 //   ?match=ID&pick=NAME  the live price of one bet
 //   ?who=ADDRESS         every bet an address made, running and finished
 //   ?history[=ADDRESS]   what everyone, or one address, did in the last week
-//   ?record              how often people are right, from every finished bet
+//   ?record              how often people are right, from every finished bet,
+//                        and the money bet so far
 //   ?settle              gives finished bets their result and pays everyone;
 //                        anyone may ask, because it only does what is due
 // POST /api/live: buy or sell one bet at the real price right now. The bet is
@@ -80,7 +81,7 @@ export const GET = handle(async (req) => {
     const { until, ...found } = await listPlayers(players)
     return json(found, cached(playersFor(found.pricesDown, until - Date.now())))
   }
-  if (q.has('record')) return json({ people: await readRecords(), at: Date.now() }, cached(60))
+  if (q.has('record')) return json({ ...await readRecords(), at: Date.now() }, cached(60))
   const history = q.get('history')
   if (history !== null) return json({ entries: await latest(HISTORY, history || undefined), at: Date.now() }, history ? undefined : cached(15))
   const match = q.get('match'), pick = q.get('pick'), who = q.get('who')

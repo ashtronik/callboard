@@ -83,8 +83,14 @@ const holdersOf = (b: LiveBet) => remember(`holders:${b.id}:${b.holders}`, 3_600
   return pages.flatMap((p) => p.result)
 })
 
-/** The record of everyone with a finished bet. */
-export const readRecords = () => remember('records', 20_000, async (): Promise<TrackRecord[]> => {
+export interface Records {
+  /** Everyone with a finished bet. */
+  people: TrackRecord[]
+  /** All the money ever put on bets, running ones included. */
+  bet: bigint
+}
+
+export const readRecords = () => remember('records', 20_000, async (): Promise<Records> => {
   const bets = (await readBets()).filter((b) => b.holders).reverse()
   const pairs = (await inGroups(bets, AT_ONCE, async (b) => (await holdersOf(b)).map((who) => ({ b, who })))).flat()
   const holdings = await readHoldings(pairs.map(({ b, who }) => ({ id: b.id, who })))
@@ -93,5 +99,8 @@ export const readRecords = () => remember('records', 20_000, async (): Promise<T
     const f = holdings[i] && finished(b, holdings[i])
     if (f) people.set(who, [...(people.get(who) ?? []), f])
   })
-  return [...people].map(([who, list]) => recordOf(who, list))
+  return {
+    people: [...people].map(([who, list]) => recordOf(who, list)),
+    bet: holdings.reduce((sum, h) => sum + (h?.spent ?? 0n), 0n),
+  }
 })

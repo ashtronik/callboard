@@ -65,8 +65,10 @@ it('reads everyone from Stellar, past the first page of buyers, newest bet first
   chain.bets = [bet(1, 'Yes', 'home', 60), bet(2, 'No', 'away', 2), bet(3, null, 'draw', 0)]
   chain.people = { 1: crowd, 2: ['p59', 'new'] }
   chain.held = { ...Object.fromEntries(crowd.map((who) => [`1:${who}`, yes()])), '2:p59': yes({ received: 0n }), '2:new': yes({ paid: false }) }
-  const all = await readRecords()
+  const { people: all, bet: total } = await readRecords()
   expect(all).toHaveLength(60)
   expect(all.find((r) => r.who === 'new')).toBeUndefined()
   expect(all.find((r) => r.who === 'p59')).toMatchObject({ done: 2, right: 1, last: [{ id: 2n }, { id: 1n }] })
+  // 62 bets of 10 tUSD each, the one still waiting for its money included.
+  expect(total).toBe(620n * U)
 })

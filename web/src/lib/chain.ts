@@ -4,21 +4,23 @@ import deployment from '../../../deployments/testnet.json'
 import { Client as CallboardClient, type Market, type Kind, type Outcome } from '../contracts/callboard'
 import { Client as TusdClient } from '../contracts/tusd'
 import { config } from './config'
+import { PatientServer } from './patient'
 import type { Wallet } from './wallet'
 
 export type { Market, Kind, Outcome }
 
-export const server = new rpc.Server(config.rpcUrl)
+export const server = new PatientServer(config.rpcUrl)
 
-// Read-only calls are simulated, so any valid account id works as source.
-const READ_ONLY = 'GACRFYLZHWJLHAOIIFUV5OWNTNK5SHP4YRAZQ7UIK4Z6Q64EWXUR3IQ6'
-
+/**
+ * Without a wallet these clients only read. They name no account then, which
+ * saves a look-up before every read that now and then fails.
+ */
 function opts(wallet?: Wallet | null) {
   return {
-    contractId: '',
+    server,
     networkPassphrase: config.networkPassphrase,
     rpcUrl: config.rpcUrl,
-    publicKey: wallet?.publicKey ?? READ_ONLY,
+    publicKey: wallet?.publicKey,
     signTransaction: wallet?.signTransaction,
     signAuthEntry: wallet?.signAuthEntry,
   }
@@ -222,10 +224,13 @@ export async function sendWithRetry<T>(
   throw last
 }
 
+// A simulation only needs something in the sender's place; it is never looked up.
+const NOBODY = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF'
+
 /** Latest Reflector price for a feed (USD), read by simulating `lastprice`. */
 export async function oraclePrice(feed: string): Promise<{ price: number; time: number } | null> {
   const asset = xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('Other'), xdr.ScVal.scvSymbol(feed)])
-  const tx = new TransactionBuilder(new Account(READ_ONLY, '0'), { fee: '100', networkPassphrase: config.networkPassphrase })
+  const tx = new TransactionBuilder(new Account(NOBODY, '0'), { fee: '100', networkPassphrase: config.networkPassphrase })
     .addOperation(new Contract(deployment.reflector).call('lastprice', asset)).setTimeout(30).build()
   const sim = await server.simulateTransaction(tx)
   if (!rpc.Api.isSimulationSuccess(sim) || !sim.result) return null
