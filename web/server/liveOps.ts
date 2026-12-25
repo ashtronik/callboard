@@ -3,14 +3,15 @@
 // operator key, so a person's request can only open a bet we offer.
 import { Keypair } from '@stellar/stellar-sdk'
 import type { Outcome } from '../src/contracts/live.js'
-import { holdFor, question, readPick, yesOutcome } from './bets.js'
+import { holdFor, question, readPick } from './bets.js'
+import { fetchPlayerOffer } from './bookmakers.js'
 import { contractError, liveAs, liveReader, tusdBalance, type Held } from './chain.js'
 import { env } from './env.js'
 import { HttpError } from './http.js'
-import { betKey, refFor } from './live.js'
+import { betKey, priceOf, refFor } from './live.js'
 import { fetchMatch, type League } from './match.js'
 import { fetchOffers } from './offers.js'
-import { fetchPrice, noPrice } from './price.js'
+import { noPrice } from './price.js'
 import { sendTx } from './send.js'
 
 const HOUR = 3600
@@ -43,12 +44,17 @@ export async function openBet(league: League, eventId: string, pick: string, buy
   if (existing > 0n) return { id: existing, hash: '' }
   if (buyer && (await tusdBalance(buyer.who)) < buyer.amount) throw new HttpError(409, "You don't have enough tUSD for this bet.", 'low_balance')
   if (match.state !== 'pre') throw new HttpError(409, 'This match has started, so this bet is closed.', 'started')
-  // The market's own question must agree with the bet before we stand behind it.
-  if (!(await fetchOffers(match)).some((o) => o.pick === pick)) throw noPrice()
-  await fetchPrice(ref.slug, yesOutcome(bet, match))
+  let words: string
+  if (bet.kind === 'player') words = (await fetchPlayerOffer(match, bet)).question
+  else {
+    // The market's own question must agree with the bet before we stand behind it.
+    if (!(await fetchOffers(match)).some((o) => o.pick === pick)) throw noPrice()
+    await priceOf(ref, match)
+    words = question(bet, match)
+  }
   const refund_after = BigInt(match.kickoff + REFUND_AFTER)
   try {
-    const sent = await sendTx(() => operator().open({ question: question(bet, match), key, hold: BigInt(holdFor(bet)), refund_after }))
+    const sent = await sendTx(() => operator().open({ question: words, key, hold: BigInt(holdFor(bet)), refund_after }))
     return { id: sent.result, hash: sent.hash }
   } catch (e) {
     // Two people can want the same new bet at once; the second one uses the first's.

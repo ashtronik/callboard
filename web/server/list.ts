@@ -2,13 +2,15 @@
 // one match, one live price, and the bets a person holds.
 import { StrKey } from '@stellar/stellar-sdk'
 import type { Holding, LiveBet } from '../src/contracts/live.js'
-import { group, label, readPick, yesOutcome, type Group } from './bets.js'
+import { group, label, readPick, type Group } from './bets.js'
+import { fetchPlayerOffers } from './bookmakers.js'
 import { liveReader, readHoldings } from './chain.js'
 import { HttpError } from './http.js'
-import { betKey, refFor, refOf } from './live.js'
+import { betKey, priceOf, refFor, refOf } from './live.js'
 import { fetchMatch, fetchMatches, isLeague, LEAGUE_PATH, type League, type Match } from './match.js'
 import { fetchMainOffers, fetchOffers, type Offer } from './offers.js'
-import { fetchPrice, type BetPrice, type SidePrice } from './price.js'
+import type { Player } from './players.js'
+import type { BetPrice, SidePrice } from './price.js'
 import { inGroups, remember } from './remember.js'
 
 const DAYS_AHEAD = 5
@@ -30,6 +32,8 @@ export interface ListedBet {
   shares: { yes: bigint; no: bigint }
   /** Real prices, or null when there is no price to offer now. */
   price: { yes: SidePrice; no: SidePrice } | null
+  /** Who the bet is about, for a bet on a player that has a price. */
+  player?: Player
 }
 
 export interface ListedMatch extends Match {
@@ -81,7 +85,10 @@ export function joinBets(match: Match, offers: Offer[], opened: LiveBet[]): List
     const ref = refOf(b.key)
     if (!ref || ref.league !== match.league || ref.eventId !== match.eventId) continue
     out.push({
-      pick: b.key.split(':')[2], group: group(ref.bet), label: label(ref.bet, match), question: b.question,
+      pick: b.key.split(':')[2], group: group(ref.bet),
+      // A player's name is only in the question: "Bukayo Saka to score v Chelsea".
+      label: ref.bet.kind === 'player' ? b.question.slice(0, b.question.lastIndexOf(' v ')) : label(ref.bet, match),
+      question: b.question,
       id: b.id, status: statusOf(b), shares: { yes: b.yes, no: b.no }, price: null,
     })
   }
@@ -117,7 +124,7 @@ export async function listMatches(): Promise<ListedMatch[]> {
 }
 
 export function readMatchId(id: string): [League, string] {
-  const m = /^([A-Z]+):(\d{1,12})$/.exec(id)
+  const m = /^([A-Z]+):([1-9]\d{0,11})$/.exec(id)
   if (!m || !isLeague(m[1])) throw new HttpError(404, 'No such match.')
   return [m[1], m[2]]
 }
@@ -136,7 +143,25 @@ export async function livePrice(id: string, pick: string): Promise<BetPrice> {
   const ref = bet && refFor(match, bet)
   if (!ref) throw new HttpError(404, 'No such bet.')
   if (!isOpen(match)) throw new HttpError(409, 'This match has started, so this bet is closed.', 'started')
-  return fetchPrice(ref.slug, yesOutcome(ref.bet, match))
+  return priceOf(ref, match)
+}
+
+/**
+ * Player prices are shared until they are too old to show. Each copy of this
+ * server has its own memory, so without this every copy would pay for them.
+ */
+export const playersFor = (down: boolean, ms: number) => (down ? 300 : Math.min(6 * 3_600, Math.max(60, Math.ceil(ms / 1_000))))
+
+/**
+ * The player bets on one match, which cost credits to price. They are asked
+ * for on their own, so their answer can be shared for much longer.
+ */
+export async function listPlayers(id: string): Promise<{ bets: ListedBet[]; pricesDown: boolean; at: number; until: number }> {
+  const match = await fetchMatch(...readMatchId(id))
+  const { offers, missing, at, until } = await fetchPlayerOffers(match)
+  const people = new Map(offers.map((o) => [o.pick, o.player]))
+  const bets = joinBets(match, offers, await chainBets()).filter((b) => people.has(b.pick))
+  return { bets: bets.map((b) => ({ ...b, player: people.get(b.pick) })), pricesDown: missing, at, until }
 }
 
 export interface HeldBet { id: bigint; question: string; match: string | null; pick: string | null; status: BetStatus; calledAt: bigint | null; hold: bigint; holding: Holding }

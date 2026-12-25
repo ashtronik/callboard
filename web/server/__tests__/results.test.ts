@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { pickOf, readPick, readQuestion, type Bet } from '../bets'
+import { pickOf, readPick, readQuestion, type MatchBet } from '../bets'
 import { readMatch, type Event, type League, type Match } from '../match'
 import { fromMarket, fromNumbers, readFinal, readHalf, type Final, type SettledMarket, type Summary } from '../results'
 
@@ -37,7 +37,7 @@ describe('two sources that know nothing of each other', () => {
 
 describe('reading the final numbers', () => {
   it('reads goals, corners and the first half', () =>
-    expect(finalOf(football)).toEqual({ score: { home: 0, away: 2 }, corners: { home: 8, away: 0 }, half: { home: 0, away: 2 } }))
+    expect(finalOf(football)).toEqual({ score: { home: 0, away: 2 }, corners: { home: 8, away: 0 }, half: { home: 0, away: 2 }, players: null }))
 
   it.each<[string, (e: any) => void]>([
     ['a match being played', (e) => { e.status.type.state = 'in'; e.status.type.completed = false }],
@@ -58,8 +58,8 @@ describe('reading the final numbers', () => {
   it('never reads missing corners as none', () => {
     const f = readFinal(chelsea, changed(football, (e) => { e.competitions[0].competitors[1].statistics = [] }))!
     expect(f.corners).toBeNull()
-    expect(fromNumbers(readPick('corners-9.5', 'EPL')!, f)).toBeNull()
-    expect(fromNumbers(readPick('goals-2.5', 'EPL')!, f)).toBe('No')
+    expect(fromNumbers(readPick('corners-9.5', 'EPL') as MatchBet, f)).toBeNull()
+    expect(fromNumbers(readPick('goals-2.5', 'EPL') as MatchBet, f)).toBe('No')
   })
 
   it('refuses half-time goals that do not add up to the final score', () => {
@@ -69,12 +69,12 @@ describe('reading the final numbers', () => {
     expect(readHalf(chelsea, { home: 0, away: 2 }, { header: { ...football.summary.header, id: '1' } })).toBeNull()
     expect(readHalf(chelsea, { home: 0, away: 2 }, {})).toBeNull()
     const f = { ...finalOf(football), half: null }
-    for (const pick of ['home-half', 'half-goals-0.5']) expect(fromNumbers(readPick(pick, 'EPL')!, f)).toBeNull()
+    for (const pick of ['home-half', 'half-goals-0.5']) expect(fromNumbers(readPick(pick, 'EPL') as MatchBet, f)).toBeNull()
   })
 })
 
 describe('what the numbers decide', () => {
-  const f: Final = { score: { home: 2, away: 1 }, corners: { home: 6, away: 4 }, half: { home: 0, away: 1 } }
+  const f: Final = { score: { home: 2, away: 1 }, corners: { home: 6, away: 4 }, half: { home: 0, away: 1 }, players: null }
   it.each([
     ['home', 'Yes'], ['draw', 'No'], ['away', 'No'],
     ['home-half', 'No'], ['away-half', 'Yes'],
@@ -84,16 +84,16 @@ describe('what the numbers decide', () => {
     ['half-goals-0.5', 'Yes'], ['half-goals-1.5', 'No'],
     ['home-goals-1.5', 'Yes'], ['away-goals-1.5', 'No'],
     ['corners-9.5', 'Yes'], ['corners-10.5', 'No'], ['home-corners-5.5', 'Yes'], ['away-corners-5.5', 'No'],
-  ])('%s is %s', (pick, result) => expect(fromNumbers(readPick(pick, 'EPL')!, f)).toBe(result))
+  ])('%s is %s', (pick, result) => expect(fromNumbers(readPick(pick, 'EPL') as MatchBet, f)).toBe(result))
 
   it('a draw decides all three winner bets', () => {
     const level = { ...f, score: { home: 1, away: 1 } }
-    expect(['home', 'draw', 'away'].map((p) => fromNumbers(readPick(p, 'EPL')!, level))).toEqual(['No', 'Yes', 'No'])
+    expect(['home', 'draw', 'away'].map((p) => fromNumbers(readPick(p, 'EPL') as MatchBet, level))).toEqual(['No', 'Yes', 'No'])
   })
 })
 
 describe('what the market paid', () => {
-  const bet = (pick: string, m: Match = chelsea): Bet => readPick(pick, m.league)!
+  const bet = (pick: string, m: Match = chelsea) => readPick(pick, m.league) as MatchBet
   const winner = football.markets.find((m) => m.slug === 'epl-che-ast-2026-12-21-ast')!
   const total = football.markets.find((m) => m.slug === 'epl-che-ast-2026-12-21-total-2pt5')!
   const nba = basketball.markets.find((m) => m.slug === 'nba-det-atl-2026-12-23')!

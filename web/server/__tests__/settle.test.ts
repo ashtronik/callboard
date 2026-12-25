@@ -11,10 +11,10 @@ const after = KICKOFF + 2 * HOUR
 
 const match: Match = {
   league: 'EPL', eventId: '401878737', kickoff: KICKOFF, state: 'post', finished: true, detail: 'FT',
-  home: { name: 'Aston Villa', short: 'Aston Villa', letters: 'AVL', logo: '', score: 2 },
-  away: { name: 'Leeds United', short: 'Leeds', letters: 'LEE', logo: '', score: 1 },
+  home: { id: '362', name: 'Aston Villa', short: 'Aston Villa', letters: 'AVL', logo: '', score: 2 },
+  away: { id: '357', name: 'Leeds United', short: 'Leeds', letters: 'LEE', logo: '', score: 1 },
 }
-const final: Final = { score: { home: 2, away: 1 }, corners: { home: 6, away: 4 }, half: { home: 1, away: 0 } }
+const final: Final = { score: { home: 2, away: 1 }, corners: { home: 6, away: 4 }, half: { home: 1, away: 0 }, players: null }
 const EVENT = 'epl-ast-lee-2026-12-26'
 const LINES: [pick: string, slug: string, question: string, yes: string, no: string][] = [
   ['goals-2.5', `${EVENT}-total-2pt5`, 'Aston Villa vs. Leeds United: O/U 2.5', 'Over', 'Under'], // Yes
@@ -69,9 +69,9 @@ class Pretend {
   world = (): typeof world => ({
     now: () => this.time,
     bets: async () => structuredClone(this.bets),
-    final: async (_league: string, _id: string, half: boolean) => {
+    final: async (_league: string, _id: string, more: boolean) => {
       this.lookups++
-      return { match: this.match, final: this.final && { ...this.final, half: half ? this.final.half : null } }
+      return { match: this.match, final: this.final && { ...this.final, half: more ? this.final.half : null, players: more ? this.final.players : null } }
     },
     market: async (slug: string) => {
       this.lookups++
@@ -244,6 +244,54 @@ describe('a result that changes during the wait', () => {
     wait(120)
     expect((await settle()).paid).toBe(2)
     expect(t.sent).toEqual(['call', 'pay'])
+  })
+})
+
+describe('bets on players', () => {
+  const lines = (over: object = {}) => new Map([['4240', { played: true, table: { goals: 1 }, events: { goals: 1 }, ...over }]])
+  const bet = (pick = 'player-4240-goals-0.5') => t.bet(0, undefined, { key: `EPL:401878737:${pick}:bookmakers`, hold: 3_600n })
+
+  it('calls and pays them from ESPN\'s two records, without any market', async () => {
+    const id = bet()
+    t.final = { ...final, players: lines() }
+    expect(await settle()).toMatchObject({ called: [{ id, outcome: 'Yes' }], again: false })
+    expect(t.lookups).toBe(1)
+    wait(3_600 + 20)
+    expect((await settle()).paid).toBe(2)
+    expect(t.wallet.get('ann')).toBe(5n)
+  })
+  it.each<[string, Final | null, boolean]>([
+    ['the records differ', { ...final, players: lines({ events: { goals: 0 } }) }, true],
+    ['the player list is incomplete', { ...final, players: null }, true],
+    ['the match is not over', null, false],
+  ])('waits when %s', async (_n, now, waiting) => {
+    const id = bet()
+    t.final = now
+    expect(await settle()).toMatchObject({ called: [], waiting: waiting ? [id] : [], hashes: [] })
+  })
+  it('takes the result back when a record is corrected during the wait', async () => {
+    const id = bet()
+    t.final = { ...final, players: lines() }
+    await settle()
+    t.final = { ...final, players: lines({ table: { goals: 0 } }) }
+    expect((await settle()).takenBack).toEqual([id])
+    t.final = { ...final, players: lines({ table: { goals: 0 }, events: { goals: 0 } }) }
+    expect((await settle()).called).toEqual([{ id, outcome: 'No' }])
+  })
+  it('gives everyone their money back when the player never played, but not at once', async () => {
+    const id = bet()
+    t.final = { ...final, players: lines({ played: false, table: {}, events: {} }) }
+    expect(await settle()).toMatchObject({ called: [], waiting: [id] })
+    t.time = KICKOFF + 6 * HOUR
+    expect((await settle()).called).toEqual([{ id, outcome: 'Void' }])
+    wait(3_600 + 20)
+    expect((await settle()).paid).toBe(2)
+    expect(t.wallet).toEqual(new Map([['ann', 5n], ['ben', 7n]]))
+  })
+  it('settles beside match bets, with one look at ESPN each', async () => {
+    t.bet(0); bet()
+    t.final = { ...final, players: lines() }
+    expect((await settle()).called).toHaveLength(2)
   })
 })
 

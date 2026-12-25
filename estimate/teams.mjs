@@ -7,7 +7,7 @@ export function norm(s) {
     .replace('man utd', 'manchester united').replace('man city', 'manchester city')
     .replace("nott'm forest", 'nottingham forest').replace('spurs', 'tottenham hotspur')
     .replace('wolves', 'wolverhampton').replace('koln', 'cologne')
-    .replace(/\b(fc|cf|afc|rcd|ca|ud|sd|rc|r|club|de|1|sv|tsg|vfl|vfb|ssc|ac|as|us|bc|fsv)\b/g, ' ')
+    .replace(/\b(and|fc|cf|afc|rcd|ca|ud|sd|rc|r|club|de|1|sv|tsg|vfl|vfb|ssc|ac|as|us|bc|fsv)\b/g, ' ')
     .replace(/[^a-z0-9]+/g, ' ').trim()
 }
 

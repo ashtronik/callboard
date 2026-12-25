@@ -7,9 +7,10 @@ import { betKey, refFor, refOf, type BetRef } from './live.js'
 import { call, pause, pay, REFUND_AFTER, refundLate } from './liveOps.js'
 import { readBets } from './list.js'
 import { espn, readMatch, type Event, type League, type Match } from './match.js'
+import { playerAnswers, readPlayerLines } from './playerResults.js'
 import { coinstats } from './price.js'
 import { inGroups, remember } from './remember.js'
-import { fromMarket, fromNumbers, needsHalf, readFinal, readHalf, type Final, type Result, type SettledMarket, type Summary } from './results.js'
+import { fromMarket, fromNumbers, needsMore, readFinal, readHalf, type Final, type Result, type SettledMarket, type Summary } from './results.js'
 
 /** Bets or people one transaction handles; proven by the contract's own tests. */
 export const GROUP = 25
@@ -19,16 +20,21 @@ const TIME_LIMIT = 50_000
 const CLOCK_GAP = 10
 const MARKET_FOR = 120_000
 
+/** Settling a bet on a player who never played waits this long after the start. */
+const NOT_PLAYED_AFTER = 6 * 3600
+
+/** "Void" is only for a bet on a player who didn't play: everyone is refunded. */
+type Called = Result | 'Void'
 /** What both sources say about one bet. Null is "no answer". */
-export interface Verdict { finished: boolean; numbers: Result | null; market: Result | null }
-export type Step = { do: 'call'; outcome: Result } | { do: 'take back' | 'refund' | 'pay' | 'wait' | 'nothing' }
+export interface Verdict { finished: boolean; numbers: Called | null; market: Called | null }
+export type Step = { do: 'call'; outcome: Called } | { do: 'take back' | 'refund' | 'pay' | 'wait' | 'nothing' }
 
 export const isFinal = (b: LiveBet, now: number) => b.status.tag === 'Called' && now >= Number(b.status.values[1] + b.hold) + CLOCK_GAP
 
 /** True for bets whose result still has to be looked up. */
 export function needsVerdict(b: LiveBet, now: number): boolean {
   if (!(b.yes || b.no) || now < Number(b.refund_after) - REFUND_AFTER) return false
-  // "Void" is never worked out here, so it is never changed here either.
+  // "Void" is never changed here: it may be the operator's own decision.
   return b.status.tag !== 'Called' || (b.status.values[0].tag !== 'Void' && !isFinal(b, now))
 }
 
@@ -51,13 +57,17 @@ export function nextStep(b: LiveBet, v: Verdict | null, now: number): Step {
 // ---------- the outside world, swapped out in tests ----------
 
 /** A match and its final numbers, which are null until it has been played. */
-async function finalOf(league: League, eventId: string, half: boolean): Promise<{ match: Match; final: Final | null }> {
-  return remember(`final:${league}:${eventId}:${half}`, 20_000, async () => {
+async function finalOf(league: League, eventId: string, more: boolean): Promise<{ match: Match; final: Final | null }> {
+  return remember(`final:${league}:${eventId}:${more}`, 20_000, async () => {
     const event = (await espn(league, `scoreboard/${eventId}`)) as Event
     const match = readMatch(league, event)
     if (!match) throw new Error('espn: unexpected answer')
     const final = readFinal(match, event)
-    if (final && half) final.half = readHalf(match, final.score, (await espn(league, `summary?event=${eventId}`)) as Summary)
+    if (final && more) {
+      const summary = (await espn(league, `summary?event=${eventId}`)) as Summary
+      final.half = readHalf(match, final.score, summary)
+      final.players = readPlayerLines(match, final.score, summary)
+    }
     return { match, final }
   })
 }
@@ -76,9 +86,15 @@ type World = typeof world
 
 // ---------- the run ----------
 
-async function verdict(ref: BetRef, half: boolean, w: World): Promise<Verdict> {
-  const { match, final } = await w.final(ref.league, ref.eventId, half)
+async function verdict(ref: BetRef, more: boolean, w: World): Promise<Verdict> {
+  const { match, final } = await w.final(ref.league, ref.eventId, more)
   if (!final) return { finished: false, numbers: null, market: null }
+  if (ref.bet.kind === 'player') {
+    const { table, events } = playerAnswers(ref.bet, final.players)
+    // This can't be taken back, so the line-up gets time to be corrected.
+    const early = table === 'Void' && w.now() < match.kickoff + NOT_PLAYED_AFTER
+    return { finished: true, numbers: early ? null : table, market: early ? null : events }
+  }
   // A match moved to another day has other markets, so an old bet has no answer.
   const now = refFor(match, ref.bet)
   if (!now || betKey(now) !== betKey(ref)) return { finished: true, numbers: null, market: null }
@@ -86,7 +102,7 @@ async function verdict(ref: BetRef, half: boolean, w: World): Promise<Verdict> {
 }
 
 export interface Settled {
-  called: { id: bigint; outcome: Result }[]
+  called: { id: bigint; outcome: Called }[]
   takenBack: bigint[]
   refunded: bigint[]
   /** People paid, counted once per bet. */
@@ -120,13 +136,13 @@ export async function run(w: World = world): Promise<Settled> {
 
   const bets = await w.bets()
   const open = bets.filter((b) => needsVerdict(b, start))
-  // Bets on one match share one look at ESPN, so ask for half-time only once.
-  const half = new Set(open.flatMap((b) => { const r = refOf(b.key); return r && needsHalf(r.bet) ? [r.eventId] : [] }))
+  // Bets on one match share one look at ESPN, so ask for the details only once.
+  const more = new Set(open.flatMap((b) => { const r = refOf(b.key); return r && needsMore(r.bet) ? [r.eventId] : [] }))
   const verdicts = new Map<bigint, Verdict | null>()
   await inGroups(open, 8, async (b) => {
     const ref = refOf(b.key)
     try {
-      verdicts.set(b.id, ref && (await verdict(ref, half.has(ref.eventId), w)))
+      verdicts.set(b.id, ref && (await verdict(ref, more.has(ref.eventId), w)))
     } catch (e) {
       console.error('no result for bet', String(b.id), b.key, e)
       verdicts.set(b.id, null)

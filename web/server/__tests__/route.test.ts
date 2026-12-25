@@ -1,0 +1,32 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const list = vi.hoisted(() => ({ listPlayers: vi.fn(), listMatch: vi.fn(), listMatches: vi.fn(), livePrice: vi.fn(), betsOf: vi.fn() }))
+const settle = vi.hoisted(() => vi.fn(async () => ({ paid: 0 })))
+vi.mock('../list', async (original) => ({ ...(await original<typeof import('../list')>()), ...list }))
+vi.mock('../settle', () => ({ settle }))
+const { GET } = await import('../../api/live')
+
+const get = (query: string) => GET(new Request(`https://callboard.test/api/live${query}`))
+beforeEach(() => { vi.clearAllMocks() })
+
+describe('asking for player bets', () => {
+  it('shares the answer until its prices are too old, and says how old they are', async () => {
+    const at = Date.now() - 60_000
+    list.listPlayers.mockResolvedValue({ bets: [{ id: 7n }], pricesDown: false, at, until: Date.now() + 7_200_000 })
+    const res = await get('?players=EPL:401878737')
+    expect(res.headers.get('cache-control')).toContain('s-maxage=7200,')
+    expect(await res.json()).toEqual({ bets: [{ id: '7' }], pricesDown: false, at })
+    expect(list.listPlayers).toHaveBeenCalledWith('EPL:401878737')
+  })
+  it.each(['?players=EPL:1&x=1', '?x=1&players=EPL:1', '?players=EPL%3A1', '?players=EPL:1&players=EPL:1'])(
+    'refuses %s, which would get past the shared answer', async (query) => {
+      expect((await get(query)).status).toBe(400)
+      expect(list.listPlayers).not.toHaveBeenCalled()
+    })
+})
+
+it('settles for one spelling only', async () => {
+  expect((await get('?settle')).status).toBe(200)
+  expect((await get('?settle=1')).status).toBe(400)
+  expect(settle).toHaveBeenCalledTimes(1)
+})

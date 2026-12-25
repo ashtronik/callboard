@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { label, marketFor, marketMatch, pickOf, question, readPick, readQuestion, yesOutcome, type Bet } from '../bets'
+import { label, marketFor, marketMatch, pickOf, question, readPick, readQuestion, yesOutcome, type MatchBet } from '../bets'
 import { fetchMatch, fetchMatches, readMatch, type Match } from '../match'
 import { readOffer, readOffers } from '../offers'
 // Real answers recorded on Dec 25, 2026.
@@ -62,7 +62,7 @@ describe('refusing a market', () => {
 })
 
 describe('names of bets', () => {
-  const all: Bet[] = [
+  const all: MatchBet[] = [
     { kind: 'win', side: 'home' }, { kind: 'win', side: 'away' }, { kind: 'win', side: 'draw' },
     { kind: 'half', side: 'away' }, { kind: 'by', side: 'home', line: '1.5' }, { kind: 'both' },
     { kind: 'over', what: 'goals', of: 'match', line: '2.5' }, { kind: 'over', what: 'goals', of: 'half', line: '0.5' },

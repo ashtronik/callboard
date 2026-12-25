@@ -2,14 +2,15 @@
 // nothing of each other: ESPN's final numbers, and how the market that priced
 // the bet paid out. A bet gets a result only when both say the same.
 import { sameTeam } from '../../estimate/index.mjs'
-import { marketFor, pickOf, readQuestion, yesOutcome, type Bet, type Side } from './bets.js'
+import { marketFor, pickOf, readQuestion, yesOutcome, type Bet, type MatchBet, type Side } from './bets.js'
 import type { Event, League, Match } from './match.js'
+import type { PlayerLines, PlayerSummary } from './playerResults.js'
 
 export type Result = 'Yes' | 'No'
 type Count = Record<Side, number>
 
 /** The final numbers of a match. Null for anything ESPN did not give. */
-export interface Final { score: Count; corners: Count | null; half: Count | null }
+export interface Final { score: Count; corners: Count | null; half: Count | null; players: PlayerLines | null }
 
 /** How ESPN names a match played to the end. Anything else is not a result. */
 const PLAYED: Record<League, string> = { EPL: 'STATUS_FULL_TIME', NBA: 'STATUS_FINAL' }
@@ -31,10 +32,10 @@ export function readFinal(match: Match, e: Event): Final | null {
   const score = count((s) => team(s)?.score)
   // Basketball always has a winner, so a level score means it isn't final.
   if (!score || (match.league === 'NBA' && score.home === score.away)) return null
-  return { score, corners: count((s) => team(s)?.statistics?.find((x) => x.name === 'wonCorners')?.displayValue), half: null }
+  return { score, corners: count((s) => team(s)?.statistics?.find((x) => x.name === 'wonCorners')?.displayValue), half: null, players: null }
 }
 
-export interface Summary {
+export interface Summary extends Omit<PlayerSummary, 'header'> {
   header?: { id?: string; competitions?: { competitors?: { homeAway?: string; linescores?: { displayValue?: string }[] }[] }[] }
 }
 
@@ -47,11 +48,11 @@ export function readHalf(match: Match, score: Count, s: Summary): Count | null {
   return first
 }
 
-/** True for bets that need the goals of the first half. */
-export const needsHalf = (b: Bet) => b.kind === 'half' || (b.kind === 'over' && b.of === 'half')
+/** True for bets that need more than the final score: the half, or players. */
+export const needsMore = (b: Bet) => b.kind === 'player' || b.kind === 'half' || (b.kind === 'over' && b.of === 'half')
 
 /** What ESPN's numbers say. Null when the number it needs is missing. */
-export function fromNumbers(b: Bet, f: Final): Result | null {
+export function fromNumbers(b: MatchBet, f: Final): Result | null {
   const yes = (v: boolean): Result => (v ? 'Yes' : 'No')
   const lead = (c: Count, s: Side) => c[s] - c[s === 'home' ? 'away' : 'home']
   switch (b.kind) {
@@ -70,7 +71,7 @@ export function fromNumbers(b: Bet, f: Final): Result | null {
 export interface SettledMarket { slug?: string; question?: string; outcomes?: string[]; outcomePrices?: number[]; resolved?: boolean; closed?: boolean }
 
 /** How the bet's own market paid out. Null until it has, or if it split 50/50. */
-export function fromMarket(b: Bet, match: Match, m: SettledMarket): Result | null {
+export function fromMarket(b: MatchBet, match: Match, m: SettledMarket): Result | null {
   if (!m.resolved || !m.closed || m.slug !== marketFor(b, match)) return null
   const about = readQuestion(m.question ?? '', match)
   if (!about || pickOf(about) !== pickOf(b)) return null

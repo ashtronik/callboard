@@ -1,6 +1,7 @@
 // GET /api/live: matches with their real prices.
 //   (nothing)            every match from the last day to five days ahead
 //   ?match=ID            one match with everything offered on it
+//   ?players=ID          the player bets on one match
 //   ?match=ID&pick=NAME  the live price of one bet
 //   ?who=ADDRESS         the bets an address holds
 //   ?settle              gives finished bets their result and pays everyone;
@@ -13,7 +14,7 @@ import { Buffer } from 'node:buffer'
 import { StrKey } from '@stellar/stellar-sdk'
 import { handle, HttpError, json, readJson, requireSameOrigin } from '../server/http.js'
 import { appWalletFor } from '../server/keys.js'
-import { betsOf, listMatch, listMatches, livePrice, readMatchId } from '../server/list.js'
+import { betsOf, listMatch, listMatches, listPlayers, livePrice, playersFor, readMatchId } from '../server/list.js'
 import { quoteFor, trade, type TradeRequest } from '../server/live.js'
 import { openBet } from '../server/liveOps.js'
 import { getSession } from '../server/session.js'
@@ -64,6 +65,13 @@ export const GET = handle(async (req) => {
     // One spelling only, or every variation would get past the shared answer.
     if (search !== '?settle') throw new HttpError(400, 'Use ?settle on its own.')
     return json(await settle(), { headers: { 'cache-control': `public, max-age=0, s-maxage=${SETTLE_EVERY}` } })
+  }
+  const players = q.get('players')
+  if (players !== null) {
+    // Pricing players costs credits, so again only one spelling is accepted.
+    if (search !== `?players=${players}`) throw new HttpError(400, 'Use ?players=ID on its own.')
+    const { until, ...found } = await listPlayers(players)
+    return json(found, cached(playersFor(found.pricesDown, until - Date.now())))
   }
   const match = q.get('match'), pick = q.get('pick'), who = q.get('who')
   if (who) return json({ bets: await betsOf(who) })

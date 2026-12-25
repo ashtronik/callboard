@@ -8,19 +8,32 @@
 //   goals-2.5, points-213.5, corners-9.5   more than this many in the match
 //   half-goals-0.5                      in the first half
 //   home-goals-1.5, away-corners-5.5    by one team
+//   player-4240-goals-0.5               by one player (ESPN's number for them)
 import { sameTeam } from '../../estimate/index.mjs'
 import type { League, Match, Team } from './match.js'
 
 export type Side = 'home' | 'away'
-export type Bet =
+export type Stat = 'goals' | 'assists' | 'shots' | 'cards' | 'points' | 'rebounds' | 'threes'
+/** What can be bet on a player, in the order it is shown. */
+export const STATS: Record<League, readonly Stat[]> = {
+  EPL: ['goals', 'assists', 'shots', 'cards'],
+  NBA: ['points', 'rebounds', 'assists', 'threes'],
+}
+
+/** A bet on the match or a team, priced by a prediction market. */
+export type MatchBet =
   | { kind: 'win'; side: Side | 'draw' }
   | { kind: 'half'; side: Side }
   | { kind: 'by'; side: Side; line: string }
   | { kind: 'both' }
   | { kind: 'over'; what: 'goals' | 'points' | 'corners'; of: Side | 'half' | 'match'; line: string }
+/** A bet on one player, priced by bookmakers. */
+export interface PlayerBet { kind: 'player'; id: string; stat: Stat; line: string }
+export type Bet = MatchBet | PlayerBet
 
 export function pickOf(b: Bet): string {
   switch (b.kind) {
+    case 'player': return `player-${b.id}-${b.stat}-${b.line}`
     case 'win': return b.side
     case 'half': return `${b.side}-half`
     case 'by': return `${b.side}-by-${b.line}`
@@ -31,6 +44,11 @@ export function pickOf(b: Bet): string {
 
 /** Reads a short name back. Null for anything we don't offer in that league. */
 export function readPick(pick: string, league: League): Bet | null {
+  const player = /^player-([1-9]\d{0,9})-([a-z]+)-((?:0|[1-9]\d?)\.5)$/.exec(pick)
+  if (player) {
+    const stat = STATS[league].find((s) => s === player[2])
+    return stat ? { kind: 'player', id: player[1], stat, line: player[3] } : null
+  }
   const football = league === 'EPL'
   // One basketball market covers both teams: "No" on the home team is the away team.
   if (pick === 'home' || (football && (pick === 'away' || pick === 'draw'))) return { kind: 'win', side: pick }
@@ -54,7 +72,7 @@ export function readPick(pick: string, league: League): Bet | null {
 const teams = (side: Side, m: Match): [Team, Team] => (side === 'home' ? [m.home, m.away] : [m.away, m.home])
 
 /** Short wording for a page that already names the match. */
-export function label(b: Bet, m: Match): string {
+export function label(b: MatchBet, m: Match): string {
   switch (b.kind) {
     case 'win': return b.side === 'draw' ? 'Draw' : `${m[b.side].short} to win`
     case 'half': return `${m[b.side].short} to lead at half-time`
@@ -67,7 +85,7 @@ export function label(b: Bet, m: Match): string {
 }
 
 /** Full wording, stored on Stellar with the bet. */
-export function question(b: Bet, m: Match): string {
+export function question(b: MatchBet, m: Match): string {
   const both = `${m.home.short} v ${m.away.short}`
   if (b.kind === 'both' || (b.kind === 'win' && b.side === 'draw')) return `${both}: ${label(b, m).toLowerCase()}`
   if (b.kind === 'over') {
@@ -82,9 +100,17 @@ export function question(b: Bet, m: Match): string {
 }
 
 /** The groups on a match page, in the order they are shown. */
-export const GROUPS = ['Result', 'Goals', 'Points', 'Winning margin', 'Half-time', 'Corners'] as const
+export const GROUPS = [
+  'Result', 'Goals', 'Points', 'Winning margin', 'Half-time', 'Corners',
+  'To score', 'Assists', 'Shots on target', 'To be booked', 'Player points', 'Rebounds', 'Three-pointers',
+] as const
 export type Group = (typeof GROUPS)[number]
+const STAT_GROUP: Record<Stat, Group> = {
+  goals: 'To score', assists: 'Assists', shots: 'Shots on target', cards: 'To be booked',
+  points: 'Player points', rebounds: 'Rebounds', threes: 'Three-pointers',
+}
 export function group(b: Bet): Group {
+  if (b.kind === 'player') return STAT_GROUP[b.stat]
   if (b.kind === 'win') return 'Result'
   if (b.kind === 'by') return 'Winning margin'
   if (b.kind === 'both') return 'Goals'
@@ -92,8 +118,14 @@ export function group(b: Bet): Group {
   return b.what === 'corners' ? 'Corners' : b.what === 'points' ? 'Points' : 'Goals'
 }
 
-/** Seconds between calling a result and paying it. Corner counts get revised more. */
-export const holdFor = (b: Bet) => (b.kind === 'over' && b.what === 'corners' ? 3_600 : 600)
+/**
+ * Seconds between calling a result and paying it. Longer for numbers that get
+ * revised: 3 of 1,021 basketball player lines were, by one (Dec 25, 2026).
+ */
+export function holdFor(b: Bet): number {
+  if (b.kind === 'player') return b.stat === 'goals' || b.stat === 'cards' ? 3_600 : 12 * 3_600
+  return b.kind === 'over' && b.what === 'corners' ? 3_600 : 600
+}
 
 // ---------- where the real price comes from ----------
 
@@ -123,7 +155,7 @@ export function marketMatch(m: Match): string | null {
 }
 
 /** The address of the market that prices this bet. */
-export function marketFor(b: Bet, m: Match): string | null {
+export function marketFor(b: MatchBet, m: Match): string | null {
   const match = marketMatch(m)
   if (!match) return null
   const line = 'line' in b ? b.line.replace('.', 'pt') : ''
@@ -142,14 +174,14 @@ export function marketFor(b: Bet, m: Match): string | null {
 }
 
 /** The outcome of that market that means "Yes" for this bet. */
-export function yesOutcome(b: Bet, m: Match): string {
+export function yesOutcome(b: MatchBet, m: Match): string {
   if (b.kind === 'over') return 'Over'
   if (b.kind === 'by' || (b.kind === 'win' && m.league === 'NBA')) return m[b.side as Side].name
   return 'Yes'
 }
 
 /** Works out from a market's own question which bet it is about, if any. */
-export function readQuestion(q: string, m: Match): Bet | null {
+export function readQuestion(q: string, m: Match): MatchBet | null {
   const side = (name: string): Side | null => {
     const home = sameTeam(name, m.home.name), away = sameTeam(name, m.away.name)
     return home === away ? null : home ? 'home' : 'away'
@@ -158,7 +190,7 @@ export function readQuestion(q: string, m: Match): Bet | null {
     const [a, b, more] = title.split(' vs. ')
     return !more && !!a && !!b && !!side(a) && !!side(b) && side(a) !== side(b)
   }
-  const one = (name: string, make: (s: Side) => Bet) => { const s = side(name); return s && make(s) }
+  const one = (name: string, make: (s: Side) => MatchBet) => { const s = side(name); return s && make(s) }
   let x: RegExpExecArray | null
   if ((x = /^Will (.+) win on \d{4}-\d\d-\d\d\?$/.exec(q))) return one(x[1], (s) => ({ kind: 'win', side: s }))
   if ((x = /^Will (.+) end in a draw\?$/.exec(q))) return about(x[1]) ? { kind: 'win', side: 'draw' } : null

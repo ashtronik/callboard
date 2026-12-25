@@ -7,6 +7,8 @@ export type League = keyof typeof LEAGUE_PATH
 export const isLeague = (s: string): s is League => Object.hasOwn(LEAGUE_PATH, s)
 
 export interface Team {
+  /** ESPN's number for the team. */
+  id: string
   name: string
   /** Short name for questions: "Knicks", "Man City". */
   short: string
@@ -34,7 +36,7 @@ interface Competitor {
   homeAway?: string
   score?: string
   statistics?: { name?: string; displayValue?: string }[]
-  team?: { displayName?: string; shortDisplayName?: string; abbreviation?: string; logo?: string }
+  team?: { id?: string; displayName?: string; shortDisplayName?: string; abbreviation?: string; logo?: string }
 }
 /** One match as ESPN sends it. */
 export interface Event {
@@ -55,6 +57,7 @@ function team(c: Competitor | undefined): Team | null {
   const t = c?.team
   if (!t?.displayName) return null
   return {
+    id: t.id ?? '',
     name: t.displayName,
     short: SHORT[t.displayName] ?? t.shortDisplayName ?? t.displayName,
     letters: t.abbreviation ?? '',

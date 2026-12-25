@@ -4,7 +4,7 @@ import { readMatch } from '../match'
 import { readOffers } from '../offers'
 import recorded from './fixtures/markets.json'
 
-const chain = vi.hoisted(() => ({ find: vi.fn(), count: vi.fn(async () => ({ result: 1n })), bets: vi.fn(async (): Promise<unknown> => ({ result: [] })), open: vi.fn(), balance: vi.fn(), fetchMatch: vi.fn(), fetchOffers: vi.fn(), fetchPrice: vi.fn() }))
+const chain = vi.hoisted(() => ({ find: vi.fn(), count: vi.fn(async () => ({ result: 1n })), bets: vi.fn(async (): Promise<unknown> => ({ result: [] })), open: vi.fn(), balance: vi.fn(), fetchMatch: vi.fn(), fetchOffers: vi.fn(), fetchPrice: vi.fn(), fetchPlayerOffers: vi.fn(), fetchPlayerOffer: vi.fn() }))
 vi.mock('../chain', async (original) => ({
   ...(await original<typeof import('../chain')>()),
   liveReader: () => ({ find: chain.find, count: chain.count, bets: chain.bets }), liveAs: () => ({ open: chain.open }), tusdBalance: chain.balance,
@@ -17,7 +17,8 @@ vi.mock('../send', () => ({ server: {}, sendTx: async (build: () => Promise<{ re
 vi.mock('../match', async (original) => ({ ...(await original<typeof import('../match')>()), fetchMatch: chain.fetchMatch }))
 vi.mock('../offers', async (original) => ({ ...(await original<typeof import('../offers')>()), fetchOffers: chain.fetchOffers }))
 vi.mock('../price', async (original) => ({ ...(await original<typeof import('../price')>()), fetchPrice: chain.fetchPrice }))
-const { joinBets, listMatch, readMatchId } = await import('../list')
+vi.mock('../bookmakers', () => ({ fetchPlayerOffers: chain.fetchPlayerOffers, fetchPlayerOffer: chain.fetchPlayerOffer }))
+const { joinBets, listMatch, listPlayers, livePrice, playersFor, readMatchId } = await import('../list')
 const { forget } = await import('../remember')
 const { openBet } = await import('../liveOps')
 
@@ -28,6 +29,9 @@ const opened = (over: Partial<LiveBet> = {}): LiveBet => ({
   id: 7n, key: KEY, question: 'Aston Villa v Leeds: over 2.5 goals', status: { tag: 'Open', values: undefined as unknown as void },
   round: 0, hold: 600n, refund_after: 0n, yes: 50n, no: 20n, cost: 30n, holders: 2, ...over,
 } as LiveBet)
+
+const SAKA = 'player-4240-goals-0.5'
+const saka = { pick: SAKA, group: 'To score', label: 'Bukayo Saka to score', question: 'Bukayo Saka to score v Leeds', player: { id: '4240', name: 'Bukayo Saka' }, yes: { buy: 3200n, sell: 2700n }, no: { buy: 7300n, sell: 6800n } }
 
 describe('a match with its bets', () => {
   it('shows what people already hold beside the real price', () => {
@@ -78,6 +82,34 @@ describe('one match for its page', () => {
   })
 })
 
+describe('the player bets of a match', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    forget('chain-bets')
+    chain.fetchMatch.mockResolvedValue({ ...villa, kickoff: Date.now() / 1000 + 3_600 })
+    chain.fetchPlayerOffers.mockResolvedValue({ offers: [saka], missing: false, at: 1, until: 2 })
+  })
+  it('come with the player, and nothing but player bets', async () => {
+    chain.bets.mockResolvedValueOnce({ result: [opened(), opened({ id: 8n, key: `EPL:401878737:${SAKA}:bookmakers`, question: saka.question })] })
+    expect(await listPlayers('EPL:401878737')).toMatchObject({ pricesDown: false, at: 1, until: 2, bets: [{ id: 8n, pick: SAKA, player: { name: 'Bukayo Saka' }, price: { yes: { buy: 3200n } } }] })
+  })
+  it.each([
+    ['a price good for 3 hours', false, 3 * 3_600_000, 10_800],
+    ['more than 6 hours', false, 30 * 3_600_000, 21_600],
+    ['a match that just started', false, -5_000, 60],
+    ['a kind of bet that could not be read', true, 3 * 3_600_000, 300],
+  ])('are shared for as long as they may be shown: %s', (_n, down, ms, seconds) => expect(playersFor(down, ms)).toBe(seconds))
+  it('keep the player\'s name when their price is gone', () => {
+    const [bet] = joinBets(villa, [], [opened({ key: `EPL:401878737:${SAKA}:bookmakers`, question: saka.question })])
+    expect(bet).toMatchObject({ label: 'Bukayo Saka to score', group: 'To score', price: null })
+  })
+  it('get their price from bookmakers, never from the market', async () => {
+    chain.fetchPlayerOffer.mockResolvedValue(saka)
+    expect(await livePrice('EPL:401878737', SAKA)).toMatchObject({ yes: { buy: 3200n } })
+    expect(chain.fetchPrice).not.toHaveBeenCalled()
+  })
+})
+
 describe('opening a bet for its first buyer', () => {
   const buyer = { who: 'G...', amount: 5n }
   beforeEach(() => {
@@ -96,6 +128,17 @@ describe('opening a bet for its first buyer', () => {
   it('gives corners a longer check before paying', async () => {
     await openBet('EPL', '401878737', 'corners-9.5')
     expect(chain.open.mock.calls[0][0]).toMatchObject({ hold: 3600n })
+  })
+  it('opens a player bet with the bookmakers as its source and a longer check', async () => {
+    chain.fetchPlayerOffer.mockResolvedValue(saka)
+    await openBet('EPL', '401878737', SAKA, buyer)
+    expect(chain.open).toHaveBeenCalledWith(expect.objectContaining({ question: 'Bukayo Saka to score v Leeds', key: `EPL:401878737:${SAKA}:bookmakers`, hold: 3600n }))
+    expect(chain.fetchOffers).not.toHaveBeenCalled()
+  })
+  it('never opens a player bet nobody prices', async () => {
+    chain.fetchPlayerOffer.mockRejectedValue(Object.assign(new Error('gone'), { code: 'no_price' }))
+    await expect(openBet('EPL', '401878737', SAKA, buyer)).rejects.toMatchObject({ code: 'no_price' })
+    expect(chain.open).not.toHaveBeenCalled()
   })
   it('uses the one already open', async () => {
     chain.find.mockResolvedValue({ result: 7n })

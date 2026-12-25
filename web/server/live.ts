@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { Keypair, StrKey } from '@stellar/stellar-sdk'
 import type { LiveBet } from '../src/contracts/live.js'
 import { marketFor, pickOf, readPick, yesOutcome, type Bet } from './bets.js'
+import { fetchPlayerOffer } from './bookmakers.js'
 import { contractError, liveAs, liveReader } from './chain.js'
 import { chain, env } from './env.js'
 import { HttpError } from './http.js'
@@ -36,9 +37,13 @@ export function refOf(key: string): BetRef | null {
 
 /** The key a bet on this match has, opened or not. */
 export function refFor(match: Match, bet: Bet): BetRef | null {
-  const slug = marketFor(bet, match)
+  const slug = bet.kind === 'player' ? 'bookmakers' : marketFor(bet, match)
   return slug === null ? null : { league: match.league, eventId: match.eventId, bet, slug }
 }
+
+/** The price of a bet right now, from whoever prices it. */
+export const priceOf = ({ bet, slug }: BetRef, match: Match): Promise<BetPrice> =>
+  bet.kind === 'player' ? fetchPlayerOffer(match, bet) : fetchPrice(slug, yesOutcome(bet, match))
 
 export interface TradeRequest {
   bet: bigint
@@ -75,7 +80,7 @@ export async function quoteFor(who: string, t: TradeRequest, life = LIFE.wallet)
   const bet = await getBet(t.bet)
   const ref = parseBetKey(bet.key)
   const match = await fetchMatch(ref.league, ref.eventId)
-  const price = await fetchPrice(ref.slug, yesOutcome(ref.bet, match))
+  const price = await priceOf(ref, match)
   const now = Math.floor(Date.now() / 1000)
   const quote: Quote = {
     contract: chain.live,
