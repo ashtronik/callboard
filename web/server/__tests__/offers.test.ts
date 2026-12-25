@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { label, marketFor, marketMatch, pickOf, question, readPick, readQuestion, yesOutcome, type Bet } from '../bets'
-import { fetchMatches, readMatch, type Match } from '../match'
+import { fetchMatch, fetchMatches, readMatch, type Match } from '../match'
 import { readOffer, readOffers } from '../offers'
 // Real answers recorded on Dec 25, 2026.
 import recorded from './fixtures/markets.json'
@@ -47,6 +47,7 @@ describe('refusing a market', () => {
     ['it is the same teams on another day', { endDate: '2027-04-10T14:00:00.000Z' }],
     ['it has no date', { endDate: undefined }],
     ['it has closed', { closed: true }],
+    ['it is switched off', { active: false }],
     ['it stopped trading', { acceptingOrders: false }],
     ['nobody is buying', { bestBid: null }],
     ['the price is wide', { bestBid: 0.4, bestAsk: 0.52 }],
@@ -92,6 +93,11 @@ describe('names of bets', () => {
     expect(yesOutcome({ kind: 'win', side: 'home' }, villa)).toBe('Yes')
     expect(yesOutcome({ kind: 'win', side: 'home' }, knicks)).toBe('New York Knicks')
   })
+  it('does not guess when a team is not in the match', () => {
+    expect(readQuestion('Will Fulham FC win on 2026-12-26?', villa)).toBeNull()
+    expect(readQuestion('Spread: Fulham FC (-1.5)', villa)).toBeNull()
+    expect(readQuestion('Will Aston Villa FC win on 2026-12-26?', villa)).toEqual({ kind: 'win', side: 'home' })
+  })
   it('uses the day where the match is played', () => {
     const late = { ...knicks, kickoff: Date.parse('2026-12-26T03:30:00Z') / 1000 }
     expect(marketMatch(late)).toBe('nba-sas-nyk-2026-12-25')
@@ -113,9 +119,16 @@ describe('the list of matches', () => {
     expect((await fetchMatches('NBA', 1)).map((m) => m.eventId)).toEqual(['1', '2'])
     expect(days).toEqual(['20261224', '20261225', '20261226'])
   })
-  it('still answers when one day fails, but not when all do', async () => {
+  it('asks again when one call fails', async () => {
     let n = 0
-    vi.stubGlobal('fetch', async () => (n++ ? answer([recorded.epl.match]) : new Response('', { status: 500 })))
+    vi.stubGlobal('fetch', async () => (n++ ? Response.json(recorded.epl.match) : new Response('', { status: 500 })))
+    expect(await fetchMatch('EPL', '401878737')).toMatchObject({ home: { short: 'Aston Villa' } })
+    vi.stubGlobal('fetch', async () => new Response('', { status: 500 }))
+    await expect(fetchMatch('EPL', '401878737')).rejects.toMatchObject({ code: 'no_score' })
+  })
+  it('still answers when one day fails, but not when all do', async () => {
+    vi.advanceTimersByTime(3_600_000)
+    vi.stubGlobal('fetch', async (url: string) => (url.endsWith('20261224') ? new Response('', { status: 500 }) : answer([recorded.epl.match])))
     expect(await fetchMatches('EPL', 0)).toHaveLength(1)
     vi.advanceTimersByTime(3_600_000)
     vi.stubGlobal('fetch', async () => new Response('', { status: 500 }))

@@ -4,10 +4,10 @@ import { readMatch } from '../match'
 import { readOffers } from '../offers'
 import recorded from './fixtures/markets.json'
 
-const chain = vi.hoisted(() => ({ find: vi.fn(), open: vi.fn(), balance: vi.fn(), fetchMatch: vi.fn(), fetchOffers: vi.fn(), fetchPrice: vi.fn() }))
+const chain = vi.hoisted(() => ({ find: vi.fn(), count: vi.fn(async () => ({ result: 1n })), bets: vi.fn(async (): Promise<unknown> => ({ result: [] })), open: vi.fn(), balance: vi.fn(), fetchMatch: vi.fn(), fetchOffers: vi.fn(), fetchPrice: vi.fn() }))
 vi.mock('../chain', async (original) => ({
   ...(await original<typeof import('../chain')>()),
-  liveReader: () => ({ find: chain.find }), liveAs: () => ({ open: chain.open }), tusdBalance: chain.balance,
+  liveReader: () => ({ find: chain.find, count: chain.count, bets: chain.bets }), liveAs: () => ({ open: chain.open }), tusdBalance: chain.balance,
 }))
 vi.mock('../env', async (original) => {
   const { Keypair } = await import('@stellar/stellar-sdk')
@@ -17,7 +17,8 @@ vi.mock('../send', () => ({ server: {}, sendTx: async (build: () => Promise<{ re
 vi.mock('../match', async (original) => ({ ...(await original<typeof import('../match')>()), fetchMatch: chain.fetchMatch }))
 vi.mock('../offers', async (original) => ({ ...(await original<typeof import('../offers')>()), fetchOffers: chain.fetchOffers }))
 vi.mock('../price', async (original) => ({ ...(await original<typeof import('../price')>()), fetchPrice: chain.fetchPrice }))
-const { joinBets, readMatchId } = await import('../list')
+const { joinBets, listMatch, readMatchId } = await import('../list')
+const { forget } = await import('../remember')
 const { openBet } = await import('../liveOps')
 
 const villa = readMatch('EPL', recorded.epl.match)!
@@ -48,6 +49,33 @@ describe('a match with its bets', () => {
     expect(joinBets(villa, [], [opened({ key: KEY.replace('401878737', '1') }), opened({ key: 'old format' })])).toEqual([])
   })
   it.each(['', 'EPL', 'EPL:', 'epl:1', 'XXX:1', 'EPL:1:2', 'EPL:../1'])('refuses %o as a match', (id) => expect(() => readMatchId(id)).toThrow('No such match.'))
+})
+
+describe('one match for its page', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    forget('chain-bets')
+    chain.fetchMatch.mockResolvedValue({ ...villa, kickoff: Date.now() / 1000 + 3_600 })
+    chain.fetchOffers.mockResolvedValue(offers)
+  })
+  it('has its bets and prices', async () => {
+    expect(await listMatch('EPL:401878737')).toMatchObject({ id: 'EPL:401878737', pricesDown: false, bets: { length: offers.length } })
+  })
+  it('says when prices could not be read, instead of showing no bets', async () => {
+    chain.fetchOffers.mockRejectedValue(new Error('coinstats 500'))
+    chain.bets.mockResolvedValueOnce({ result: [opened()] })
+    expect(await listMatch('EPL:401878737')).toMatchObject({ pricesDown: true, bets: [{ id: 7n, price: null }] })
+  })
+  it.each([['in', 3_600], ['pre', -1]])('offers nothing once it has started (%s, %i)', async (state, away) => {
+    chain.fetchMatch.mockResolvedValue({ ...villa, state, kickoff: Date.now() / 1000 + away })
+    expect(await listMatch('EPL:401878737')).toMatchObject({ pricesDown: false, bets: [] })
+    expect(chain.fetchOffers).not.toHaveBeenCalled()
+  })
+  it('still shows prices when Stellar does not answer', async () => {
+    chain.bets.mockRejectedValueOnce(new Error('timed out'))
+    expect((await listMatch('EPL:401878737')).bets).toHaveLength(offers.length)
+  })
 })
 
 describe('opening a bet for its first buyer', () => {
