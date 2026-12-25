@@ -18,8 +18,11 @@ function opts(kp: Keypair, contractId: string) {
   }
 }
 
-/** Read-only clients: simulations only, nothing is ever signed. */
-const readOpts = (contractId: string) => ({ contractId, rpcUrl: chain.rpcUrl, networkPassphrase: chain.networkPassphrase, publicKey: chain.readSource })
+/**
+ * Read-only clients: simulations only, nothing is ever signed. They name no
+ * account, which saves a look-up per read that now and then fails.
+ */
+const readOpts = (contractId: string) => ({ contractId, rpcUrl: chain.rpcUrl, networkPassphrase: chain.networkPassphrase })
 export const callboardReader = () => new CallboardClient(readOpts(chain.callboard))
 export const liveReader = () => new LiveClient(readOpts(chain.live))
 
