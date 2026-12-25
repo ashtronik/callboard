@@ -30,7 +30,8 @@ export const chain = {
   networkPassphrase: deployment.networkPassphrase,
   callboard: deployment.callboard,
   tusd: deployment.tusd,
-  live: deployment.live,
+  /** LIVE_CONTRACT points at an earlier deployment, to finish paying its bets. */
+  live: process.env.LIVE_CONTRACT ?? deployment.live,
   accounts: (deployment as { accounts?: string }).accounts ?? '',
   friendbot: 'https://friendbot.stellar.org',
 }
