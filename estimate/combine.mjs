@@ -1,22 +1,4 @@
-// Blend Callboard's model with bookmaker consensus, then turn probabilities
-// into basis points that sum to exactly 10,000 for the opening prices.
-
-/** Weight of bookmaker consensus: more books → more weight, at most 50%. */
-export function bookWeight(books) {
-  if (!books) return 0
-  return Math.min(0.5, 0.1 * books)
-}
-
-export function blend(model, book) {
-  const keys = Object.keys(model)
-  if (!book) return { ...model }
-  const w = bookWeight(book.books)
-  const out = {}
-  for (const k of keys) out[k] = (1 - w) * model[k] + w * (book.probs[k] ?? model[k])
-  const s = keys.reduce((a, k) => a + out[k], 0)
-  for (const k of keys) out[k] /= s
-  return out
-}
+// Turns probabilities into opening prices: basis points that sum to exactly 10,000.
 
 /**
  * Probabilities → basis points. Each outcome stays within [min, max] (the

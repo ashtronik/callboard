@@ -3,7 +3,7 @@ import clsx from 'clsx'
 import type { Market } from '../lib/chain'
 import { priceYesBps } from '../lib/chain'
 
-interface Snapshot { m: string; t: number; o: string; p: Record<string, number>; mp?: Record<string, number>; bp?: Record<string, number>; bn?: number; s?: number; v?: number }
+interface Snapshot { m: string; t: number; o: string; p: Record<string, number>; s?: number; v?: number }
 interface Current {
   method: string; probability: number; asOf: number; outcomes: Record<string, number>
   signals: { label: string; value: string }[]; sources: { name: string; url: string }[]; note?: string
@@ -12,9 +12,7 @@ interface EstimateData { outcome: string; labels: Record<string, string>; openin
 
 const METHOD: Record<string, string> = {
   'football-elo-poisson': 'Statistical model: Elo ratings + Poisson goals',
-  'football-elo-poisson+bookmakers': 'Statistical model + bookmaker consensus',
   'basketball-elo': 'Statistical model: Elo ratings',
-  'basketball-elo+bookmakers': 'Statistical model + bookmaker consensus',
   'price-lognormal': 'Volatility model (lognormal)',
   'curated-evidence': 'Researched evidence',
 }
@@ -102,7 +100,7 @@ export function EstimatePanel({ m }: { m: Market }) {
 
       <div className={clsx('border-t border-border px-4 py-3 text-[12px] text-text-2')}>
         {opening !== undefined
-          ? <>Opened at <span className="num font-medium text-text">{pct(opening)}</span> on {day(data.opening!.t)} from this estimate (recorded on chain){data.opening!.bn ? `, with ${data.opening!.bn} bookmakers in the blend` : ''}. Since then, trading sets the price.</>
+          ? <>Opened at <span className="num font-medium text-text">{pct(opening)}</span> on {day(data.opening!.t)} from this estimate (recorded on chain). Since then, trading sets the price.</>
           : <>The market price comes from trading, not from this estimate. {c ? 'This estimate is computed from the sources above and may differ from the price the market opened at.' : ''}</>}
         {' '}Estimates can be wrong; they are evidence, not a promise.
       </div>

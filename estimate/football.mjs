@@ -4,9 +4,8 @@
 //     Dixon–Coles low-score correction) → full score distribution.
 //  2. Elo ratings (goal-difference weighted) → who is stronger; turned into a
 //     score distribution with the same expected total goals as model 1.
-// Bookmaker consensus (optional, see odds.mjs) is a separate signal blended
-// in by `combine`. Nothing here uses injuries or lineups: no reliable free
-// source, so they are not claimed.
+// Nothing here uses injuries or lineups: no reliable free source, so they are
+// not claimed.
 
 const HALF_LIFE_DAYS = 180   // a game this old counts half as much
 const PRIOR_GAMES = 4        // shrink strengths toward league average

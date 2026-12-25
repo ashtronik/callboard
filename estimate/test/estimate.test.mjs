@@ -1,8 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { scoreProbs, footballModel, fitPoisson } from '../football.mjs'
-import { demargin, consensus } from '../odds.mjs'
-import { blend, toBps } from '../combine.mjs'
+import { toBps } from '../combine.mjs'
 import { probAbove, annualVol } from '../price.mjs'
 import { matchEstimate, priceEstimate, embedEstimate, extractEstimate } from '../index.mjs'
 
@@ -22,25 +21,6 @@ test('toBps sums to exactly 10000 and respects bounds', () => {
     assert.equal(sum(b), 10_000)
     for (const v of Object.values(b)) assert.ok(v >= 300 && v <= 9500, JSON.stringify(b))
   }
-})
-
-test('bookmaker margin is removed and consensus is the median', () => {
-  const f = demargin({ home: 1.8, draw: 3.6, away: 4.5 })
-  assert.ok(f.margin > 0)
-  assert.ok(Math.abs(f.home + f.draw + f.away - 1) < 1e-9)
-  const snap = { fetchedAt: 0, events: [{ home: 'Manchester City', away: 'Arsenal', kickoff: 1000, books: [
-    { home: 1.8, draw: 3.6, away: 4.5 }, { home: 1.9, draw: 3.5, away: 4.2 }, { home: 2.5, draw: 3.4, away: 2.9 }] }] }
-  const c = consensus(snap, { home: 'Man City', away: 'Arsenal', kickoff: 2000 })
-  assert.equal(c.books, 3)
-  assert.ok(Math.abs(sum(c.probs) - 1) < 1e-9)
-  assert.equal(consensus(snap, { home: 'Chelsea', away: 'Arsenal', kickoff: 2000 }), null)
-})
-
-test('blend weights bookmakers by count, capped at 50%', () => {
-  const m = { home: 0.6, draw: 0.25, away: 0.15 }
-  assert.deepEqual(blend(m, null), m)
-  const b = blend(m, { books: 20, probs: { home: 0.4, draw: 0.3, away: 0.3 } })
-  assert.ok(Math.abs(b.home - 0.5) < 1e-9)
 })
 
 // A small synthetic league: A beats everyone, D loses to everyone.
@@ -68,10 +48,10 @@ test('football model gives a heavy favourite, a close game and sums to 1', () =>
 
 test('match estimate has bps summing to 10000 and readable signals', () => {
   const { rows, now } = league()
-  const e = matchEstimate({ short: 'X', name: 'Test League', sport: 'soccer', slug: 'x' }, { home: 'A', away: 'D', kickoff: now + 3600 }, { current: rows, previous: [] }, null, now)
+  const e = matchEstimate({ short: 'X', name: 'Test League', sport: 'soccer', slug: 'x' }, { home: 'A', away: 'D', kickoff: now + 3600 }, { current: rows, previous: [] }, now)
   assert.equal(sum(e.bps), 10_000)
   assert.equal(e.method, 'football-elo-poisson')
-  assert.ok(e.signals.find((s) => s.label === 'Bookmaker consensus').value.startsWith('Not used'))
+  assert.deepEqual(e.signals.slice(0, 2).map((s) => s.label), ['Model (Elo + Poisson goals)', 'Strength rating (Elo)'])
 })
 
 test('price model: at the money ≈ 50%, far strikes are unlikely', () => {
