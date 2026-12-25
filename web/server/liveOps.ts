@@ -8,7 +8,7 @@ import { fetchPlayerOffer } from './bookmakers.js'
 import { contractError, liveAs, liveReader, tusdBalance, type Held } from './chain.js'
 import { env } from './env.js'
 import { HttpError } from './http.js'
-import { betKey, priceOf, refFor } from './live.js'
+import { betKey, inPlay, priceOf, refFor } from './live.js'
 import { fetchMatch, type League } from './match.js'
 import { fetchOffers } from './offers.js'
 import { noPrice } from './price.js'
@@ -29,8 +29,8 @@ export const findBet = async (key: string): Promise<bigint> => (await liveReader
 export interface Buyer { who: string; amount: bigint }
 
 /**
- * Opens a bet for a match that has not started, only if it has a real price
- * right now. Returns the bet's id, also if it was already open. Bets are opened
+ * Opens a bet for a match that is not over, only if it has a real price right
+ * now. Returns the bet's id, also if it was already open. Bets are opened
  * when the first person buys them, so nothing is paid for bets nobody wants.
  */
 export async function openBet(league: League, eventId: string, pick: string, buyer?: Buyer): Promise<{ id: bigint; hash: string }> {
@@ -43,7 +43,8 @@ export async function openBet(league: League, eventId: string, pick: string, buy
   const existing = await findBet(key)
   if (existing > 0n) return { id: existing, hash: '' }
   if (buyer && (await tusdBalance(buyer.who)) < buyer.amount) throw new HttpError(409, "You don't have enough tUSD for this bet.", 'low_balance')
-  if (match.state !== 'pre') throw new HttpError(409, 'This match has started, so this bet is closed.', 'started')
+  // Bets on players close at kick-off; bets on the match stay open to the end.
+  if (match.state === 'post' || (bet.kind === 'player' && inPlay(match))) throw new HttpError(409, 'This match has started, so this bet is closed.', 'started')
   let words: string
   if (bet.kind === 'player') words = (await fetchPlayerOffer(match, bet)).question
   else {

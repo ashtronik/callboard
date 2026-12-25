@@ -31,7 +31,7 @@ const opened = (over: Partial<LiveBet> = {}): LiveBet => ({
 } as LiveBet)
 
 const SAKA = 'player-4240-goals-0.5'
-const saka = { pick: SAKA, group: 'To score', label: 'Bukayo Saka to score', question: 'Bukayo Saka to score v Leeds', player: { id: '4240', name: 'Bukayo Saka' }, yes: { buy: 3200n, sell: 2700n }, no: { buy: 7300n, sell: 6800n } }
+const saka = { pick: SAKA, group: 'To score', label: 'Bukayo Saka to score', question: 'Bukayo Saka to score v Leeds', player: { id: '4240', name: 'Bukayo Saka' }, books: 13, yes: { buy: 3200n, sell: 2700n }, no: { buy: 7300n, sell: 6800n } }
 
 describe('a match with its bets', () => {
   it('shows what people already hold beside the real price', () => {
@@ -71,8 +71,12 @@ describe('one match for its page', () => {
     chain.bets.mockResolvedValueOnce({ result: [opened()] })
     expect(await listMatch('EPL:401878737')).toMatchObject({ pricesDown: true, bets: [{ id: 7n, price: null }] })
   })
-  it.each([['in', 3_600], ['pre', -1]])('offers nothing once it has started (%s, %i)', async (state, away) => {
+  it.each([['in', -3_600], ['pre', -1]])('keeps its prices during play (%s, %i)', async (state, away) => {
     chain.fetchMatch.mockResolvedValue({ ...villa, state, kickoff: Date.now() / 1000 + away })
+    expect((await listMatch('EPL:401878737')).bets).toHaveLength(offers.length)
+  })
+  it('offers nothing once it is over', async () => {
+    chain.fetchMatch.mockResolvedValue({ ...villa, state: 'post', kickoff: Date.now() / 1000 - 7_200 })
     expect(await listMatch('EPL:401878737')).toMatchObject({ pricesDown: false, bets: [] })
     expect(chain.fetchOffers).not.toHaveBeenCalled()
   })
@@ -91,7 +95,7 @@ describe('the player bets of a match', () => {
   })
   it('come with the player, and nothing but player bets', async () => {
     chain.bets.mockResolvedValueOnce({ result: [opened(), opened({ id: 8n, key: `EPL:401878737:${SAKA}:bookmakers`, question: saka.question })] })
-    expect(await listPlayers('EPL:401878737')).toMatchObject({ pricesDown: false, at: 1, until: 2, bets: [{ id: 8n, pick: SAKA, player: { name: 'Bukayo Saka' }, price: { yes: { buy: 3200n } } }] })
+    expect(await listPlayers('EPL:401878737')).toMatchObject({ pricesDown: false, at: 1, until: 2, bets: [{ id: 8n, pick: SAKA, player: { name: 'Bukayo Saka' }, books: 13, price: { yes: { buy: 3200n } } }] })
   })
   it.each([
     ['a price good for 3 hours', false, 3 * 3_600_000, 10_800],
@@ -102,6 +106,14 @@ describe('the player bets of a match', () => {
   it('keep the player\'s name when their price is gone', () => {
     const [bet] = joinBets(villa, [], [opened({ key: `EPL:401878737:${SAKA}:bookmakers`, question: saka.question })])
     expect(bet).toMatchObject({ label: 'Bukayo Saka to score', group: 'To score', price: null })
+  })
+  it.each([['in', 3_600], ['pre', -1]])('close at kick-off by either clock (%s, %i)', async (state, away) => {
+    chain.fetchMatch.mockResolvedValue({ ...villa, state, kickoff: Date.now() / 1000 + away })
+    chain.find.mockResolvedValue({ result: 0n })
+    await expect(livePrice('EPL:401878737', SAKA)).rejects.toMatchObject({ code: 'started' })
+    await expect(openBet('EPL', '401878737', SAKA)).rejects.toMatchObject({ code: 'started' })
+    expect(chain.fetchPlayerOffer).not.toHaveBeenCalled()
+    expect(chain.open).not.toHaveBeenCalled()
   })
   it('get their price from bookmakers, never from the market', async () => {
     chain.fetchPlayerOffer.mockResolvedValue(saka)
@@ -124,6 +136,10 @@ describe('opening a bet for its first buyer', () => {
   it('opens it once, with our wording and the market it came from', async () => {
     expect(await openBet('EPL', '401878737', 'goals-2.5', buyer)).toEqual({ id: 9n, hash: 'abc' })
     expect(chain.open).toHaveBeenCalledWith({ question: 'Aston Villa v Leeds: over 2.5 goals', key: KEY, hold: 600n, refund_after: BigInt(villa.kickoff + 48 * 3600) })
+  })
+  it('opens one during play', async () => {
+    chain.fetchMatch.mockResolvedValue({ ...villa, state: 'in' })
+    expect((await openBet('EPL', '401878737', 'goals-2.5', buyer)).id).toBe(9n)
   })
   it('gives corners a longer check before paying', async () => {
     await openBet('EPL', '401878737', 'corners-9.5')
@@ -152,7 +168,7 @@ describe('opening a bet for its first buyer', () => {
   })
   it.each([
     ['someone who cannot pay', () => chain.balance.mockResolvedValue(4n), 'low_balance'],
-    ['a match that started', () => chain.fetchMatch.mockResolvedValue({ ...villa, state: 'in' }), 'started'],
+    ['a match that is over', () => chain.fetchMatch.mockResolvedValue({ ...villa, state: 'post' }), 'started'],
     ['a bet nobody prices', () => chain.fetchOffers.mockResolvedValue([]), 'no_price'],
     ['a price that is gone now', () => chain.fetchPrice.mockRejectedValue(Object.assign(new Error('gone'), { code: 'no_price' })), 'no_price'],
   ])('never opens one for %s', async (_who, change, code) => {

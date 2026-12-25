@@ -1,5 +1,7 @@
 // Live bets: checks the match and the real price, then signs that price for
 // one person and one bet. The contract (contracts/live) enforces the rest.
+// During play somebody may see a goal before the price moves, so the server
+// waits after the press, takes a price newer than that, and checks the score.
 import { createHash } from 'node:crypto'
 import { Keypair, StrKey } from '@stellar/stellar-sdk'
 import type { LiveBet } from '../src/contracts/live.js'
@@ -9,7 +11,7 @@ import { contractError, liveAs, liveReader } from './chain.js'
 import { chain, env } from './env.js'
 import { HttpError } from './http.js'
 import { fetchMatch, isLeague, type League, type Match } from './match.js'
-import { fetchPrice, type BetPrice } from './price.js'
+import { fetchPrice, fetchPriceAfter, type BetPrice } from './price.js'
 import { signQuote, type Quote } from './quote.js'
 import { sendTx } from './send.js'
 
@@ -17,6 +19,15 @@ import { sendTx } from './send.js'
 const LIFE = { app: 20, wallet: 45 }
 /** The price may move this much against the person after they saw it: 1¢. */
 const MAX_MOVE = 100n
+/** During play prices move all the time, so a little more: 3¢. */
+const MAX_MOVE_LIVE = 300n
+/**
+ * How long a live bet waits after the press before its price is taken.
+ * Measured on Spurs at Knicks, Dec 25, 2026: a basket was in the price after
+ * about 6 s. Seeing it first was then worth 0.5¢, less than the fee and the
+ * gap between buying and selling. Waiting up to 15 s changed little.
+ */
+export const LIVE_WAIT = 6_000
 
 /** What a bet's on-chain `key` says: which match, which bet, and who prices it. */
 export interface BetRef { league: League; eventId: string; bet: Bet; slug: string }
@@ -45,6 +56,37 @@ export function refFor(match: Match, bet: Bet): BetRef | null {
 export const priceOf = ({ bet, slug }: BetRef, match: Match): Promise<BetPrice> =>
   bet.kind === 'player' ? fetchPlayerOffer(match, bet) : fetchPrice(slug, yesOutcome(bet, match))
 
+/** Closed for good: over, called off, or a bet that is not offered during play. */
+const started = () => new HttpError(409, 'This match has started, so this bet is closed.', 'started')
+
+/** True from kick-off, also while the score source still says "not started". */
+export const inPlay = (m: Match, now = Date.now() / 1000) => m.state === 'in' || (m.state === 'pre' && now >= m.kickoff)
+
+/** True when what this bet is about may have changed between two looks. */
+export function changed(bet: Bet, a: Match, b: Match): boolean {
+  if (a.state !== b.state && b.state === 'post') return true
+  // In basketball the score changes all the time, and a new price has it in.
+  if (a.league !== 'EPL') return false
+  const corner = bet.kind === 'over' && bet.what === 'corners' && a.corners !== b.corners
+  return corner || a.home.score !== b.home.score || a.away.score !== b.away.score || a.reds !== b.reds
+}
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/** The match and the price for one trade. During play both are newer than the press. */
+export async function look(ref: BetRef, ownWallet: boolean): Promise<{ match: Match; price: BetPrice }> {
+  const match = await fetchMatch(ref.league, ref.eventId)
+  if (!inPlay(match)) return { match, price: await priceOf(ref, match) }
+  if (ref.bet.kind === 'player') throw started()
+  // A price handed to an outside wallet could be held while watching the match.
+  if (!ownWallet) throw new HttpError(409, 'During a match, bets are placed from your Callboard account. Sign in to continue.', 'account_only')
+  await wait(LIVE_WAIT)
+  const price = await fetchPriceAfter(ref.slug, yesOutcome(ref.bet, match), Date.now())
+  const later = await fetchMatch(ref.league, ref.eventId)
+  if (changed(ref.bet, match, later)) throw new HttpError(409, 'The match just changed. Check the new price and try again.', 'match_changed')
+  return { match, price }
+}
+
 export interface TradeRequest {
   bet: bigint
   buy: boolean
@@ -65,22 +107,21 @@ export const nonceFor = (who: string, request: string): bigint =>
 export function decide(t: TradeRequest, bet: LiveBet, match: Match, price: BetPrice, now: number): bigint {
   if (bet.status.tag === 'Paused') throw new HttpError(409, 'This bet is paused for a moment. Try again soon.', 'paused')
   if (bet.status.tag !== 'Open') throw new HttpError(409, 'This bet is closed.', 'closed')
-  if (match.state !== 'pre' || now >= match.kickoff) throw new HttpError(409, 'This match has started, so this bet is closed.', 'started')
+  if (match.state === 'post') throw new HttpError(409, 'This match is over, so this bet is closed.', 'started')
   const side = t.yes ? price.yes : price.no
   const real = t.buy ? side.buy : side.sell
   const worse = t.buy ? real - t.seen : t.seen - real
-  if (worse > MAX_MOVE) throw new HttpError(409, `The price moved to ${cents(real)}. Check it and try again.`, 'price_moved')
+  if (worse > (inPlay(match, now) ? MAX_MOVE_LIVE : MAX_MOVE)) throw new HttpError(409, `The price moved to ${cents(real)}. Check it and try again.`, 'price_moved')
   return real
 }
 
 export const cents = (price: bigint) => `${Number(price) / 100}¢`
 
-export async function quoteFor(who: string, t: TradeRequest, life = LIFE.wallet): Promise<{ quote: Quote; sig: Buffer }> {
+export async function quoteFor(who: string, t: TradeRequest, ownWallet = false): Promise<{ quote: Quote; sig: Buffer }> {
   if (!StrKey.isValidEd25519PublicKey(who)) throw new HttpError(400, 'That is not a Stellar address.')
   const bet = await getBet(t.bet)
   const ref = parseBetKey(bet.key)
-  const match = await fetchMatch(ref.league, ref.eventId)
-  const price = await priceOf(ref, match)
+  const { match, price } = await look(ref, ownWallet)
   const now = Math.floor(Date.now() / 1000)
   const quote: Quote = {
     contract: chain.live,
@@ -91,7 +132,7 @@ export async function quoteFor(who: string, t: TradeRequest, life = LIFE.wallet)
     qty: t.qty,
     price: decide(t, bet, match, price, now),
     round: bet.round,
-    until: BigInt(now + life),
+    until: BigInt(now + (ownWallet ? LIFE.app : LIFE.wallet)),
     nonce: nonceFor(who, t.request),
   }
   return { quote, sig: signQuote(Keypair.fromSecret(env.livePriceSecret), quote) }
@@ -99,7 +140,7 @@ export async function quoteFor(who: string, t: TradeRequest, life = LIFE.wallet)
 
 /** Places a trade from a signed-in person's app wallet. */
 export async function trade(app: Keypair, t: TradeRequest) {
-  const { quote, sig } = await quoteFor(app.publicKey(), t, LIFE.app)
+  const { quote, sig } = await quoteFor(app.publicKey(), t, true)
   const live = liveAs(app)
   // The transaction dies with the price, so nothing can land later.
   const limit = { timeoutInSeconds: LIFE.app + 10 }

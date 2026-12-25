@@ -56,6 +56,11 @@ describe('reading a match', () => {
     expect(readMatch('NBA', event('in', false, ['51', '48']))).toMatchObject({ home: { name: KNICKS, score: 51 }, away: { name: SPURS, score: 48 }, state: 'in', finished: false })
     expect(readMatch('NBA', event('post', true))?.finished).toBe(true)
   })
+  it('gives the club colour only when it really is one', () => {
+    const color = (c?: string) => readMatch('NBA', { ...event('pre'), competitions: [{ competitors: event('pre').competitions[0].competitors.map((x) => ({ ...x, team: { ...x.team, color: c } })) }] })?.home.color
+    expect(color('1d428a')).toBe('#1d428a')
+    for (const bad of [undefined, '', '1d4', 'red;}', '1d428a00']) expect(color(bad)).toBe('')
+  })
   it('does not call a postponed match finished', () => expect(readMatch('NBA', event('post', false))?.finished).toBe(false))
   it('refuses answers it does not understand', () => {
     expect(readMatch('NBA', {})).toBeNull()
@@ -83,9 +88,16 @@ describe('deciding a trade', () => {
     expect(refusal(() => decide(t({ buy: false, seen: 3501n }), open, match, price, now))).toBe('price_moved')
     expect(decide(t({ seen: 5000n }), open, match, price, now)).toBe(3500n)
   })
-  it('stops at kick-off by either clock', () => {
-    expect(refusal(() => decide(t(), open, match, price, match.kickoff))).toBe('started')
-    expect(refusal(() => decide(t(), open, readMatch('NBA', event('in'))!, price, now))).toBe('started')
+  it('allows 3¢ during play by either clock, no more', () => {
+    for (const [m, at] of [[match, match.kickoff], [readMatch('NBA', event('in'))!, now]] as const) {
+      expect(decide(t({ seen: 3200n }), open, m, price, at)).toBe(3500n)
+      expect(refusal(() => decide(t({ seen: 3199n }), open, m, price, at))).toBe('price_moved')
+      expect(refusal(() => decide(t({ buy: false, seen: 3701n }), open, m, price, at))).toBe('price_moved')
+    }
+  })
+  it('stops when the match is over, finished or called off', () => {
+    expect(refusal(() => decide(t(), open, readMatch('NBA', event('post', true))!, price, now))).toBe('started')
+    expect(refusal(() => decide(t(), open, readMatch('NBA', event('post', false))!, price, now))).toBe('started')
   })
   it('stops when the bet is paused or decided', () => {
     expect(refusal(() => decide(t(), bet({ tag: 'Paused', values: undefined }), match, price, now))).toBe('paused')

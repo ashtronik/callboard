@@ -7,9 +7,9 @@ import { forget } from '../remember'
 
 const NOW = Date.parse('2026-12-26T09:00:00Z')
 const HOUR = 3_600_000
-const team = (id: string, name: string, short = name) => ({ id, name, short, letters: '', logo: '', score: 0 })
+const team = (id: string, name: string, short = name) => ({ id, name, short, letters: '', logo: '', color: '', score: 0 })
 const epl: Match = {
-  league: 'EPL', eventId: '401', kickoff: (NOW + 6 * HOUR) / 1000, state: 'pre', finished: false, detail: '',
+  league: 'EPL', eventId: '401', kickoff: (NOW + 6 * HOUR) / 1000, state: 'pre', finished: false, detail: '', reds: 0, corners: 0,
   home: team('1', 'Fulham'), away: team('2', 'Brighton & Hove Albion', 'Brighton'),
 }
 const nba: Match = { ...epl, league: 'NBA', eventId: '402', home: team('3', 'Boston Celtics', 'Celtics'), away: team('4', 'Miami Heat', 'Heat') }
@@ -33,6 +33,8 @@ describe('taking the bookmakers’ profit out', () => {
     expect(one.pick).toBe('player-10-goals-0.5')
     expect(mid(one)).toBeCloseTo(39, 0)
     expect(two.pick).toBe('player-10-goals-1.5')
+    // The count people see beside the price: 0 says it was worked out, not quoted.
+    expect([one.books, two.books]).toEqual([3, 0])
     expect(two.question).toBe('Rodrigo Muniz to score 2 or more v Brighton')
   })
   it('uses the middle bookmaker, so one odd price changes nothing', () =>

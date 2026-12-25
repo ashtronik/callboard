@@ -10,9 +10,9 @@ const HOLD = 600
 const after = KICKOFF + 2 * HOUR
 
 const match: Match = {
-  league: 'EPL', eventId: '401878737', kickoff: KICKOFF, state: 'post', finished: true, detail: 'FT',
-  home: { id: '362', name: 'Aston Villa', short: 'Aston Villa', letters: 'AVL', logo: '', score: 2 },
-  away: { id: '357', name: 'Leeds United', short: 'Leeds', letters: 'LEE', logo: '', score: 1 },
+  league: 'EPL', eventId: '401878737', kickoff: KICKOFF, state: 'post', finished: true, detail: 'FT', reds: 0, corners: 10,
+  home: { id: '362', name: 'Aston Villa', short: 'Aston Villa', letters: 'AVL', logo: '', color: '', score: 2 },
+  away: { id: '357', name: 'Leeds United', short: 'Leeds', letters: 'LEE', logo: '', color: '', score: 1 },
 }
 const final: Final = { score: { home: 2, away: 1 }, corners: { home: 6, away: 4 }, half: { home: 1, away: 0 }, players: null }
 const EVENT = 'epl-ast-lee-2026-12-26'

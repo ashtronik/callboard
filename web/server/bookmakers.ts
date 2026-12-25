@@ -14,6 +14,8 @@ export interface PlayerOffer {
   label: string
   question: string
   player: Player
+  /** How many bookmakers the price comes from. 0 = worked out from the price for one goal. */
+  books: number
   yes: SidePrice
   no: SidePrice
 }
@@ -139,7 +141,7 @@ export function readPlayerOffers(match: Match, stat: Stat, event: OddsEvent, pla
       const price = around(chance, books >= 3)
       const bet: PlayerBet = { kind: 'player', id: player.id, stat, line }
       return price ? [{
-        pick: pickOf(bet), group: group(bet), label: playerLabel(bet, league, player), question: playerQuestion(bet, match, player), player, ...price,
+        pick: pickOf(bet), group: group(bet), label: playerLabel(bet, league, player), question: playerQuestion(bet, match, player), player, books, ...price,
       }] : []
     })
 }

@@ -15,6 +15,8 @@ export interface Team {
   /** ESPN's letters: "NY", "MNC". */
   letters: string
   logo: string
+  /** The club's main colour as "#660e36", or "" when ESPN has none. */
+  color: string
   score: number
 }
 
@@ -30,20 +32,23 @@ export interface Match {
   finished: boolean
   /** "FT", "Q3 4:12", "Postponed". */
   detail: string
+  /** Red cards and corners so far, both teams together. Football only. */
+  reds: number
+  corners: number
 }
 
 interface Competitor {
   homeAway?: string
   score?: string
   statistics?: { name?: string; displayValue?: string }[]
-  team?: { id?: string; displayName?: string; shortDisplayName?: string; abbreviation?: string; logo?: string }
+  team?: { id?: string; displayName?: string; shortDisplayName?: string; abbreviation?: string; logo?: string; color?: string }
 }
 /** One match as ESPN sends it. */
 export interface Event {
   id?: string
   date?: string
   status?: { type?: { name?: string; state?: string; completed?: boolean; shortDetail?: string } }
-  competitions?: { timeValid?: boolean; competitors?: Competitor[] }[]
+  competitions?: { timeValid?: boolean; competitors?: Competitor[]; details?: { redCard?: boolean }[] }[]
 }
 
 /** ESPN's short names that are cut off, or shared with a team in another league. */
@@ -62,9 +67,12 @@ function team(c: Competitor | undefined): Team | null {
     short: SHORT[t.displayName] ?? t.shortDisplayName ?? t.displayName,
     letters: t.abbreviation ?? '',
     logo: t.logo?.startsWith('https://') ? t.logo : '',
+    color: /^[0-9a-f]{6}$/i.test(t.color ?? '') ? `#${t.color}` : '',
     score: Number(c?.score ?? 0),
   }
 }
+
+const cornersOf = (c: Competitor) => Number(c.statistics?.find((s) => s.name === 'wonCorners')?.displayValue ?? 0)
 
 export function readMatch(league: League, e: Event): Match | null {
   const game = e.competitions?.[0]
@@ -84,6 +92,8 @@ export function readMatch(league: League, e: Event): Match | null {
     state,
     finished: state === 'post' && e.status?.type?.completed === true,
     detail: e.status?.type?.shortDetail ?? '',
+    reds: game?.details?.filter((d) => d.redCard).length ?? 0,
+    corners: (game?.competitors ?? []).reduce((n, c) => n + cornersOf(c), 0),
   }
 }
 

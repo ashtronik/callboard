@@ -21,7 +21,7 @@ const MAX_TRIES = 3
 export const noPrice = () => new HttpError(503, 'No price right now. Try again in a moment.', 'no_price')
 
 export interface Side { bestBid?: number; bestAsk?: number }
-interface Body {
+export interface Body {
   data?: { outcomes?: string[]; prices?: { yes?: Side; no?: Side }; lastUpdated?: string }
 }
 
@@ -55,6 +55,32 @@ export function readPrice(body: Body, yes: string, now = Date.now()): BetPrice |
   if (!d || tooOld(body, now)) return null
   const pair = pairUp(d.outcomes, yes, d.prices?.yes, d.prices?.no)
   return pair && { ...pair, at: Date.parse(d.lastUpdated ?? '') }
+}
+
+/** A live price must hold for this much money, not just for a tiny order. */
+const DEPTH = 100
+
+interface Level { price?: number; size?: number }
+interface Book { bids?: Level[]; asks?: Level[] }
+export interface BookBody {
+  data?: { outcomes?: string[]; books?: { yes?: Book; no?: Book }; fetchedAt?: string }
+}
+
+/** The last price needed to trade DEPTH dollars, or nothing if there isn't that much. */
+function reach(levels: Level[] | undefined, cheapestFirst: boolean): number | undefined {
+  const sorted = (levels ?? []).map((l) => ({ price: Number(l.price), size: Number(l.size) }))
+    .sort((a, b) => (cheapestFirst ? a.price - b.price : b.price - a.price))
+  let money = 0
+  for (const l of sorted) if ((money += l.price * l.size) >= DEPTH) return l.price
+  return undefined
+}
+
+/** Reads a price for a bet during play out of a full order book. */
+export function readBook(body: BookBody, yes: string): BetPrice | null {
+  const d = body.data
+  const sides = (b: Book | undefined): Side => ({ bestBid: reach(b?.bids, false), bestAsk: reach(b?.asks, true) })
+  const pair = pairUp(d?.outcomes, yes, sides(d?.books?.yes), sides(d?.books?.no))
+  return pair && { ...pair, at: Date.parse(d?.fetchedAt ?? '') }
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -101,4 +127,42 @@ export async function fetchPrice(slug: string, yes: string): Promise<BetPrice> {
     forget(key)
     await wait(RETRY_AFTER)
   }
+}
+
+/** CoinStats keeps an answer for 30 s (measured Dec 25, 2026), then takes a new one when asked. */
+const KEPT_FOR = 30_000
+const ASK_AGAIN = 600
+
+/**
+ * A price CoinStats took at `after` or later, for bets during play. It has two
+ * answers for a market, each kept on its own. The second is only asked for when
+ * the first was just renewed for somebody else, so that person's trade does not
+ * make this one wait.
+ */
+export async function fetchPriceAfter(slug: string, yes: string, after: number): Promise<BetPrice> {
+  const at = `markets/${encodeURIComponent(slug)}`
+  const until = after + KEPT_FOR + 3_000
+  try {
+    for (;;) {
+      const book = await coinstats<BookBody>(`${at}/orderbook`)
+      const taken = Date.parse(book.data?.fetchedAt ?? '')
+      if (taken >= after) return usable(readBook(book, yes), slug)
+      if (after - taken < KEPT_FOR) {
+        const prices = await coinstats<Body>(`${at}/prices`)
+        if (Date.parse(prices.data?.lastUpdated ?? '') >= after) return usable(readPrice(prices, yes), slug)
+      }
+      if (Date.now() >= until) throw new Error('no new price in time')
+      await wait(ASK_AGAIN)
+    }
+  } catch (e) {
+    if (e instanceof HttpError) throw e
+    console.error('live price failed', slug, e)
+    throw noPrice()
+  }
+}
+
+function usable(price: BetPrice | null, slug: string): BetPrice {
+  if (price) return price
+  console.error('live price refused', slug)
+  throw noPrice()
 }

@@ -6,7 +6,7 @@ import { group, label, readPick, type Group } from './bets.js'
 import { fetchPlayerOffers } from './bookmakers.js'
 import { liveReader, readHoldings } from './chain.js'
 import { HttpError } from './http.js'
-import { betKey, priceOf, refFor, refOf } from './live.js'
+import { betKey, inPlay, priceOf, refFor, refOf } from './live.js'
 import { fetchMatch, fetchMatches, isLeague, LEAGUE_PATH, type League, type Match } from './match.js'
 import { fetchMainOffers, fetchOffers, type Offer } from './offers.js'
 import type { Player } from './players.js'
@@ -34,6 +34,8 @@ export interface ListedBet {
   price: { yes: SidePrice; no: SidePrice } | null
   /** Who the bet is about, for a bet on a player that has a price. */
   player?: Player
+  /** How many bookmakers that price comes from. 0 = worked out from the price for one goal. */
+  books?: number
 }
 
 export interface ListedMatch extends Match {
@@ -95,10 +97,11 @@ export function joinBets(match: Match, offers: Offer[], opened: LiveBet[]): List
   return out
 }
 
-const isOpen = (m: Match, now = Date.now() / 1000) => m.state === 'pre' && now < m.kickoff
+/** Bets on the match itself stay open until it ends. */
+const isOpen = (m: Match) => m.state !== 'post'
 export const matchId = (m: Match) => `${m.league}:${m.eventId}`
 
-/** Adds the bets to one match. It has no prices once it starts. */
+/** Adds the bets to one match. It has no prices once it is over. */
 async function withBets(m: Match, load: (m: Match) => Promise<Offer[]>, opened: Promise<LiveBet[]>): Promise<ListedMatch> {
   let offers: Offer[] = []
   let pricesDown = false
@@ -142,7 +145,7 @@ export async function livePrice(id: string, pick: string): Promise<BetPrice> {
   const match = await fetchMatch(league, eventId)
   const ref = bet && refFor(match, bet)
   if (!ref) throw new HttpError(404, 'No such bet.')
-  if (!isOpen(match)) throw new HttpError(409, 'This match has started, so this bet is closed.', 'started')
+  if (!isOpen(match) || (ref.bet.kind === 'player' && inPlay(match))) throw new HttpError(409, 'This match has started, so this bet is closed.', 'started')
   return priceOf(ref, match)
 }
 
@@ -159,14 +162,14 @@ export const playersFor = (down: boolean, ms: number) => (down ? 300 : Math.min(
 export async function listPlayers(id: string): Promise<{ bets: ListedBet[]; pricesDown: boolean; at: number; until: number }> {
   const match = await fetchMatch(...readMatchId(id))
   const { offers, missing, at, until } = await fetchPlayerOffers(match)
-  const people = new Map(offers.map((o) => [o.pick, o.player]))
+  const people = new Map(offers.map((o) => [o.pick, { player: o.player, books: o.books }]))
   const bets = joinBets(match, offers, await chainBets()).filter((b) => people.has(b.pick))
-  return { bets: bets.map((b) => ({ ...b, player: people.get(b.pick) })), pricesDown: missing, at, until }
+  return { bets: bets.map((b) => ({ ...b, ...people.get(b.pick) })), pricesDown: missing, at, until }
 }
 
 export interface HeldBet { id: bigint; question: string; match: string | null; pick: string | null; status: BetStatus; calledAt: bigint | null; hold: bigint; holding: Holding }
 
-/** Everything one address holds, read straight from the contract's storage. */
+/** Every bet one address made, running and finished, from the contract's storage. */
 export async function betsOf(who: string): Promise<HeldBet[]> {
   if (!StrKey.isValidEd25519PublicKey(who)) throw new HttpError(400, 'That is not a Stellar address.')
   const bets = await readBets()
