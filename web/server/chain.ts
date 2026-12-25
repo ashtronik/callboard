@@ -1,9 +1,9 @@
 // Server-side Stellar access: typed contract clients signed by a given key.
-import type { Keypair } from '@stellar/stellar-sdk'
+import { Contract, nativeToScVal, scValToNative, xdr, type Keypair } from '@stellar/stellar-sdk'
 import { basicNodeSigner } from '@stellar/stellar-sdk/contract'
 import { Client as AccountsClient } from '../src/contracts/accounts.js'
 import { Client as CallboardClient } from '../src/contracts/callboard.js'
-import { Client as LiveClient } from '../src/contracts/live.js'
+import { Client as LiveClient, type Holding } from '../src/contracts/live.js'
 import { Client as TusdClient } from '../src/contracts/tusd.js'
 import { chain } from './env.js'
 import { server } from './send.js'
@@ -29,6 +29,30 @@ export const liveAs = (kp: Keypair) => new LiveClient(opts(kp, chain.live))
 export const tusdAs = (kp: Keypair) => new TusdClient(opts(kp, chain.tusd))
 
 export const tusdBalance = async (who: string): Promise<bigint> => (await new TusdClient(readOpts(chain.tusd)).balance({ id: who })).result
+
+/** One person on one bet. */
+export interface Held { id: bigint; who: string }
+/** Stellar answers for at most this many entries at once. */
+const MAX_ENTRIES = 200
+
+/** What each of these people holds, straight from the contract's storage. */
+export async function readHoldings(list: Held[]): Promise<(Holding | undefined)[]> {
+  const contract = new Contract(chain.live).address().toScAddress()
+  const keys = list.map(({ id, who }) => xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({
+    contract,
+    key: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('Holding'), nativeToScVal(id, { type: 'u64' }), nativeToScVal(who, { type: 'address' })]),
+    durability: xdr.ContractDataDurability.persistent,
+  })))
+  const groups: xdr.LedgerKey[][] = []
+  for (let i = 0; i < keys.length; i += MAX_ENTRIES) groups.push(keys.slice(i, i + MAX_ENTRIES))
+  const found = new Map<string, Holding>()
+  for (const { entries } of await Promise.all(groups.map((g) => server.getLedgerEntries(...g)))) for (const { val } of entries) {
+    if (val.type !== 'contractData') continue
+    const [, id, who] = scValToNative(val.contractData.key) as [string, bigint, string]
+    found.set(`${id}:${who}`, scValToNative(val.contractData.val) as Holding)
+  }
+  return list.map(({ id, who }) => found.get(`${id}:${who}`))
+}
 
 export async function accountExists(address: string): Promise<boolean> {
   try {

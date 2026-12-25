@@ -80,6 +80,8 @@ export async function sendTx<T>(build: () => Promise<AssembledTransaction<T>>, n
     let problem: unknown
     try {
       const tx = await build()
+      // Nothing would change, for example because someone else just did it.
+      if (tx.isReadCall) return { result: tx.result, hash: '' }
       await tx.sign()
       const signed = tx.signed!
       const hash = Buffer.from(signed.hash()).toString('hex')

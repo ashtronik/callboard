@@ -3,6 +3,8 @@
 //   ?match=ID            one match with everything offered on it
 //   ?match=ID&pick=NAME  the live price of one bet
 //   ?who=ADDRESS         the bets an address holds
+//   ?settle              gives finished bets their result and pays everyone;
+//                        anyone may ask, because it only does what is due
 // POST /api/live: buy or sell one bet at the real price right now. The bet is
 // named by `match` and `pick`, or by its number once it is open.
 // Signed in: placed from the person's app wallet. Otherwise `who` is a wallet
@@ -15,6 +17,7 @@ import { betsOf, listMatch, listMatches, livePrice, readMatchId } from '../serve
 import { quoteFor, trade, type TradeRequest } from '../server/live.js'
 import { openBet } from '../server/liveOps.js'
 import { getSession } from '../server/session.js'
+import { settle } from '../server/settle.js'
 
 const MAX_QTY = 10n ** 15n
 
@@ -52,8 +55,16 @@ async function readBet(b: Record<string, unknown>, t: Omit<TradeRequest, 'bet'>,
  */
 const cached = (seconds: number) => ({ headers: { 'cache-control': `public, max-age=0, s-maxage=${seconds}, stale-while-revalidate=3600` } })
 
+/** Vercel answers repeats itself for this long, so asking often costs nothing. */
+const SETTLE_EVERY = 30
+
 export const GET = handle(async (req) => {
-  const q = new URL(req.url).searchParams
+  const { search, searchParams: q } = new URL(req.url)
+  if (q.has('settle')) {
+    // One spelling only, or every variation would get past the shared answer.
+    if (search !== '?settle') throw new HttpError(400, 'Use ?settle on its own.')
+    return json(await settle(), { headers: { 'cache-control': `public, max-age=0, s-maxage=${SETTLE_EVERY}` } })
+  }
   const match = q.get('match'), pick = q.get('pick'), who = q.get('who')
   if (who) return json({ bets: await betsOf(who) })
   if (match && pick) return json(await livePrice(match, pick))

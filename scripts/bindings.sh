@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Regenerate typed TypeScript clients for the web app from the built wasm.
+# Usage: scripts/bindings.sh [contract...]   (all of them when none is named)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 stellar contract build
-for c in callboard tusd accounts live; do
+for c in ${@:-callboard tusd accounts live}; do
   tmp="$(mktemp -d)/$c"
   stellar contract bindings typescript --wasm "target/wasm32v1-none/release/$c.wasm" --output-dir "$tmp" --overwrite >/dev/null
   # Keep only the contract types and client; the app imports the SDK itself.

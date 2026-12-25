@@ -33,12 +33,14 @@ export interface Match {
 interface Competitor {
   homeAway?: string
   score?: string
+  statistics?: { name?: string; displayValue?: string }[]
   team?: { displayName?: string; shortDisplayName?: string; abbreviation?: string; logo?: string }
 }
-interface Event {
+/** One match as ESPN sends it. */
+export interface Event {
   id?: string
   date?: string
-  status?: { type?: { state?: string; completed?: boolean; shortDetail?: string } }
+  status?: { type?: { name?: string; state?: string; completed?: boolean; shortDetail?: string } }
   competitions?: { timeValid?: boolean; competitors?: Competitor[] }[]
 }
 
@@ -82,7 +84,7 @@ export function readMatch(league: League, e: Event): Match | null {
   }
 }
 
-async function espn(league: League, path: string): Promise<unknown> {
+export async function espn(league: League, path: string): Promise<unknown> {
   for (let tries = 0; ; tries++) {
     try {
       const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${LEAGUE_PATH[league]}/${path}`, {

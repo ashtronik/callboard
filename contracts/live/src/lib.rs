@@ -9,7 +9,7 @@
 //! What the contract guarantees, whatever the server does:
 //! - It always holds enough to pay the worst result of every open bet.
 //! - A pause (goal, card, review) cancels every price signed before it.
-//! - A result can only be corrected until its hold ends; then it is final.
+//! - A result can only be corrected or taken back until its hold ends.
 //! - If nobody calls a result by `refund_after`, anyone can trigger refunds.
 //! - The admin can only withdraw what is not owed to people.
 //!
@@ -33,8 +33,6 @@ pub const MAX_LIFE: u64 = 60;
 const MAX_HOLD: u64 = 24 * 60 * 60;
 const MAX_TEXT: u32 = 200;
 const MAX_PAGE: u32 = 50;
-/// Most people one `pay_all` call pays, to stay inside a transaction's limits.
-const MAX_PAY: u32 = 10;
 
 // Codes start at 101 so they never mean something else in the main contract.
 #[contracterror]
@@ -52,7 +50,6 @@ pub enum Error {
     BetTooBig = 109,
     NotEnoughShares = 110,
     NotReady = 111,
-    NothingToPay = 112,
     AlreadyExists = 113,
 }
 
@@ -264,10 +261,15 @@ fn pay_out(e: &Env, cfg: &Config, b: &mut LiveBet, outcome: Outcome, who: &Addre
     amount
 }
 
+/// True once the hold is over: from then on the result can never change.
+fn is_final(b: &LiveBet, now: u64) -> bool {
+    matches!(b.status, Status::Called(_, at) if now >= at + b.hold)
+}
+
 /// The final result, or an error while it can still change.
 fn final_result(e: &Env, b: &LiveBet) -> Outcome {
     match b.status {
-        Status::Called(outcome, at) if e.ledger().timestamp() >= at + b.hold => outcome,
+        Status::Called(outcome, _) if is_final(b, e.ledger().timestamp()) => outcome,
         _ => panic_with_error!(e, Error::NotReady),
     }
 }
@@ -278,6 +280,20 @@ fn set_status(e: &Env, mut b: LiveBet, status: Status) {
     b.round += 1;
     save(e, &b, before);
     StatusChanged { id: b.id, status }.publish(e);
+}
+
+/// Moves every listed bet that `may` change to `to`, and counts them.
+fn switch(e: &Env, ids: Vec<u64>, to: Status, may: impl Fn(&LiveBet) -> bool) -> u32 {
+    config(e).operator.require_auth();
+    let mut changed = 0;
+    for id in ids.iter() {
+        let b = load(e, id);
+        if may(&b) {
+            set_status(e, b, to);
+            changed += 1;
+        }
+    }
+    changed
 }
 
 fn require_covered(e: &Env, cfg: &Config) {
@@ -442,37 +458,22 @@ impl Live {
         out
     }
 
-    /// Pay one person once the result is final. Anyone can call this; the
-    /// money only ever goes to the person who holds the bet.
-    pub fn pay(e: Env, id: u64, who: Address) -> i128 {
+    /// Pay people on bets whose result is final, in one go. Anyone can call
+    /// this; the money only ever goes to the person who holds the bet. Someone
+    /// already paid is skipped. Returns the total paid.
+    pub fn pay(e: Env, list: Vec<(u64, Address)>) -> i128 {
         let cfg = config(&e);
-        let mut b = load(&e, id);
-        let outcome = final_result(&e, &b);
-        if load_holding(&e, id, &who) == Holding::default() {
-            panic_with_error!(&e, Error::NothingToPay);
-        }
-        let before = worst(&b);
-        let amount = pay_out(&e, &cfg, &mut b, outcome, &who);
-        save(&e, &b, before);
-        amount
-    }
-
-    /// Pay a group of holders at once, from position `start` in `holders`.
-    /// Anyone already paid is skipped. Returns the next position.
-    pub fn pay_all(e: Env, id: u64, start: u32, limit: u32) -> u32 {
-        let cfg = config(&e);
-        let mut b = load(&e, id);
-        let outcome = final_result(&e, &b);
-        let before = worst(&b);
-        let end = start.saturating_add(limit.min(MAX_PAY)).min(b.holders);
-        for i in start..end {
-            let who: Address = e.storage().persistent().get(&Key::Holder(id, i)).unwrap();
+        let mut total = 0;
+        for (id, who) in list.iter() {
+            let mut b = load(&e, id);
+            let outcome = final_result(&e, &b);
             if load_holding(&e, id, &who) != Holding::default() {
-                pay_out(&e, &cfg, &mut b, outcome, &who);
+                let before = worst(&b);
+                total += pay_out(&e, &cfg, &mut b, outcome, &who);
+                save(&e, &b, before);
             }
         }
-        save(&e, &b, before);
-        end
+        total
     }
 
     /// Nobody called the result in time: anyone can turn the bet into refunds.
@@ -529,36 +530,34 @@ impl Live {
     }
 
     /// A goal, card or review: every price signed before this stops working.
-    pub fn pause(e: Env, id: u64) {
-        config(&e).operator.require_auth();
-        let b = load(&e, id);
-        if b.status != Status::Open {
-            panic_with_error!(&e, Error::Closed);
-        }
-        set_status(&e, b, Status::Paused);
-    }
-
-    pub fn resume(e: Env, id: u64) {
-        config(&e).operator.require_auth();
-        let b = load(&e, id);
-        if b.status != Status::Paused {
-            panic_with_error!(&e, Error::Closed);
-        }
-        set_status(&e, b, Status::Open);
-    }
-
-    /// Call the result as soon as it is known, even mid-match. It can be
-    /// corrected until the hold ends, and each correction restarts the hold.
-    pub fn call(e: Env, id: u64, outcome: Outcome) {
-        config(&e).operator.require_auth();
-        let b = load(&e, id);
+    /// Also takes back a result that turns out doubtful, until its hold ends.
+    /// Takes every bet on the match at once and returns how many changed.
+    pub fn pause(e: Env, ids: Vec<u64>) -> u32 {
         let now = e.ledger().timestamp();
-        if let Status::Called(_, at) = b.status {
-            if now >= at + b.hold {
-                panic_with_error!(&e, Error::Closed);
+        switch(&e, ids, Status::Paused, |b| b.status != Status::Paused && !is_final(b, now))
+    }
+
+    pub fn resume(e: Env, ids: Vec<u64>) -> u32 {
+        switch(&e, ids, Status::Open, |b| b.status == Status::Paused)
+    }
+
+    /// Call results as soon as they are known, even mid-match. A result can be
+    /// corrected until its hold ends, and each correction restarts the hold.
+    /// Skips one that is final or already has this result, so calling twice by
+    /// accident delays nobody. Returns how many were called.
+    pub fn call(e: Env, results: Vec<(u64, Outcome)>) -> u32 {
+        config(&e).operator.require_auth();
+        let now = e.ledger().timestamp();
+        let mut called = 0;
+        for (id, outcome) in results.iter() {
+            let b = load(&e, id);
+            let same = matches!(b.status, Status::Called(was, _) if was == outcome);
+            if !same && !is_final(&b, now) {
+                set_status(&e, b, Status::Called(outcome, now));
+                called += 1;
             }
         }
-        set_status(&e, b, Status::Called(outcome, now));
+        called
     }
 
     // ---------- admin ----------

@@ -1,10 +1,10 @@
-// The operator's side of live bets: open them, pause them, call the result
-// and pay everyone. Runs with the operator key. A person's request can only
-// open a bet we offer; it can never pause, call or pay one.
+// The operator's side of live bets: open them, pause them, call the result and
+// pay people. settle.ts decides when to call and pay. This runs with the
+// operator key, so a person's request can only open a bet we offer.
 import { Keypair } from '@stellar/stellar-sdk'
 import type { Outcome } from '../src/contracts/live.js'
 import { holdFor, question, readPick, yesOutcome } from './bets.js'
-import { contractError, liveAs, liveReader, tusdBalance } from './chain.js'
+import { contractError, liveAs, liveReader, tusdBalance, type Held } from './chain.js'
 import { env } from './env.js'
 import { HttpError } from './http.js'
 import { betKey, refFor } from './live.js'
@@ -15,11 +15,9 @@ import { sendTx } from './send.js'
 
 const HOUR = 3600
 /** Unplayed matches refund everyone after this long. */
-const REFUND_AFTER = 48 * HOUR
+export const REFUND_AFTER = 48 * HOUR
 /** The contract's AlreadyExists. */
 const ALREADY_OPEN = 113
-/** Longest group one transaction pays; the contract allows no more. */
-const PAY_GROUP = 10
 
 const operator = () => liveAs(Keypair.fromSecret(env.liveOperatorSecret))
 
@@ -59,19 +57,13 @@ export async function openBet(league: League, eventId: string, pick: string, buy
   }
 }
 
-export const pause = (id: bigint) => sendTx(() => operator().pause({ id }))
-export const resume = (id: bigint) => sendTx(() => operator().resume({ id }))
-export const call = (id: bigint, outcome: Outcome['tag']) =>
-  sendTx(() => operator().call({ id, outcome: { tag: outcome, values: undefined } as Outcome }))
-
-/** Pays every holder of a final bet. Safe to run again if it stops half-way. */
-export async function payEveryone(id: bigint): Promise<string[]> {
-  const { holders } = (await liveReader().bet({ id })).result
-  const hashes: string[] = []
-  for (let next = 0; next < holders; ) {
-    const sent = await sendTx(() => operator().pay_all({ id, start: next, limit: PAY_GROUP }))
-    hashes.push(sent.hash)
-    next = sent.result
-  }
-  return hashes
-}
+// Each of these takes many bets or people, because an account can only have one
+// transaction waiting at a time.
+export const pause = (ids: bigint[]) => sendTx(() => operator().pause({ ids }))
+export const resume = (ids: bigint[]) => sendTx(() => operator().resume({ ids }))
+export const call = (results: { id: bigint; outcome: Outcome['tag'] }[]) =>
+  sendTx(() => operator().call({ results: results.map(({ id, outcome }) => [id, { tag: outcome, values: undefined } as Outcome] as const) }))
+/** Pays people on final bets. Someone already paid is skipped by the contract. */
+export const pay = (list: Held[]) => sendTx(() => operator().pay({ list: list.map(({ id, who }) => [id, who] as const) }))
+/** Turns a bet nobody could settle into refunds, once its time has passed. */
+export const refundLate = (id: bigint) => sendTx(() => operator().refund_late({ id }))

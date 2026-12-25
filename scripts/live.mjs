@@ -1,7 +1,8 @@
 // Operator tool for live bets. Uses the same code as the server.
 //   node scripts/live.mjs open NBA|EPL <espn event> <pick, e.g. home or goals-2.5>
-//   node scripts/live.mjs show|pause|resume|pay <id>
+//   node scripts/live.mjs show|pause|resume <id>
 //   node scripts/live.mjs call <id> Yes|No|Void
+//   node scripts/live.mjs settle   (results and payouts for everything due)
 import { createRequire } from 'node:module'
 import { loadEnvFile } from 'node:process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -17,10 +18,10 @@ const ops = await load('liveOps')
 const run = {
   open: () => ops.openBet(a, b, c),
   show: async () => (await (await load('chain')).liveReader().bet({ id: BigInt(a) })).result,
-  pause: () => ops.pause(BigInt(a)),
-  resume: () => ops.resume(BigInt(a)),
-  call: () => ops.call(BigInt(a), b),
-  pay: () => ops.payEveryone(BigInt(a)),
+  pause: () => ops.pause([BigInt(a)]),
+  resume: () => ops.resume([BigInt(a)]),
+  call: () => ops.call([{ id: BigInt(a), outcome: b }]),
+  settle: async () => (await load('settle')).settle(),
 }[command]
 if (!run) throw new Error('Unknown command. See the top of this file.')
 console.log(JSON.stringify(await run(), (_k, v) => (typeof v === 'bigint' ? String(v) : v), 1))

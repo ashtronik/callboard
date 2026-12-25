@@ -29,6 +29,11 @@ export function parseBetKey(key: string): BetRef {
   return { league: m[1] as League, eventId: m[2], bet, slug: m[4] }
 }
 
+/** The same, or null for a bet from an older format. */
+export function refOf(key: string): BetRef | null {
+  try { return parseBetKey(key) } catch { return null }
+}
+
 /** The key a bet on this match has, opened or not. */
 export function refFor(match: Match, bet: Bet): BetRef | null {
   const slug = marketFor(bet, match)

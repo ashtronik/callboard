@@ -87,6 +87,14 @@ describe('sending a transaction', () => {
     expect(await run(world({ lands: ['failed', 'failed', 'failed'] }))).toMatchObject({ built: 3 })
     expect(await run(world({ send: ['ERROR'] }))).toMatchObject({ built: 3 })
   })
+  it('sends nothing when nothing would change', async () => {
+    const sign = vi.fn()
+    const build = async () => ({ isReadCall: true, result: 0, sign }) as unknown as AssembledTransaction<number>
+    const w = world({})
+    expect(await sendTx(build, w.net)).toEqual({ result: 0, hash: '' })
+    expect(sign).not.toHaveBeenCalled()
+    expect(w.counts().sent).toBe(0)
+  })
   it('takes a contract refusal as final', async () => {
     const build = vi.fn(async () => { throw new Error('HostError: Error(Contract, #106)') })
     await expect(sendTx(build)).rejects.toThrow('#106')

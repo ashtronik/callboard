@@ -1,17 +1,15 @@
 // What the pages show: coming matches with real prices, everything offered on
 // one match, one live price, and the bets a person holds.
-import { Contract, nativeToScVal, scValToNative, StrKey, xdr } from '@stellar/stellar-sdk'
+import { StrKey } from '@stellar/stellar-sdk'
 import type { Holding, LiveBet } from '../src/contracts/live.js'
 import { group, label, readPick, yesOutcome, type Group } from './bets.js'
-import { liveReader } from './chain.js'
-import { chain } from './env.js'
+import { liveReader, readHoldings } from './chain.js'
 import { HttpError } from './http.js'
-import { betKey, parseBetKey, refFor, type BetRef } from './live.js'
+import { betKey, refFor, refOf } from './live.js'
 import { fetchMatch, fetchMatches, isLeague, LEAGUE_PATH, type League, type Match } from './match.js'
 import { fetchMainOffers, fetchOffers, type Offer } from './offers.js'
 import { fetchPrice, type BetPrice, type SidePrice } from './price.js'
 import { inGroups, remember } from './remember.js'
-import { server } from './send.js'
 
 const DAYS_AHEAD = 5
 /** Finished matches stay on the list for a day. */
@@ -45,7 +43,7 @@ export const statusOf = (b: LiveBet): BetStatus =>
   b.status.tag === 'Called' ? b.status.values[0].tag : b.status.tag === 'Paused' ? 'paused' : 'open'
 
 /** Every bet opened on Stellar, oldest first. */
-const readBets = () => remember('chain-bets', 5_000, async (): Promise<LiveBet[]> => {
+export const readBets = () => remember('chain-bets', 5_000, async (): Promise<LiveBet[]> => {
   const live = liveReader()
   const count = Number((await live.count()).result)
   const pages: Promise<LiveBet[]>[] = []
@@ -58,11 +56,6 @@ const chainBets = () => readBets().catch((e: unknown) => {
   console.error('bets on Stellar not read', e)
   return [] as LiveBet[]
 })
-
-/** Bets we can still read; ones from an older format are left out. */
-function refOf(b: LiveBet): BetRef | null {
-  try { return parseBetKey(b.key) } catch { return null }
-}
 
 const EMPTY = { yes: 0n, no: 0n }
 
@@ -85,7 +78,7 @@ export function joinBets(match: Match, offers: Offer[], opened: LiveBet[]): List
   })
   // Bets people already hold stay visible when their price goes away.
   for (const b of left.values()) {
-    const ref = refOf(b)
+    const ref = refOf(b.key)
     if (!ref || ref.league !== match.league || ref.eventId !== match.eventId) continue
     out.push({
       pick: b.key.split(':')[2], group: group(ref.bet), label: label(ref.bet, match), question: b.question,
@@ -148,36 +141,18 @@ export async function livePrice(id: string, pick: string): Promise<BetPrice> {
 
 export interface HeldBet { id: bigint; question: string; match: string | null; pick: string | null; status: BetStatus; calledAt: bigint | null; hold: bigint; holding: Holding }
 
-/** Stellar answers for at most this many entries at once. */
-const MAX_ENTRIES = 200
-
 /** Everything one address holds, read straight from the contract's storage. */
 export async function betsOf(who: string): Promise<HeldBet[]> {
   if (!StrKey.isValidEd25519PublicKey(who)) throw new HttpError(400, 'That is not a Stellar address.')
   const bets = await readBets()
-  const address = new Contract(chain.live).address().toScAddress()
-  const owner = nativeToScVal(who, { type: 'address' })
-  const keys = bets.map((b) => xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({
-    contract: address,
-    key: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('Holding'), nativeToScVal(b.id, { type: 'u64' }), owner]),
-    durability: xdr.ContractDataDurability.persistent,
-  })))
-  const groups: xdr.LedgerKey[][] = []
-  for (let i = 0; i < keys.length; i += MAX_ENTRIES) groups.push(keys.slice(i, i + MAX_ENTRIES))
-  const found = (await Promise.all(groups.map((g) => server.getLedgerEntries(...g)))).flatMap((r) => r.entries)
-  const holdings = new Map<bigint, Holding>()
-  for (const { val } of found) {
-    if (val.type !== 'contractData') continue
-    const [, id] = scValToNative(val.contractData.key) as [string, bigint, string]
-    holdings.set(id, scValToNative(val.contractData.val) as Holding)
-  }
-  return bets.filter((b) => holdings.has(b.id)).map((b) => {
-    const ref = refOf(b)
-    return {
+  const holdings = await readHoldings(bets.map((b) => ({ id: b.id, who })))
+  return bets.flatMap((b, i) => {
+    const ref = refOf(b.key), holding = holdings[i]
+    return holding ? [{
       id: b.id, question: b.question,
       match: ref && `${ref.league}:${ref.eventId}`, pick: ref && b.key.split(':')[2],
       status: statusOf(b), calledAt: b.status.tag === 'Called' ? b.status.values[1] : null, hold: b.hold,
-      holding: holdings.get(b.id)!,
-    }
+      holding,
+    }] : []
   })
 }

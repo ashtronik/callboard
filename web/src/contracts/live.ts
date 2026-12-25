@@ -39,7 +39,6 @@ export const Errors = {
   109: {message:"BetTooBig"},
   110: {message:"NotEnoughShares"},
   111: {message:"NotReady"},
-  112: {message:"NothingToPay"},
   113: {message:"AlreadyExists"}
 }
 
@@ -145,10 +144,11 @@ export interface Client {
 
   /**
    * Construct and simulate a pay transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Pay one person once the result is final. Anyone can call this; the
-   * money only ever goes to the person who holds the bet.
+   * Pay people on bets whose result is final, in one go. Anyone can call
+   * this; the money only ever goes to the person who holds the bet. Someone
+   * already paid is skipped. Returns the total paid.
    */
-  pay: ({id, who}: {id: u64, who: string}, options?: MethodOptions) => Promise<AssembledTransaction<i128>>
+  pay: ({list}: {list: Array<readonly [u64, string]>}, options?: MethodOptions) => Promise<AssembledTransaction<i128>>
 
   /**
    * Construct and simulate a bets transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
@@ -158,10 +158,12 @@ export interface Client {
 
   /**
    * Construct and simulate a call transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Call the result as soon as it is known, even mid-match. It can be
-   * corrected until the hold ends, and each correction restarts the hold.
+   * Call results as soon as they are known, even mid-match. A result can be
+   * corrected until its hold ends, and each correction restarts the hold.
+   * Skips one that is final or already has this result, so calling twice by
+   * accident delays nobody. Returns how many were called.
    */
-  call: ({id, outcome}: {id: u64, outcome: Outcome}, options?: MethodOptions) => Promise<AssembledTransaction<null>>
+  call: ({results}: {results: Array<readonly [u64, Outcome]>}, options?: MethodOptions) => Promise<AssembledTransaction<u32>>
 
   /**
    * Construct and simulate a find transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
@@ -195,13 +197,15 @@ export interface Client {
   /**
    * Construct and simulate a pause transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * A goal, card or review: every price signed before this stops working.
+   * Also takes back a result that turns out doubtful, until its hold ends.
+   * Takes every bet on the match at once and returns how many changed.
    */
-  pause: ({id}: {id: u64}, options?: MethodOptions) => Promise<AssembledTransaction<null>>
+  pause: ({ids}: {ids: Array<u64>}, options?: MethodOptions) => Promise<AssembledTransaction<u32>>
 
   /**
    * Construct and simulate a resume transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    */
-  resume: ({id}: {id: u64}, options?: MethodOptions) => Promise<AssembledTransaction<null>>
+  resume: ({ids}: {ids: Array<u64>}, options?: MethodOptions) => Promise<AssembledTransaction<u32>>
 
   /**
    * Construct and simulate a holders transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
@@ -213,13 +217,6 @@ export interface Client {
    * Construct and simulate a holding transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    */
   holding: ({id, who}: {id: u64, who: string}, options?: MethodOptions) => Promise<AssembledTransaction<Holding>>
-
-  /**
-   * Construct and simulate a pay_all transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Pay a group of holders at once, from position `start` in `holders`.
-   * Anyone already paid is skipped. Returns the next position.
-   */
-  pay_all: ({id, start, limit}: {id: u64, start: u32, limit: u32}, options?: MethodOptions) => Promise<AssembledTransaction<u32>>
 
   /**
    * Construct and simulate a set_keys transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
@@ -265,7 +262,7 @@ export class Client extends ContractClient {
   constructor(public readonly options: ContractClientOptions) {
     super(
       new ContractSpec([ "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",
-        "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",
+        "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",
@@ -277,19 +274,18 @@ export class Client extends ContractClient {
         "AAAABQAAAAAAAAAAAAAADVN0YXR1c0NoYW5nZWQAAAAAAAABAAAABnN0YXR1cwAAAAAAAgAAAAAAAAACaWQAAAAAAAYAAAABAAAAAAAAAAZzdGF0dXMAAAAAB9AAAAAGU3RhdHVzAAAAAAAAAAAAAg==",
         "AAAAAAAAAAAAAAADYmV0AAAAAAEAAAAAAAAAAmlkAAAAAAAGAAAAAQAAB9AAAAAHTGl2ZUJldAA=",
         "AAAAAAAAADhCdXkgc2hhcmVzIGF0IGEgc2lnbmVkIHByaWNlLiBSZXR1cm5zIHRoZSBzaGFyZXMgYm91Z2h0LgAAAANidXkAAAAAAgAAAAAAAAAFcXVvdGUAAAAAAAfQAAAABVF1b3RlAAAAAAAAAAAAAANzaWcAAAAD7gAAAEAAAAABAAAACw==",
-        "AAAAAAAAAHhQYXkgb25lIHBlcnNvbiBvbmNlIHRoZSByZXN1bHQgaXMgZmluYWwuIEFueW9uZSBjYW4gY2FsbCB0aGlzOyB0aGUKbW9uZXkgb25seSBldmVyIGdvZXMgdG8gdGhlIHBlcnNvbiB3aG8gaG9sZHMgdGhlIGJldC4AAAADcGF5AAAAAAIAAAAAAAAAAmlkAAAAAAAGAAAAAAAAAAN3aG8AAAAAEwAAAAEAAAAL",
+        "AAAAAAAAAL1QYXkgcGVvcGxlIG9uIGJldHMgd2hvc2UgcmVzdWx0IGlzIGZpbmFsLCBpbiBvbmUgZ28uIEFueW9uZSBjYW4gY2FsbAp0aGlzOyB0aGUgbW9uZXkgb25seSBldmVyIGdvZXMgdG8gdGhlIHBlcnNvbiB3aG8gaG9sZHMgdGhlIGJldC4gU29tZW9uZQphbHJlYWR5IHBhaWQgaXMgc2tpcHBlZC4gUmV0dXJucyB0aGUgdG90YWwgcGFpZC4AAAAAAAADcGF5AAAAAAEAAAAAAAAABGxpc3QAAAPqAAAD7QAAAAIAAAAGAAAAEwAAAAEAAAAL",
         "AAAAAAAAADxCZXRzIGZyb20gaWQgYHN0YXJ0YCAodGhlIGZpcnN0IGlzIDEpLCBhdCBtb3N0IDUwIGF0IGEgdGltZS4AAAAEYmV0cwAAAAIAAAAAAAAABXN0YXJ0AAAAAAAABgAAAAAAAAAFbGltaXQAAAAAAAAEAAAAAQAAA+oAAAfQAAAAB0xpdmVCZXQA",
-        "AAAAAAAAAIdDYWxsIHRoZSByZXN1bHQgYXMgc29vbiBhcyBpdCBpcyBrbm93biwgZXZlbiBtaWQtbWF0Y2guIEl0IGNhbiBiZQpjb3JyZWN0ZWQgdW50aWwgdGhlIGhvbGQgZW5kcywgYW5kIGVhY2ggY29ycmVjdGlvbiByZXN0YXJ0cyB0aGUgaG9sZC4AAAAABGNhbGwAAAACAAAAAAAAAAJpZAAAAAAABgAAAAAAAAAHb3V0Y29tZQAAAAfQAAAAB091dGNvbWUAAAAAAA==",
+        "AAAAAAAAAQtDYWxsIHJlc3VsdHMgYXMgc29vbiBhcyB0aGV5IGFyZSBrbm93biwgZXZlbiBtaWQtbWF0Y2guIEEgcmVzdWx0IGNhbiBiZQpjb3JyZWN0ZWQgdW50aWwgaXRzIGhvbGQgZW5kcywgYW5kIGVhY2ggY29ycmVjdGlvbiByZXN0YXJ0cyB0aGUgaG9sZC4KU2tpcHMgb25lIHRoYXQgaXMgZmluYWwgb3IgYWxyZWFkeSBoYXMgdGhpcyByZXN1bHQsIHNvIGNhbGxpbmcgdHdpY2UgYnkKYWNjaWRlbnQgZGVsYXlzIG5vYm9keS4gUmV0dXJucyBob3cgbWFueSB3ZXJlIGNhbGxlZC4AAAAABGNhbGwAAAABAAAAAAAAAAdyZXN1bHRzAAAAA+oAAAPtAAAAAgAAAAYAAAfQAAAAB091dGNvbWUAAAAAAQAAAAQ=",
         "AAAAAAAAADFUaGUgYmV0IG9uIGFuIGV2ZW50LCBvciAwIGlmIGl0IHdhcyBuZXZlciBvcGVuZWQuAAAAAAAABGZpbmQAAAABAAAAAAAAAANrZXkAAAAAEAAAAAEAAAAG",
         "AAAAAAAAAENPcGVuIGEgYmV0IGFuZCByZXR1cm4gaXRzIGlkLiBPbmUgZXZlbnQgKGBrZXlgKSBjYW4gb25seSBvcGVuIG9uY2UuAAAAAARvcGVuAAAABAAAAAAAAAAIcXVlc3Rpb24AAAAQAAAAAAAAAANrZXkAAAAAEAAAAAAAAAAEaG9sZAAAAAYAAAAAAAAADHJlZnVuZF9hZnRlcgAAAAYAAAABAAAABg==",
         "AAAAAAAAAD1UaGUgbW9zdCB0aGUgcmVzZXJ2ZSBjb3VsZCBoYXZlIHRvIHBheSBhY3Jvc3MgZXZlcnkgb3BlbiBiZXQuAAAAAAAABG93ZWQAAAAAAAAAAQAAAAs=",
         "AAAAAAAAADlTZWxsIHNoYXJlcyBhdCBhIHNpZ25lZCBwcmljZS4gUmV0dXJucyB0aGUgdFVTRCBwYWlkIG91dC4AAAAAAAAEc2VsbAAAAAIAAAAAAAAABXF1b3RlAAAAAAAH0AAAAAVRdW90ZQAAAAAAAAAAAAADc2lnAAAAA+4AAABAAAAAAQAAAAs=",
         "AAAAAAAAAAAAAAAFY291bnQAAAAAAAAAAAAAAQAAAAY=",
-        "AAAAAAAAAEVBIGdvYWwsIGNhcmQgb3IgcmV2aWV3OiBldmVyeSBwcmljZSBzaWduZWQgYmVmb3JlIHRoaXMgc3RvcHMgd29ya2luZy4AAAAAAAAFcGF1c2UAAAAAAAABAAAAAAAAAAJpZAAAAAAABgAAAAA=",
-        "AAAAAAAAAAAAAAAGcmVzdW1lAAAAAAABAAAAAAAAAAJpZAAAAAAABgAAAAA=",
+        "AAAAAAAAAM9BIGdvYWwsIGNhcmQgb3IgcmV2aWV3OiBldmVyeSBwcmljZSBzaWduZWQgYmVmb3JlIHRoaXMgc3RvcHMgd29ya2luZy4KQWxzbyB0YWtlcyBiYWNrIGEgcmVzdWx0IHRoYXQgdHVybnMgb3V0IGRvdWJ0ZnVsLCB1bnRpbCBpdHMgaG9sZCBlbmRzLgpUYWtlcyBldmVyeSBiZXQgb24gdGhlIG1hdGNoIGF0IG9uY2UgYW5kIHJldHVybnMgaG93IG1hbnkgY2hhbmdlZC4AAAAABXBhdXNlAAAAAAAAAQAAAAAAAAADaWRzAAAAA+oAAAAGAAAAAQAAAAQ=",
+        "AAAAAAAAAAAAAAAGcmVzdW1lAAAAAAABAAAAAAAAAANpZHMAAAAD6gAAAAYAAAABAAAABA==",
         "AAAAAAAAADdFdmVyeW9uZSB3aG8gaGFzIGJvdWdodCB0aGlzIGJldCwgYXQgbW9zdCA1MCBhdCBhIHRpbWUuAAAAAAdob2xkZXJzAAAAAAMAAAAAAAAAAmlkAAAAAAAGAAAAAAAAAAVzdGFydAAAAAAAAAQAAAAAAAAABWxpbWl0AAAAAAAABAAAAAEAAAPqAAAAEw==",
         "AAAAAAAAAAAAAAAHaG9sZGluZwAAAAACAAAAAAAAAAJpZAAAAAAABgAAAAAAAAADd2hvAAAAABMAAAABAAAH0AAAAAdIb2xkaW5nAA==",
-        "AAAAAAAAAH5QYXkgYSBncm91cCBvZiBob2xkZXJzIGF0IG9uY2UsIGZyb20gcG9zaXRpb24gYHN0YXJ0YCBpbiBgaG9sZGVyc2AuCkFueW9uZSBhbHJlYWR5IHBhaWQgaXMgc2tpcHBlZC4gUmV0dXJucyB0aGUgbmV4dCBwb3NpdGlvbi4AAAAAAAdwYXlfYWxsAAAAAAMAAAAAAAAAAmlkAAAAAAAGAAAAAAAAAAVzdGFydAAAAAAAAAQAAAAAAAAABWxpbWl0AAAAAAAABAAAAAEAAAAE",
         "AAAAAAAAAEhTd2FwIHRoZSBvcGVyYXRvciBvciB0aGUgcHJpY2Uga2V5LiBQcmljZXMgZnJvbSBhbiBvbGQga2V5IHN0b3AgYXQgb25jZS4AAAAIc2V0X2tleXMAAAACAAAAAAAAAAhvcGVyYXRvcgAAABMAAAAAAAAACXByaWNlX2tleQAAAAAAA+4AAAAgAAAAAA==",
         "AAAAAAAAAAAAAAAIc2V0dGluZ3MAAAAAAAAAAQAAB9AAAAAGQ29uZmlnAAA=",
         "AAAAAAAAACxUYWtlIG91dCByZXNlcnZlIHRoYXQgaXMgbm90IG93ZWQgdG8gYW55b25lLgAAAAh3aXRoZHJhdwAAAAEAAAAAAAAABmFtb3VudAAAAAAACwAAAAA=",
@@ -303,17 +299,16 @@ export class Client extends ContractClient {
         buy: this.txFromJSON<i128>,
         pay: this.txFromJSON<i128>,
         bets: this.txFromJSON<Array<LiveBet>>,
-        call: this.txFromJSON<null>,
+        call: this.txFromJSON<u32>,
         find: this.txFromJSON<u64>,
         open: this.txFromJSON<u64>,
         owed: this.txFromJSON<i128>,
         sell: this.txFromJSON<i128>,
         count: this.txFromJSON<u64>,
-        pause: this.txFromJSON<null>,
-        resume: this.txFromJSON<null>,
+        pause: this.txFromJSON<u32>,
+        resume: this.txFromJSON<u32>,
         holders: this.txFromJSON<Array<string>>,
         holding: this.txFromJSON<Holding>,
-        pay_all: this.txFromJSON<u32>,
         set_keys: this.txFromJSON<null>,
         settings: this.txFromJSON<Config>,
         withdraw: this.txFromJSON<null>,

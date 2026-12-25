@@ -4,7 +4,7 @@ use super::*;
 use core::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use ed25519_dalek::{Signer, SigningKey};
 use soroban_sdk::testutils::{Address as _, Ledger, MockAuth, MockAuthInvoke};
-use soroban_sdk::IntoVal;
+use soroban_sdk::{vec, IntoVal};
 use tusd::{Tusd, TusdClient};
 
 const U: i128 = 10_000_000;
@@ -82,6 +82,21 @@ impl T {
         let bytes: std::vec::Vec<u8> = q.clone().to_xdr(&self.e).iter().collect();
         BytesN::from_array(&self.e, &key.sign(&bytes).to_bytes())
     }
+    fn pause(&self) {
+        assert_eq!(self.live.pause(&vec![&self.e, 1]), 1);
+    }
+    fn resume(&self) {
+        assert_eq!(self.live.resume(&vec![&self.e, 1]), 1);
+    }
+    fn call(&self, outcome: Outcome) {
+        assert_eq!(self.live.call(&vec![&self.e, (1, outcome)]), 1);
+    }
+    fn due(&self, people: &[&Address]) -> Vec<(u64, Address)> {
+        Vec::from_iter(&self.e, people.iter().map(|who| (1, (*who).clone())))
+    }
+    fn pay(&self, who: &Address) -> i128 {
+        self.live.pay(&self.due(&[who]))
+    }
     fn buy(&self, who: &Address, yes: bool, amount: i128, price: i128) -> i128 {
         let q = self.quote(who, true, yes, amount, price);
         self.live.buy(&q, &self.sign(&q))
@@ -118,10 +133,10 @@ fn a_pause_cancels_older_prices_for_buying_and_selling() {
     let shares = t.buy(&u, true, 20 * U, 5_200);
     let (b, s) = (t.quote(&u, true, true, 10 * U, 3_000), t.quote(&u, false, true, shares, 5_800));
     let (bs, ss) = (t.sign(&b), t.sign(&s));
-    t.live.pause(&1);
+    t.pause();
     refused!(t.live.try_buy(&b, &bs), Error::Closed);
     refused!(t.live.try_sell(&s, &ss), Error::Closed);
-    t.live.resume(&1);
+    t.resume();
     refused!(t.live.try_buy(&b, &bs), Error::PriceCancelled);
     refused!(t.live.try_sell(&s, &ss), Error::PriceCancelled);
 }
@@ -130,9 +145,9 @@ fn a_pause_cancels_older_prices_for_buying_and_selling() {
 fn a_price_signed_during_a_pause_never_works() {
     let t = setup(5_000);
     let u = t.user();
-    t.live.pause(&1);
+    t.pause();
     let q = t.quote(&u, true, true, 10 * U, 3_000);
-    t.live.resume(&1);
+    t.resume();
     refused!(t.live.try_buy(&q, &t.sign(&q)), Error::PriceCancelled);
 }
 
@@ -258,9 +273,9 @@ fn selling_half_keeps_the_rest() {
     assert_eq!((h.yes, h.cost_yes), (shares / 2, 5 * U));
     let q = t.quote(&u, false, true, shares, 6_000);
     refused!(t.live.try_sell(&q, &t.sign(&q)), Error::NotEnoughShares);
-    t.live.call(&1, &Outcome::Yes);
+    t.call(Outcome::Yes);
     t.wait(HOLD);
-    assert_eq!(t.live.pay(&1, &u), shares / 2);
+    assert_eq!(t.pay(&u), shares / 2);
     assert_eq!(t.live.owed(), 0);
 }
 
@@ -288,18 +303,16 @@ fn random_bets(seed: u64) {
         };
         done += ok as u32;
         if pick(9) == 0 {
-            t.live.pause(&1);
-            t.live.resume(&1);
+            t.pause();
+            t.resume();
         }
         assert!(t.live.owed() <= t.usd.balance(&t.live.address));
     }
     assert!(done > 40, "only {done} trades went through");
-    t.live.call(&1, &[Outcome::Yes, Outcome::No, Outcome::Void][(seed % 3) as usize]);
+    t.call([Outcome::Yes, Outcome::No, Outcome::Void][(seed % 3) as usize]);
     t.wait(HOLD);
-    let (mut next, all) = (0, t.live.bet(&1).holders);
-    while next < all {
-        next = t.live.pay_all(&1, &next, &10);
-    }
+    let all = t.live.holders(&1, &0, &50);
+    t.live.pay(&Vec::from_iter(&t.e, all.iter().map(|who| (1, who))));
     assert!(users.iter().all(|u| t.live.holding(&1, u) == Holding::default()));
     assert_eq!(t.live.owed(), 0);
 }
@@ -322,20 +335,21 @@ fn settles_mid_match_and_pays_without_the_person() {
     let (u, v) = (t.user(), t.user());
     let shares = t.buy(&u, true, 10 * U, 5_000);
     t.buy(&v, false, 10 * U, 5_000);
-    t.live.call(&1, &Outcome::Yes);
+    t.call(Outcome::Yes);
     let q = t.quote(&u, true, true, U, 5_000);
     refused!(t.live.try_buy(&q, &t.sign(&q)), Error::Closed);
     t.wait(HOLD - 1);
-    refused!(t.live.try_pay(&1, &u), Error::NotReady);
+    refused!(t.live.try_pay(&t.due(&[&u])), Error::NotReady);
     t.wait(1);
-    assert_eq!(t.live.pay(&1, &u), shares);
-    assert_eq!(t.live.pay(&1, &v), 0);
-    refused!(t.live.try_pay(&1, &u), Error::NothingToPay);
+    assert_eq!(t.pay(&u), shares);
+    assert_eq!(t.pay(&v), 0);
+    assert_eq!(t.pay(&u), 0); // nobody is paid twice
+    assert_eq!(t.usd.balance(&u), 990 * U + shares);
     assert_eq!(t.live.owed(), 0);
 }
 
 #[test]
-fn pays_everyone_in_groups_and_nobody_twice() {
+fn pays_many_people_at_once_and_nobody_twice() {
     let t = setup(5_000);
     let users: std::vec::Vec<_> = (0..12).map(|_| t.user()).collect();
     for (i, u) in users.iter().enumerate() {
@@ -344,20 +358,85 @@ fn pays_everyone_in_groups_and_nobody_twice() {
     }
     t.sell(&users[0], true, t.live.holding(&1, &users[0]).yes, 5_000);
     t.buy(&users[0], true, 10 * U, 5_000); // out and back in: listed twice
-    assert_eq!(t.live.bet(&1).holders, 13);
-    assert_eq!(t.live.holders(&1, &0, &50).len(), 13);
-    refused!(t.live.try_pay_all(&1, &0, &10), Error::NotReady);
-    t.live.call(&1, &Outcome::Yes);
+    let everyone = t.live.holders(&1, &0, &50);
+    assert_eq!((t.live.bet(&1).holders, everyone.len()), (13, 13));
+    let due = Vec::from_iter(&t.e, everyone.iter().map(|who| (1, who)));
+    refused!(t.live.try_pay(&due), Error::NotReady);
+    t.call(Outcome::Yes);
     t.wait(HOLD);
-    t.live.pay(&1, &users[2]); // paid alone first, so the group skips them
-    let before = t.usd.balance(&users[2]);
+    let shares = 196 * U / 10;
+    assert_eq!(t.pay(&users[2]), 2 * shares); // paid alone first, so the group skips them
     t.e.set_auths(&[]); // nobody signs
-    assert_eq!(t.live.pay_all(&1, &0, &50), 10);
-    assert_eq!(t.live.pay_all(&1, &10, &50), 13);
-    assert_eq!(t.live.pay_all(&1, &0, &50), 10); // running it again pays nobody
-    assert_eq!(t.usd.balance(&users[2]), before);
-    assert_eq!(t.usd.balance(&users[4]), 1_000 * U - 20 * U + 2 * 196 * U / 10);
+    assert_eq!(t.live.pay(&due), shares + 4 * 2 * shares);
+    assert_eq!(t.live.pay(&due), 0); // running it again pays nobody
+    assert_eq!(t.usd.balance(&users[2]), 980 * U + 2 * shares);
+    assert_eq!(t.usd.balance(&users[4]), 980 * U + 2 * shares);
     assert_eq!(t.usd.balance(&users[1]), 980 * U);
+    assert_eq!(t.live.owed(), 0);
+}
+
+#[test]
+fn one_call_handles_every_bet_on_a_match() {
+    let t = setup(5_000);
+    let (two, three) = (t.open("epl:1:goals"), t.open("epl:1:corners"));
+    let u = t.user();
+    let mut q = t.quote(&u, true, false, 10 * U, 5_000);
+    t.live.buy(&q, &t.sign(&q));
+    q = Quote { id: two, nonce: u64::MAX, ..q };
+    t.live.buy(&q, &t.sign(&q));
+
+    let all = vec![&t.e, 1, two, three];
+    assert_eq!(t.live.pause(&all), 3);
+    assert_eq!(t.live.pause(&all), 0); // already paused: no price is cancelled again
+    assert_eq!(t.live.bet(&two).round, 1);
+    assert_eq!(t.live.resume(&vec![&t.e, two, three]), 2);
+
+    assert_eq!(t.live.call(&vec![&t.e, (1, Outcome::Yes)]), 1);
+    t.wait(60);
+    assert_eq!(t.live.call(&vec![&t.e, (two, Outcome::No), (three, Outcome::Yes)]), 2);
+    t.wait(60);
+    // The first is final by now: calling it again changes nothing, the others still can.
+    assert_eq!(t.live.call(&vec![&t.e, (1, Outcome::No), (three, Outcome::Void)]), 1);
+    assert!(matches!(t.live.bet(&1).status, Status::Called(Outcome::Yes, _)));
+    // One bet that is not final yet stops the whole payment, so nothing is half done.
+    refused!(t.live.try_pay(&vec![&t.e, (1, u.clone()), (two, u.clone())]), Error::NotReady);
+    t.wait(60);
+    assert_eq!(t.live.pay(&vec![&t.e, (1, u.clone()), (two, u.clone())]), 196 * U / 10);
+    assert_eq!(t.live.owed(), 0);
+}
+
+/// The server pays and calls in groups of these sizes (web/server/liveOps.ts).
+/// They must fit in one transaction on Stellar, in the worst case: every
+/// payment on another bet, to another person.
+#[test]
+fn a_full_group_fits_in_one_transaction() {
+    const GROUP: u64 = 25;
+    let t = setup(50_000);
+    let mut due = vec![&t.e];
+    for i in 0..GROUP {
+        let id = if i == 0 { 1 } else { t.open(&std::format!("epl:1:goals-{i}")) };
+        let u = t.user();
+        let q = Quote { id, nonce: 1_000_000 + i, ..t.quote(&u, true, true, 10 * U, 5_000) };
+        t.live.buy(&q, &t.sign(&q));
+        due.push_back((id, u));
+    }
+    let fits = |what: &str| {
+        let r = t.e.cost_estimate().resources();
+        std::println!("{what}: {r:?}");
+        // Network limits read on Dec 25, 2026, with a third kept free.
+        assert!(r.write_entries <= 200 * 2 / 3, "{what} entries");
+        assert!(r.write_bytes <= 132_096 * 2 / 3, "{what} bytes");
+        assert!(r.contract_events_size_bytes <= 16_384 * 2 / 3, "{what} events");
+    };
+    t.live.call(&Vec::from_iter(&t.e, due.iter().map(|(id, _)| (id, Outcome::Yes))));
+    fits("call");
+    t.wait(HOLD);
+    t.e.set_auths(&[]); // nobody signs a payout
+    // Lifts only the cap on the test library's own debug recording. The
+    // network's limits are checked below and by the library after the call.
+    t.e.cost_estimate().budget().reset_unlimited();
+    t.live.pay(&due);
+    fits("pay");
     assert_eq!(t.live.owed(), 0);
 }
 
@@ -366,14 +445,43 @@ fn a_cancelled_goal_can_be_corrected_then_locks() {
     let t = setup(5_000);
     let u = t.user();
     t.buy(&u, true, 10 * U, 5_000);
-    t.live.call(&1, &Outcome::Yes);
+    t.call(Outcome::Yes);
     t.wait(60);
-    t.live.call(&1, &Outcome::No);
+    t.call(Outcome::No);
     t.wait(60);
-    refused!(t.live.try_pay(&1, &u), Error::NotReady);
+    refused!(t.live.try_pay(&t.due(&[&u])), Error::NotReady);
     t.wait(60);
-    refused!(t.live.try_call(&1, &Outcome::Yes), Error::Closed);
-    assert_eq!(t.live.pay(&1, &u), 0);
+    let late = vec![&t.e, (1, Outcome::Yes)];
+    assert_eq!(t.live.call(&late), 0); // final: nothing changes any more
+    assert_eq!(t.pay(&u), 0);
+}
+
+#[test]
+fn calling_the_same_result_twice_delays_nobody() {
+    let t = setup(5_000);
+    let u = t.user();
+    let shares = t.buy(&u, true, 10 * U, 5_000);
+    t.call(Outcome::Yes);
+    t.wait(HOLD - 1);
+    assert_eq!(t.live.call(&vec![&t.e, (1, Outcome::Yes)]), 0);
+    t.wait(1);
+    assert_eq!(t.pay(&u), shares);
+}
+
+#[test]
+fn a_doubtful_result_can_be_taken_back_until_it_is_final() {
+    let t = setup(5_000);
+    let u = t.user();
+    let shares = t.buy(&u, true, 10 * U, 5_000);
+    t.call(Outcome::No);
+    t.wait(HOLD - 1);
+    t.pause(); // the sources stopped agreeing
+    t.wait(HOLD);
+    refused!(t.live.try_pay(&t.due(&[&u])), Error::NotReady);
+    t.call(Outcome::Yes);
+    t.wait(HOLD);
+    assert_eq!(t.live.pause(&vec![&t.e, 1]), 0); // final now
+    assert_eq!(t.pay(&u), shares);
 }
 
 #[test]
@@ -383,9 +491,9 @@ fn a_called_off_match_refunds_exactly_what_is_left() {
     t.buy(&u, true, 10 * U, 1_000);
     let no = t.buy(&u, false, 90 * U, 9_000);
     t.sell(&u, false, no, 9_000);
-    t.live.call(&1, &Outcome::Void);
+    t.call(Outcome::Void);
     t.wait(HOLD);
-    assert_eq!(t.live.pay(&1, &u), 10 * U);
+    assert_eq!(t.pay(&u), 10 * U);
     assert_eq!(t.live.owed(), 0);
 }
 
@@ -395,13 +503,13 @@ fn anyone_can_refund_when_nobody_calls_the_result() {
     let u = t.user();
     t.buy(&u, true, 10 * U, 2_500);
     refused!(t.live.try_refund_late(&1), Error::NotReady);
-    t.live.pause(&1); // even a bet left paused can be refunded
+    t.pause(); // even a bet left paused can be refunded
     t.wait(DAY);
     t.e.set_auths(&[]); // nobody signs
     t.live.refund_late(&1);
     refused!(t.live.try_refund_late(&1), Error::Closed);
     t.wait(HOLD);
-    assert_eq!(t.live.pay(&1, &u), 10 * U);
+    assert_eq!(t.pay(&u), 10 * U);
     assert_eq!(t.usd.balance(&u), 1_000 * U);
 }
 
@@ -421,8 +529,9 @@ fn only_the_right_people_can_run_it() {
     let t = setup(5_000);
     let stranger = t.user();
     t.e.set_auths(&[]);
-    assert!(t.live.try_pause(&1).is_err());
-    assert!(t.live.try_call(&1, &Outcome::Yes).is_err());
+    assert!(t.live.try_pause(&vec![&t.e, 1]).is_err());
+    assert!(t.live.try_resume(&vec![&t.e, 1]).is_err());
+    assert!(t.live.try_call(&vec![&t.e, (1, Outcome::Yes)]).is_err());
     assert!(t.live.try_withdraw(&U).is_err());
     assert!(t.live.try_open(&t.text("q"), &t.text("k"), &HOLD, &(START + DAY)).is_err());
     let cfg = t.live.settings();
@@ -433,11 +542,11 @@ fn only_the_right_people_can_run_it() {
         invoke: &MockAuthInvoke {
             contract: &t.live.address,
             fn_name: "pause",
-            args: (1u64,).into_val(&t.e),
+            args: (vec![&t.e, 1u64],).into_val(&t.e),
             sub_invokes: &[],
         },
     };
-    assert!(t.live.mock_auths(&[auth]).try_pause(&1).is_err());
+    assert!(t.live.mock_auths(&[auth]).try_pause(&vec![&t.e, 1]).is_err());
     // A signed price is useless without the person's own approval.
     let q = t.quote(&stranger, true, true, U, 5_000);
     assert!(t.live.try_buy(&q, &t.sign(&q)).is_err());
