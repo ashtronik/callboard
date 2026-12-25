@@ -17,7 +17,7 @@ import { TradePanel } from '../components/TradePanel'
 import type { ActionArgs, ActionName } from '../lib/actions'
 import { ShareButton } from '../components/ShareButton'
 import { categoryOf } from '../lib/categories'
-import { Crest } from '../components/MatchCard'
+import { Crest } from '../components/OldMatchCard'
 import { LEAGUES, displayQuestion, groupEvents, outcomeKind } from '../lib/groups'
 
 type Position = { yes: bigint; no: bigint }

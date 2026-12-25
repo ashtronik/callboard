@@ -8,8 +8,8 @@ export function json(data: unknown, init: ResponseInit = {}): Response {
   return new Response(body, { ...init, headers })
 }
 
-export function error(status: number, message: string, code?: string): Response {
-  return json({ error: message, code }, { status })
+export function error(status: number, message: string, code?: string, price?: bigint): Response {
+  return json({ error: message, code, price }, { status })
 }
 
 export async function readJson<T>(req: Request): Promise<T> {
@@ -23,10 +23,13 @@ export async function readJson<T>(req: Request): Promise<T> {
 export class HttpError extends Error {
   status: number
   code?: string
-  constructor(status: number, message: string, code?: string) {
+  /** The price right now, when the one asked for is gone. */
+  price?: bigint
+  constructor(status: number, message: string, code?: string, price?: bigint) {
     super(message)
     this.status = status
     this.code = code
+    this.price = price
   }
 }
 
@@ -36,7 +39,7 @@ export function handle(fn: (req: Request) => Promise<Response>) {
     try {
       return await fn(req)
     } catch (e) {
-      if (e instanceof HttpError) return error(e.status, e.message, e.code)
+      if (e instanceof HttpError) return error(e.status, e.message, e.code, e.price)
       console.error(e)
       return error(500, 'Something went wrong on our side. Try again.')
     }

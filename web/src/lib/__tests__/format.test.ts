@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cents, timeLeft, toUnits, tusd } from '../format'
+import { cents, shortAddr, timeLeft, toUnits, tusd } from '../format'
 
 describe('format', () => {
   it('parses tUSD amounts into 7-decimal units', () => {
@@ -11,6 +11,9 @@ describe('format', () => {
   it('formats units and basis points', () => {
     expect(tusd(12_345_678_900n)).toBe('1,234.57')
     expect(cents(5466)).toBe(55)
+  })
+  it('shortens an address', () => {
+    expect(shortAddr('GCJIPCKZFNMDRNTIFDSIG47HMJGZIVR4NEWIBVOVWKVKGBHEC3I4BZ4T')).toBe('GCJI-BZ4T')
   })
   it('describes time left', () => {
     const now = Date.UTC(2026, 11, 16, 12, 0)

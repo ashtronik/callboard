@@ -12,6 +12,12 @@ export function tusd(units: bigint | number, digits = 2): string {
   return v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
 }
 
+/** Two decimals, rounded down, so a page never promises more than there is. */
+export function tusdDown(units: bigint): string {
+  const cents = units / 100_000n
+  return `${(cents / 100n).toLocaleString('en-US')}.${String(cents % 100n).padStart(2, '0')}`
+}
+
 export function compact(units: bigint | number): string {
   const v = Number(units) / Number(UNIT)
   return v.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 1 })
@@ -22,8 +28,9 @@ export function cents(bps: bigint | number): number {
   return Math.round(Number(bps) / 100)
 }
 
+/** The start and end of a long address: GCJI-BZ4T. */
 export function shortAddr(a: string): string {
-  return `${a.slice(0, 4)}…${a.slice(-4)}`
+  return `${a.slice(0, 4)}-${a.slice(-4)}`
 }
 
 export function timeLeft(closeSec: bigint | number, nowMs = Date.now()): string {

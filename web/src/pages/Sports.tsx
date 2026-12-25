@@ -2,7 +2,7 @@ import { ScrollRow } from '../components/ScrollRow'
 import { useMemo, useState } from 'react'
 import { useApp } from '../state'
 import { LEAGUES, groupEvents } from '../lib/groups'
-import { MatchCard } from '../components/MatchCard'
+import { MatchCard } from '../components/OldMatchCard'
 import { QuickTrade, type Pick } from '../components/QuickTrade'
 import { Container, PageTitle, chip, chipCount } from '../components/ui'
 

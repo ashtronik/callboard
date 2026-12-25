@@ -13,10 +13,13 @@ export interface Me {
 export class ApiError extends Error {
   status: number
   code?: string
-  constructor(message: string, status: number, code?: string) {
+  /** The price right now, when the one asked for is gone. */
+  price?: bigint
+  constructor(message: string, status: number, code?: string, price?: bigint) {
     super(message)
     this.status = status
     this.code = code
+    this.price = price
   }
 }
 
@@ -30,7 +33,7 @@ export async function api<T>(path: string, body?: unknown, patience?: number): P
     signal: patience === undefined ? undefined : AbortSignal.timeout(patience),
   })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new ApiError(data.error ?? 'Request failed.', res.status, data.code)
+  if (!res.ok) throw new ApiError(data.error ?? 'Request failed.', res.status, data.code, typeof data.price === 'string' ? BigInt(data.price) : undefined)
   return data as T
 }
 

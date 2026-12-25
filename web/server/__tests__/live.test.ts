@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LiveBet } from '../../src/contracts/live'
-import { HttpError } from '../http'
+import { handle, HttpError } from '../http'
 import { betKey, decide, nonceFor, parseBetKey, plainError, type TradeRequest } from '../live'
 import { readMatch } from '../match'
 import { readPrice } from '../price'
@@ -81,6 +81,11 @@ describe('deciding a trade', () => {
     expect(decide(t(), open, match, price, now)).toBe(3500n)
     expect(decide(t({ buy: false, seen: 3400n }), open, match, price, now)).toBe(3400n)
     expect(decide(t({ yes: false, seen: 6600n }), open, match, price, now)).toBe(6600n)
+  })
+  it('says what the price is now when it refuses the old one', async () => {
+    const answer = await handle(async () => { decide(t({ seen: 3000n }), open, match, price, now); return new Response() })(new Request('http://x'))
+    expect(answer.status).toBe(409)
+    expect(await answer.json()).toEqual({ error: 'The price moved to 35¢. Check it and try again.', code: 'price_moved', price: '3500' })
   })
   it('allows 1¢ of movement, no more, and always gives a better price', () => {
     expect(decide(t({ seen: 3400n }), open, match, price, now)).toBe(3500n)

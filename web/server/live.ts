@@ -118,7 +118,7 @@ export function decide(t: TradeRequest, bet: LiveBet, match: Match, price: BetPr
   const side = t.yes ? price.yes : price.no
   const real = t.buy ? side.buy : side.sell
   const worst = worstPrice(t.buy, t.seen, inPlay(match, now))
-  if (t.buy ? real > worst : real < worst) throw new HttpError(409, `The price moved to ${cents(real)}. Check it and try again.`, 'price_moved')
+  if (t.buy ? real > worst : real < worst) throw new HttpError(409, `The price moved to ${cents(real)}. Check it and try again.`, 'price_moved', real)
   return real
 }
 
