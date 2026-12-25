@@ -3,7 +3,9 @@
 //   ?match=ID            one match with everything offered on it
 //   ?players=ID          the player bets on one match
 //   ?match=ID&pick=NAME  the live price of one bet
-//   ?who=ADDRESS         the bets an address holds
+//   ?who=ADDRESS         every bet an address made, running and finished
+//   ?history[=ADDRESS]   what everyone, or one address, did in the last week
+//   ?record              how often people are right, from every finished bet
 //   ?settle              gives finished bets their result and pays everyone;
 //                        anyone may ask, because it only does what is due
 // POST /api/live: buy or sell one bet at the real price right now. The bet is
@@ -13,10 +15,12 @@
 import { Buffer } from 'node:buffer'
 import { StrKey } from '@stellar/stellar-sdk'
 import { handle, HttpError, json, readJson, requireSameOrigin } from '../server/http.js'
+import { latest } from '../server/history.js'
 import { appWalletFor } from '../server/keys.js'
 import { betsOf, listMatch, listMatches, listPlayers, livePrice, playersFor, readMatchId } from '../server/list.js'
 import { quoteFor, trade, type TradeRequest } from '../server/live.js'
 import { openBet } from '../server/liveOps.js'
+import { readRecords } from '../server/record.js'
 import { getSession } from '../server/session.js'
 import { settle } from '../server/settle.js'
 
@@ -59,6 +63,9 @@ const cached = (seconds: number) => ({ headers: { 'cache-control': `public, max-
 /** Vercel answers repeats itself for this long, so asking often costs nothing. */
 const SETTLE_EVERY = 30
 
+/** Most trades and payouts one answer holds. */
+const HISTORY = 100
+
 export const GET = handle(async (req) => {
   const { search, searchParams: q } = new URL(req.url)
   if (q.has('settle')) {
@@ -73,6 +80,9 @@ export const GET = handle(async (req) => {
     const { until, ...found } = await listPlayers(players)
     return json(found, cached(playersFor(found.pricesDown, until - Date.now())))
   }
+  if (q.has('record')) return json({ people: await readRecords(), at: Date.now() }, cached(60))
+  const history = q.get('history')
+  if (history !== null) return json({ entries: await latest(HISTORY, history || undefined), at: Date.now() }, history ? undefined : cached(15))
   const match = q.get('match'), pick = q.get('pick'), who = q.get('who')
   if (who) return json({ bets: await betsOf(who) })
   if (match && pick) return json(await livePrice(match, pick))

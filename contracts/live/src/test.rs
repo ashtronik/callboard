@@ -122,7 +122,8 @@ fn trades_at_the_signed_price_before_and_during_the_match() {
     assert_eq!(t.buy(&u, true, 10 * U, 5_000), 196 * U / 10);
     t.wait(5_400); // well past kick-off, now 80%
     assert_eq!(t.sell(&u, true, 196 * U / 10, 8_000), 153_664_000); // 15.68 less 2%
-    assert_eq!(t.live.holding(&1, &u), Holding::default());
+    let sold_out = Holding { spent: 10 * U, received: 153_664_000, ..Holding::default() };
+    assert_eq!(t.live.holding(&1, &u), sold_out);
     assert_eq!(t.live.owed(), 0);
 }
 
@@ -313,7 +314,12 @@ fn random_bets(seed: u64) {
     t.wait(HOLD);
     let all = t.live.holders(&1, &0, &50);
     t.live.pay(&Vec::from_iter(&t.e, all.iter().map(|who| (1, who))));
-    assert!(users.iter().all(|u| t.live.holding(&1, u) == Holding::default()));
+    for u in &users {
+        let h = t.live.holding(&1, u);
+        assert!(h.paid || (h.yes == 0 && h.no == 0));
+        // The record matches the person's wallet to the last unit.
+        assert_eq!(t.usd.balance(u), 1_000 * U - h.spent + h.received);
+    }
     assert_eq!(t.live.owed(), 0);
 }
 
@@ -357,9 +363,9 @@ fn pays_many_people_at_once_and_nobody_twice() {
         t.buy(u, i % 2 == 0, 10 * U, 5_000); // buying again adds no second entry
     }
     t.sell(&users[0], true, t.live.holding(&1, &users[0]).yes, 5_000);
-    t.buy(&users[0], true, 10 * U, 5_000); // out and back in: listed twice
+    t.buy(&users[0], true, 10 * U, 5_000); // out and back in: still listed once
     let everyone = t.live.holders(&1, &0, &50);
-    assert_eq!((t.live.bet(&1).holders, everyone.len()), (13, 13));
+    assert_eq!((t.live.bet(&1).holders, everyone.len()), (12, 12));
     let due = Vec::from_iter(&t.e, everyone.iter().map(|who| (1, who)));
     refused!(t.live.try_pay(&due), Error::NotReady);
     t.call(Outcome::Yes);
@@ -403,6 +409,28 @@ fn one_call_handles_every_bet_on_a_match() {
     t.wait(60);
     assert_eq!(t.live.pay(&vec![&t.e, (1, u.clone()), (two, u.clone())]), 196 * U / 10);
     assert_eq!(t.live.owed(), 0);
+}
+
+#[test]
+fn a_losing_bet_can_never_leave_the_record() {
+    let t = setup(5_000);
+    let (seller, loser, winner) = (t.user(), t.user(), t.user());
+    let shares = t.buy(&seller, true, 10 * U, 5_000);
+    t.buy(&loser, true, 10 * U, 5_000);
+    t.buy(&winner, false, 10 * U, 5_000);
+    let out = t.sell(&seller, true, shares, 100); // sold for 1 cent a share just before the end
+    t.call(Outcome::No);
+    t.wait(HOLD);
+    let due = t.due(&[&seller, &loser, &winner, &winner]);
+    assert_eq!(t.live.pay(&due), shares);
+    assert_eq!(t.live.pay(&due), 0);
+    let record = |who: &Address| {
+        let h = t.live.holding(&1, who);
+        (h.spent, h.received, h.paid, h.yes, h.no)
+    };
+    assert_eq!(record(&seller), (10 * U, out, false, 0, 0));
+    assert_eq!(record(&loser), (10 * U, 0, true, shares, 0));
+    assert_eq!(record(&winner), (10 * U, shares, true, 0, shares));
 }
 
 /// The server pays and calls in groups of these sizes (web/server/liveOps.ts).

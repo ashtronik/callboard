@@ -11,6 +11,8 @@
 //! - A pause (goal, card, review) cancels every price signed before it.
 //! - A result can only be corrected or taken back until its hold ends.
 //! - If nobody calls a result by `refund_after`, anyone can trigger refunds.
+//! - Every bet a person makes stays on record with what it cost and what came
+//!   back. Nobody can remove one, so a track record can't hide its losses.
 //! - The admin can only withdraw what is not owed to people.
 //!
 //! What still needs trust: the price server sets fair prices and the operator
@@ -106,14 +108,21 @@ pub struct LiveBet {
     pub holders: u32,
 }
 
-/// Each side keeps its own cost, so a refund is always exact.
+/// One person on one bet. Kept after selling out and after the payout.
 #[contracttype]
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Holding {
     pub yes: i128,
     pub no: i128,
+    /// Each side keeps its own cost, so a refund is always exact.
     pub cost_yes: i128,
     pub cost_no: i128,
+    /// All the tUSD this person ever put into this bet.
+    pub spent: i128,
+    /// All the tUSD that came back: sales, the payout and refunds.
+    pub received: i128,
+    /// The payout is done. `yes` and `no` still show what was held at the end.
+    pub paid: bool,
 }
 
 /// What the price server signs.
@@ -234,17 +243,16 @@ fn load_holding(e: &Env, id: u64, who: &Address) -> Holding {
 
 fn save_holding(e: &Env, id: u64, who: &Address, h: &Holding) {
     let key = Key::Holding(id, who.clone());
-    if h.yes == 0 && h.no == 0 {
-        e.storage().persistent().remove(&key);
-    } else {
-        e.storage().persistent().set(&key, h);
-        e.storage().persistent().extend_ttl(&key, BUMP_THRESHOLD, BUMP);
-    }
+    e.storage().persistent().set(&key, h);
+    e.storage().persistent().extend_ttl(&key, BUMP_THRESHOLD, BUMP);
 }
 
-/// Clears one person's holding and sends what it is worth. The caller saves `b`.
+/// Pays one person once and marks it. The caller saves `b`.
 fn pay_out(e: &Env, cfg: &Config, b: &mut LiveBet, outcome: Outcome, who: &Address) -> i128 {
-    let h = load_holding(e, b.id, who);
+    let mut h = load_holding(e, b.id, who);
+    if h.paid || (h.yes == 0 && h.no == 0) {
+        return 0;
+    }
     let amount = match outcome {
         Outcome::Yes => h.yes,
         Outcome::No => h.no,
@@ -253,7 +261,9 @@ fn pay_out(e: &Env, cfg: &Config, b: &mut LiveBet, outcome: Outcome, who: &Addre
     b.yes -= h.yes;
     b.no -= h.no;
     b.cost -= h.cost_yes + h.cost_no;
-    save_holding(e, b.id, who, &Holding::default());
+    h.received += amount;
+    h.paid = true;
+    save_holding(e, b.id, who, &h);
     if amount > 0 {
         TokenClient::new(e, &cfg.token).transfer(&e.current_contract_address(), who, &amount);
     }
@@ -372,7 +382,7 @@ impl Live {
         }
         let before = worst(&b);
         let mut h = load_holding(&e, b.id, &quote.who);
-        if h == Holding::default() {
+        if h.spent == 0 {
             let key = Key::Holder(b.id, b.holders);
             e.storage().persistent().set(&key, &quote.who);
             e.storage().persistent().extend_ttl(&key, BUMP_THRESHOLD, BUMP);
@@ -387,6 +397,7 @@ impl Live {
             h.cost_no += quote.qty;
             b.no += shares;
         }
+        h.spent += quote.qty;
         b.cost += quote.qty;
         if worst(&b) - b.cost > cfg.max_loss {
             panic_with_error!(&e, Error::LossLimit);
@@ -433,10 +444,11 @@ impl Live {
             b.no -= quote.qty;
         }
         b.cost -= cost_sold;
-        save(&e, &b, before);
-        save_holding(&e, b.id, &quote.who, &h);
         let gross = quote.qty * quote.price / BPS;
         let out = gross - gross * cfg.fee_bps / BPS;
+        h.received += out;
+        save(&e, &b, before);
+        save_holding(&e, b.id, &quote.who, &h);
         if out > 0 {
             TokenClient::new(&e, &cfg.token).transfer(
                 &e.current_contract_address(),
@@ -467,11 +479,9 @@ impl Live {
         for (id, who) in list.iter() {
             let mut b = load(&e, id);
             let outcome = final_result(&e, &b);
-            if load_holding(&e, id, &who) != Holding::default() {
-                let before = worst(&b);
-                total += pay_out(&e, &cfg, &mut b, outcome, &who);
-                save(&e, &b, before);
-            }
+            let before = worst(&b);
+            total += pay_out(&e, &cfg, &mut b, outcome, &who);
+            save(&e, &b, before);
         }
         total
     }

@@ -4,7 +4,29 @@ import type { AssembledTransaction } from '@stellar/stellar-sdk/contract'
 import { chain } from './env.js'
 import { HttpError } from './http.js'
 
-export const server = new rpc.Server(chain.rpcUrl)
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/** What Stellar's server answers when too many are asking at once. */
+const QUEUE_FULL = -32004
+/** Pauses before asking again; it is busy for moments at a time. */
+const PAUSES = [300, 700, 1_500, 3_000]
+
+/** Asks again when Stellar is too busy to answer. A simulation changes nothing, so repeating it is safe. */
+class PatientServer extends rpc.Server {
+  override async simulateTransaction(...question: Parameters<rpc.Server['simulateTransaction']>) {
+    for (const pause of PAUSES) {
+      try {
+        return await super.simulateTransaction(...question)
+      } catch (e) {
+        if ((e as { code?: number } | null)?.code !== QUEUE_FULL) throw e
+        await wait(pause)
+      }
+    }
+    return super.simulateTransaction(...question)
+  }
+}
+
+export const server = new PatientServer(chain.rpcUrl)
 
 type Signed = NonNullable<AssembledTransaction<unknown>['signed']>
 
@@ -27,8 +49,6 @@ const POLL = 1_000
 const BUSY_LIMIT = 12_000
 /** Tries before a failure is reported. */
 const TRIES = 3
-
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /** Sending the very same transaction again is harmless: Stellar runs it once. */
 async function submit(tx: Signed, net: Network) {

@@ -191,13 +191,13 @@ export async function run(w: World = world): Promise<Settled> {
   }
 }
 
-/** Everyone who still holds a bet. Paid people hold nothing any more. */
+/** Everyone still to be paid: they hold shares and have not had their money. */
 export async function unpaid(b: LiveBet, w: Pick<World, 'holders' | 'holdings'> = world): Promise<Held[]> {
   const people = new Set<string>()
   for (let start = 0; start < b.holders; start += 50) for (const who of await w.holders(b.id, start)) people.add(who)
   const list = [...people].map((who) => ({ id: b.id, who }))
   const held = await w.holdings(list)
-  return list.filter((_, i) => held[i])
+  return list.filter((_, i) => { const h = held[i]; return h && !h.paid && (h.yes || h.no) })
 }
 
 /** One run at a time in this server; anyone who asks meanwhile shares it. */

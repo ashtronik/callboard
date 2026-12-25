@@ -4,6 +4,9 @@ const list = vi.hoisted(() => ({ listPlayers: vi.fn(), listMatch: vi.fn(), listM
 const settle = vi.hoisted(() => vi.fn(async () => ({ paid: 0 })))
 vi.mock('../list', async (original) => ({ ...(await original<typeof import('../list')>()), ...list }))
 vi.mock('../settle', () => ({ settle }))
+const people = vi.hoisted(() => ({ latest: vi.fn(), readRecords: vi.fn() }))
+vi.mock('../history', () => ({ latest: people.latest }))
+vi.mock('../record', () => ({ readRecords: people.readRecords }))
 const { GET } = await import('../../api/live')
 
 const get = (query: string) => GET(new Request(`https://callboard.test/api/live${query}`))
@@ -29,4 +32,23 @@ it('settles for one spelling only', async () => {
   expect((await get('?settle')).status).toBe(200)
   expect((await get('?settle=1')).status).toBe(400)
   expect(settle).toHaveBeenCalledTimes(1)
+})
+
+describe('asking what people did', () => {
+  it('shares the list of everyone, and keeps one person\'s list out of the shared answers', async () => {
+    people.latest.mockResolvedValue([{ id: 7n, amount: 5n }])
+    const all = await get('?history')
+    expect(all.headers.get('cache-control')).toContain('s-maxage=15,')
+    expect(await all.json()).toMatchObject({ entries: [{ id: '7', amount: '5' }], at: expect.any(Number) })
+    expect(people.latest).toHaveBeenLastCalledWith(100, undefined)
+    const one = await get('?history=GABC')
+    expect(one.headers.get('cache-control') ?? '').not.toContain('s-maxage')
+    expect(people.latest).toHaveBeenLastCalledWith(100, 'GABC')
+  })
+  it('shares the track records', async () => {
+    people.readRecords.mockResolvedValue([{ who: 'GABC', spent: 5n }])
+    const res = await get('?record')
+    expect(res.headers.get('cache-control')).toContain('s-maxage=60,')
+    expect(await res.json()).toMatchObject({ people: [{ who: 'GABC', spent: '5' }] })
+  })
 })
