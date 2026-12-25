@@ -29,3 +29,6 @@ jobs:
           KEEPER_SECRET: ${{ secrets.KEEPER_SECRET }}
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
           MAX_NEW: "40"
+      # A second way to pay out, beside the 15-minute one in web/vercel.json.
+      - if: always()
+        run: curl -fsS -m 120 "https://callboard-markets.vercel.app/api/live?settle" | tee /dev/stderr | grep -q '"paid"'
