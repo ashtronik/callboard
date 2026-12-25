@@ -45,11 +45,11 @@ describe('squads', () => {
   it('reads both ways ESPN lists players', () => {
     const saka = { id: '1', displayName: 'Bukayo Saka', jersey: '7' }
     const tatum = { id: '2', displayName: 'Jayson Tatum', headshot: { href: 'https://a.espncdn.com/2.png' } }
-    expect(readSquad({ athletes: [saka] }, 'home')).toEqual([{ id: '1', name: 'Bukayo Saka', team: 'home', shirt: '7', photo: '' }])
-    expect(readSquad({ athletes: [{ items: [tatum, {}] }] }, 'away')).toEqual([{ id: '2', name: 'Jayson Tatum', team: 'away', shirt: '', photo: 'https://a.espncdn.com/2.png' }])
+    expect(readSquad({ athletes: [saka] })).toEqual([{ id: '1', name: 'Bukayo Saka', shirt: '7', photo: '' }])
+    expect(readSquad({ athletes: [{ items: [tatum, {}] }] })).toEqual([{ id: '2', name: 'Jayson Tatum', shirt: '', photo: 'https://a.espncdn.com/2.png' }])
   })
   it('only takes photos from a safe address', () =>
-    expect(readSquad({ athletes: [{ id: '1', displayName: 'A B', headshot: { href: 'javascript:alert(1)' } }] }, 'home')[0].photo).toBe(''))
+    expect(readSquad({ athletes: [{ id: '1', displayName: 'A B', headshot: { href: 'javascript:alert(1)' } }] })[0].photo).toBe(''))
 })
 
 describe('the wording of a bet', () => {

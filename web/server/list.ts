@@ -9,7 +9,7 @@ import { HttpError } from './http.js'
 import { betKey, inPlay, priceOf, refFor, refOf } from './live.js'
 import { fetchMatch, fetchMatches, isLeague, LEAGUE_PATH, type League, type Match } from './match.js'
 import { fetchMainOffers, fetchOffers, type Offer } from './offers.js'
-import type { Player } from './players.js'
+import { fetchSquad, type Player } from './players.js'
 import type { BetPrice, SidePrice } from './price.js'
 import { inGroups, remember } from './remember.js'
 
@@ -124,6 +124,30 @@ export async function listMatches(): Promise<ListedMatch[]> {
   const recent = lists.flat().filter((m) => m.state !== 'post' || Date.now() / 1000 - m.kickoff < KEEP)
   const listed = await inGroups(recent, AT_ONCE, (m) => withBets(m, fetchMainOffers, opened))
   return listed.sort((a, b) => a.kickoff - b.kickoff)
+}
+
+export interface Names {
+  /** ESPN's number and name of everyone in a squad, by team: "EPL:359". */
+  teams: Record<string, [id: string, name: string][]>
+  /** True when a squad could not be read. */
+  missing: boolean
+}
+
+/** Everyone who plays in the coming matches, so a typed name can find its match. */
+export async function listNames(): Promise<Names> {
+  const leagues = Object.keys(LEAGUE_PATH) as League[]
+  const matches = (await Promise.all(leagues.map((l) => fetchMatches(l, DAYS_AHEAD)))).flat().filter(isOpen)
+  const teams = new Map(matches.flatMap((m) => [m.home, m.away].map((t) => [`${m.league}:${t.id}`, [m.league, t.id] as const])))
+  const read = await inGroups([...teams], AT_ONCE, async ([key, [league, id]]) => {
+    try {
+      return [key, (await fetchSquad(league, id)).map((p): [string, string] => [p.id, p.name])] as const
+    } catch (e) {
+      console.error('squad not read', key, e)
+      return null
+    }
+  })
+  const found = read.filter((r) => r !== null)
+  return { teams: Object.fromEntries(found), missing: found.length < read.length }
 }
 
 export function readMatchId(id: string): [League, string] {

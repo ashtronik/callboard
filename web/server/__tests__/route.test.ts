@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const list = vi.hoisted(() => ({ listPlayers: vi.fn(), listMatch: vi.fn(), listMatches: vi.fn(), livePrice: vi.fn(), betsOf: vi.fn() }))
+const list = vi.hoisted(() => ({ listPlayers: vi.fn(), listMatch: vi.fn(), listMatches: vi.fn(), listNames: vi.fn(), livePrice: vi.fn(), betsOf: vi.fn() }))
 const settle = vi.hoisted(() => vi.fn(async () => ({ paid: 0 })))
 vi.mock('../list', async (original) => ({ ...(await original<typeof import('../list')>()), ...list }))
 vi.mock('../settle', () => ({ settle }))
@@ -26,6 +26,21 @@ describe('asking for player bets', () => {
       expect((await get(query)).status).toBe(400)
       expect(list.listPlayers).not.toHaveBeenCalled()
     })
+})
+
+describe('asking who plays', () => {
+  it('shares the names for hours, or a minute when a squad is missing', async () => {
+    const teams = { 'EPL:359': [['1', 'Bukayo Saka']] }
+    list.listNames.mockResolvedValueOnce({ teams, missing: false }).mockResolvedValueOnce({ teams, missing: true })
+    const res = await get('?names')
+    expect(res.headers.get('cache-control')).toContain('s-maxage=10800,')
+    expect(await res.json()).toEqual({ teams, missing: false, at: expect.any(Number) })
+    expect((await get('?names')).headers.get('cache-control')).toContain('s-maxage=60,')
+  })
+  it('refuses another spelling', async () => {
+    expect((await get('?names=1')).status).toBe(400)
+    expect(list.listNames).not.toHaveBeenCalled()
+  })
 })
 
 it('settles for one spelling only', async () => {

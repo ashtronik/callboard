@@ -91,6 +91,14 @@ export const loadMatch = (id: string) => get(`?match=${id}`, (a: { match: Sent<M
 export const loadPlayers = (id: string) =>
   get(`?players=${id}`, (a: { bets: Sent<Bet>[]; pricesDown: boolean; at: number }): PlayerBets => ({ bets: a.bets.map(readBet), pricesDown: a.pricesDown }))
 
+/** Everyone who plays in the coming matches, by team ("EPL:359"): ESPN's number and name. */
+export interface Names {
+  teams: Record<string, [id: string, name: string][]>
+  /** True when a squad could not be read. */
+  missing: boolean
+}
+export const loadNames = () => get('?names', ({ teams, missing }: Names & { at: number }): Names => ({ teams, missing }))
+
 /**
  * One match with its player bets. Their prices come from an answer that is
  * shared for hours; whether a bet is open comes from the match, which is fresh.

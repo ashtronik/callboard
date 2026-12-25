@@ -4,7 +4,7 @@ import { readMatch } from '../match'
 import { readOffers } from '../offers'
 import recorded from './fixtures/markets.json'
 
-const chain = vi.hoisted(() => ({ find: vi.fn(), count: vi.fn(async () => ({ result: 1n })), bets: vi.fn(async (): Promise<unknown> => ({ result: [] })), open: vi.fn(), balance: vi.fn(), fetchMatch: vi.fn(), fetchOffers: vi.fn(), fetchPrice: vi.fn(), fetchPlayerOffers: vi.fn(), fetchPlayerOffer: vi.fn() }))
+const chain = vi.hoisted(() => ({ find: vi.fn(), count: vi.fn(async () => ({ result: 1n })), bets: vi.fn(async (): Promise<unknown> => ({ result: [] })), open: vi.fn(), balance: vi.fn(), fetchMatch: vi.fn(), fetchMatches: vi.fn(), fetchSquad: vi.fn(), fetchOffers: vi.fn(), fetchPrice: vi.fn(), fetchPlayerOffers: vi.fn(), fetchPlayerOffer: vi.fn() }))
 vi.mock('../chain', async (original) => ({
   ...(await original<typeof import('../chain')>()),
   liveReader: () => ({ find: chain.find, count: chain.count, bets: chain.bets }), liveAs: () => ({ open: chain.open }), tusdBalance: chain.balance,
@@ -14,11 +14,12 @@ vi.mock('../env', async (original) => {
   return { ...(await original<typeof import('../env')>()), env: { liveOperatorSecret: Keypair.random().secret() } }
 })
 vi.mock('../send', () => ({ server: {}, sendTx: async (build: () => Promise<{ result: bigint }>) => ({ result: (await build()).result, hash: 'abc' }) }))
-vi.mock('../match', async (original) => ({ ...(await original<typeof import('../match')>()), fetchMatch: chain.fetchMatch }))
+vi.mock('../match', async (original) => ({ ...(await original<typeof import('../match')>()), fetchMatch: chain.fetchMatch, fetchMatches: chain.fetchMatches }))
+vi.mock('../players', async (original) => ({ ...(await original<typeof import('../players')>()), fetchSquad: chain.fetchSquad }))
 vi.mock('../offers', async (original) => ({ ...(await original<typeof import('../offers')>()), fetchOffers: chain.fetchOffers }))
 vi.mock('../price', async (original) => ({ ...(await original<typeof import('../price')>()), fetchPrice: chain.fetchPrice }))
 vi.mock('../bookmakers', () => ({ fetchPlayerOffers: chain.fetchPlayerOffers, fetchPlayerOffer: chain.fetchPlayerOffer }))
-const { joinBets, listMatch, listPlayers, livePrice, playersFor, readMatchId } = await import('../list')
+const { joinBets, listMatch, listNames, listPlayers, livePrice, playersFor, readMatchId } = await import('../list')
 const { forget } = await import('../remember')
 const { openBet } = await import('../liveOps')
 
@@ -119,6 +120,25 @@ describe('the player bets of a match', () => {
     chain.fetchPlayerOffer.mockResolvedValue(saka)
     expect(await livePrice('EPL:401878737', SAKA)).toMatchObject({ yes: { buy: 3200n } })
     expect(chain.fetchPrice).not.toHaveBeenCalled()
+  })
+})
+
+describe('the names of everyone who plays', () => {
+  const match = { ...villa, home: { ...villa.home, id: '362' }, away: { ...villa.away, id: '357' } }
+  beforeEach(() => {
+    vi.clearAllMocks()
+    chain.fetchMatches.mockImplementation(async (league: string) => (league === 'EPL' ? [match, { ...match, eventId: '2' }, { ...match, eventId: '3', state: 'post', home: { ...match.home, id: '999' } }] : []))
+    chain.fetchSquad.mockImplementation(async (_: string, id: string) => [{ id: `${id}1`, name: `Player of ${id}`, shirt: '9', photo: '' }])
+  })
+  it('reads each team once, and leaves out matches that are over', async () => {
+    expect(await listNames()).toEqual({ teams: { 'EPL:362': [['3621', 'Player of 362']], 'EPL:357': [['3571', 'Player of 357']] }, missing: false })
+    expect(chain.fetchSquad).toHaveBeenCalledTimes(2)
+  })
+  it('says so when a squad could not be read, and still gives the others', async () => {
+    chain.fetchSquad.mockRejectedValueOnce(new Error('espn: 500'))
+    const names = await listNames()
+    expect(names.missing).toBe(true)
+    expect(Object.keys(names.teams)).toEqual(['EPL:357'])
   })
 })
 

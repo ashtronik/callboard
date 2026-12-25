@@ -2,6 +2,7 @@
 //   (nothing)            every match from the last day to five days ahead
 //   ?match=ID            one match with everything offered on it
 //   ?players=ID          the player bets on one match
+//   ?names               everyone who plays in the coming matches
 //   ?match=ID&pick=NAME  the live price of one bet
 //   ?who=ADDRESS         every bet an address made, running and finished
 //   ?history[=ADDRESS]   what everyone, or one address, did in the last week
@@ -18,9 +19,10 @@ import { StrKey } from '@stellar/stellar-sdk'
 import { handle, HttpError, json, readJson, requireSameOrigin } from '../server/http.js'
 import { latest } from '../server/history.js'
 import { appWalletFor } from '../server/keys.js'
-import { betsOf, listMatch, listMatches, listPlayers, livePrice, playersFor, readMatchId } from '../server/list.js'
+import { betsOf, listMatch, listMatches, listNames, listPlayers, livePrice, playersFor, readMatchId } from '../server/list.js'
 import { quoteFor, trade, type TradeRequest } from '../server/live.js'
 import { openBet } from '../server/liveOps.js'
+import { SQUAD_FOR } from '../server/players.js'
 import { readRecords } from '../server/record.js'
 import { getSession } from '../server/session.js'
 import { settle } from '../server/settle.js'
@@ -84,6 +86,11 @@ export const GET = handle(async (req) => {
     if (search !== `?players=${players}`) throw new HttpError(400, 'Use ?players=ID on its own.')
     const { until, ...found } = await listPlayers(players)
     return json(found, cached(playersFor(found.pricesDown, until - Date.now())))
+  }
+  if (q.has('names')) {
+    if (search !== '?names') throw new HttpError(400, 'Use ?names on its own.')
+    const names = await listNames()
+    return json({ ...names, at: Date.now() }, cached(names.missing ? 60 : SQUAD_FOR / 1_000))
   }
   if (q.has('record')) return json({ ...await readRecords(), at: Date.now() }, cached(60))
   const history = q.get('history')

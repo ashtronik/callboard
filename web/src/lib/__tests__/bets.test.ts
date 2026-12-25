@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  byDay, chanceOf, clockGap, inPhase, kindsOf, loadMatch, loadMatches, moneyFor, phaseOf, sharesFor, sidesOf, stateOf, tabsOf, withPlayers,
+  byDay, chanceOf, clockGap, inPhase, kindsOf, loadMatch, loadMatches, loadNames, moneyFor, phaseOf, sharesFor, sidesOf, stateOf, tabsOf, withPlayers,
   type Bet, type Match, type Team,
 } from '../bets'
 
@@ -153,6 +153,12 @@ describe('arranging', () => {
 describe('reading an answer', () => {
   afterEach(() => vi.unstubAllGlobals())
   const answer = (body: unknown, init?: ResponseInit) => vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), init)))
+  it('reads the names of everyone who plays', async () => {
+    const teams = { 'EPL:359': [['1', 'Bukayo Saka']] }
+    answer({ teams, missing: true, at: 5 })
+    expect(await loadNames()).toMatchObject({ data: { teams, missing: true }, at: 5 })
+    expect(fetch).toHaveBeenCalledWith('/api/live?names', expect.anything())
+  })
 
   it('works out the time from the server, counting how long the answer was kept', () => {
     const now = Date.parse('2026-12-25T17:00:00Z')

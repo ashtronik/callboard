@@ -19,24 +19,29 @@ interface Athlete { id?: string; displayName?: string; jersey?: string; headshot
 /** Basketball lists players; football groups them by position. */
 interface Roster { athletes?: (Athlete & { items?: Athlete[] })[] }
 
-export function readSquad(r: Roster, team: Side): Player[] {
+type SquadPlayer = Omit<Player, 'team'>
+
+export function readSquad(r: Roster): SquadPlayer[] {
   return (r.athletes ?? []).flatMap((a) => a.items ?? [a]).flatMap((a) =>
     a.id && a.displayName
-      ? [{ id: a.id, name: a.displayName, team, shirt: a.jersey ?? '', photo: a.headshot?.href?.startsWith('https://') ? a.headshot.href : '' }]
+      ? [{ id: a.id, name: a.displayName, shirt: a.jersey ?? '', photo: a.headshot?.href?.startsWith('https://') ? a.headshot.href : '' }]
       : [])
 }
 
-const SQUAD_FOR = 3 * 3_600_000
-const squad = (league: League, teamId: string, side: Side) =>
-  remember(`squad:${league}:${teamId}:${side}`, SQUAD_FOR, async () => {
-    const players = readSquad((await espn(league, `teams/${teamId}/roster`)) as Roster, side)
+/** Squads are read again after this long, in milliseconds. */
+export const SQUAD_FOR = 3 * 3_600_000
+export const fetchSquad = (league: League, teamId: string): Promise<SquadPlayer[]> =>
+  remember(`squad:${league}:${teamId}`, SQUAD_FOR, async () => {
+    const players = readSquad((await espn(league, `teams/${teamId}/roster`)) as Roster)
     if (!players.length) throw new Error('espn: empty squad')
     return players
   })
 
 /** Everyone in both squads. */
-export const fetchPlayers = async (m: Match): Promise<Player[]> =>
-  (await Promise.all([squad(m.league, m.home.id, 'home'), squad(m.league, m.away.id, 'away')])).flat()
+export async function fetchPlayers(m: Match): Promise<Player[]> {
+  const [home, away] = await Promise.all([fetchSquad(m.league, m.home.id), fetchSquad(m.league, m.away.id)])
+  return [...home.map((p) => ({ ...p, team: 'home' as const })), ...away.map((p) => ({ ...p, team: 'away' as const }))]
+}
 
 // ---------- names ----------
 
