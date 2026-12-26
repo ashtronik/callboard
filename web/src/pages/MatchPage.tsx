@@ -13,7 +13,7 @@ import { Shirt } from '../components/PlayerCard'
 import { ShareButton } from '../components/ShareButton'
 import { Container } from '../components/ui'
 import { priceText, sideNames, whyNot } from '../lib/betCard'
-import { chanceOf, hasScore, kindOf, LEAGUE_NAMES, isPlayerBet, sidesOf, stateOf, type Bet, type BetState, type Match, type Team } from '../lib/bets'
+import { chanceOf, hasScore, kindOf, LEAGUE_NAMES, isPlayerBet, sidesOf, stateOf, topOf, type Bet, type BetState, type Match, type Team } from '../lib/bets'
 import { contractLink } from '../lib/chain'
 import { config } from '../lib/config'
 import { sharesOn, titleOf } from '../lib/held'
@@ -79,8 +79,8 @@ function MatchView({ id }: { id: string }) {
   const wanted = asked ? match.bets.find((b) => b.pick === asked) : undefined
   // A player bet in the link arrives a moment after the match.
   const coming = !!asked && !wanted && isPlayerBet({ pick: asked }) && fresh.players === 'loading'
-  const sides = sidesOf(match), first = sides.find((s) => s.bet.status === (s.yes ? 'Yes' : 'No')) ?? sides[0]
-  const bet = wanted ?? first?.bet ?? match.bets[0]
+  const first = topOf(match)
+  const bet = wanted ?? first?.bet
   const yes = side ?? (first && bet === first.bet ? first.yes : true)
   const choose = (next: string, yes: boolean) => {
     setYes(yes)
