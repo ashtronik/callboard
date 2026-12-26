@@ -162,13 +162,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  // Always about the wallet in use now: an action can start before its wallet exists, as a new guest's does.
   const shown = useRef(address)
   const refreshBalance = useCallback(async () => {
-    if (!address) return
-    const found = await balanceOf(address).catch(() => null)
+    const whose = shown.current
+    if (!whose) return
+    const found = await balanceOf(whose).catch(() => null)
     // A slow answer must not land on the next wallet, and a failed one says nothing new.
-    if (found !== null && shown.current === address) setBalance(found)
-  }, [address])
+    if (found !== null && shown.current === whose) setBalance(found)
+  }, [])
 
   // Refresh while the tab is visible; catch up as soon as it becomes visible.
   useEffect(() => {
