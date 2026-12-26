@@ -53,6 +53,10 @@ describe('from a Google account', () => {
     expect(sent()).toEqual({ action: 'buy', match: 'EPL:1', pick: 'home', yes: true, qty: '100000000', seen: '5000', request: expect.stringMatching(/^[\w-]{36}$/), before: START + 50_000 })
     expect(stellar.used).not.toHaveBeenCalled()
   })
+  it('never sends a sale that does not say which bet it is', async () => {
+    for (const who of [app, own]) expect(await run(() => placeBet(who, order({ buy: false, bet: undefined })))).toMatchObject({ code: 'no_bet', message: "Your shares are still loading, so nothing was sold. Try again in a few seconds." })
+    expect(http).not.toHaveBeenCalled()
+  })
   it('sends nothing and asks nobody when the device is offline', async () => {
     vi.stubGlobal('navigator', { onLine: false })
     for (const who of [app, own]) expect(await run(() => placeBet(who, order()))).toMatchObject({ code: 'offline', message: 'You are offline, so nothing was sent.' })

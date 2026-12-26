@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ownPriced, withPrices,
-  byDay, chanceOf, clockGap, inPhase, kindsOf, loadMatch, loadMatches, loadNames, moneyFor, phaseOf, sharesFor, sidesOf, stateOf, tabsOf, withPlayers,
+  byDay, chanceOf, clockGap, inPhase, kindsOf, loadMatch, loadMatches, loadNames, moneyFor, phaseOf, sharesFor, sidesOf, stateOf, topOf, tabsOf, withPlayers,
   type Bet, type Match, type Team,
 } from '../bets'
 import { OPEN_IN_PLAY } from '../liveRules'
@@ -85,6 +85,16 @@ describe('what can be done with a bet', () => {
   it('shows a paused bet as paused', () => {
     expect(stateOf(match({ state: 'in' }), { ...home, status: 'paused', price: null }, at(DURING), DURING)).toBe('paused')
   })
+})
+
+describe('the bet a match page starts with', () => {
+  const scorer = bet('player-7-goals-0.5', 'To score', { player: { id: '7', name: 'Bukayo Saka', team: 'home' } as Bet['player'] }), goals = bet('goals-2.5', 'Goals'), home = bet('home', 'Result')
+  it('is who wins, else another bet on the match', () => {
+    expect(topOf(match({ bets: [goals, home, scorer] }))?.bet.pick).toBe('home')
+    expect(topOf(match({ bets: [scorer, goals] }))?.bet.pick).toBe('goals-2.5')
+  })
+  it('is never a player bet: it would change under a finger once the other prices arrive', () => expect(topOf(match({ bets: [scorer], pricesDown: true }))).toBeUndefined())
+  it('is the side that won once it is decided', () => expect(topOf(match({ bets: [bet('home', 'Result', { status: 'No' }), bet('away', 'Result', { status: 'Yes' })] }))?.bet.pick).toBe('away'))
 })
 
 describe('joining the player bets', () => {

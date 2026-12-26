@@ -43,8 +43,8 @@ function useAgain(again: () => void, ms: number) {
 /** `missing`: there is no such thing. `down`: it could not be read, and we keep asking. */
 export type Problem = 'missing' | 'down' | null
 
-/** `load` must stay the same function for as long as the same thing is wanted. */
-function useAnswer<T>(load: () => Promise<Answer<T>>, seed?: Answer<T>): { read: Answer<T> | null; problem: Problem; reload: () => void } {
+/** `load` and `isWhole` must stay the same functions for as long as the same thing is wanted. An answer with a part missing is asked for again soon. */
+function useAnswer<T>(load: () => Promise<Answer<T>>, seed?: Answer<T>, isWhole: (data: T) => boolean = () => true): { read: Answer<T> | null; problem: Problem; reload: () => void } {
   const [read, setRead] = useState<Answer<T> | null>(seed ?? null)
   const [problem, setProblem] = useState<Problem>(null)
   const asking = useRef(false), alive = useRef(true), tries = useRef(0), soon = useRef(0)
@@ -63,7 +63,7 @@ function useAnswer<T>(load: () => Promise<Answer<T>>, seed?: Answer<T>): { read:
       // A shared answer can be older than the one already on screen.
       setRead((old) => (old && old.at > got.at ? old : got))
       setProblem(null)
-      if (Date.now() + got.ahead - got.at <= MAX_AGE) tries.current = 0
+      if (Date.now() + got.ahead - got.at <= MAX_AGE && isWhole(got.data)) tries.current = 0
       else again()
     } catch (e) {
       if (!alive.current) return
@@ -73,7 +73,7 @@ function useAnswer<T>(load: () => Promise<Answer<T>>, seed?: Answer<T>): { read:
     } finally {
       asking.current = false
     }
-  }, [load])
+  }, [load, isWhole])
 
   useEffect(() => {
     alive.current = true
@@ -104,6 +104,8 @@ function usePrices(id: string, picks: string): { own: OwnPrices; again: () => vo
   return { own: got.of === id ? got.own : {}, again }
 }
 
+const hasPrices = (m: Match) => !m.pricesDown
+
 export interface Seed { match: Match; at: number; ahead: number }
 export interface Fresh {
   match: Match | null
@@ -124,7 +126,7 @@ export interface Fresh {
  */
 export function useMatch(id: string, seed?: Seed, players = false, picks: string[] = []): Fresh {
   const load = useCallback(() => loadMatch(id), [id])
-  const { read, problem, reload } = useAnswer(load, seed && { data: seed.match, at: seed.at, ahead: seed.ahead })
+  const { read, problem, reload } = useAnswer(load, seed && { data: seed.match, at: seed.at, ahead: seed.ahead }, hasPrices)
   const [extra, setExtra] = useState<PlayerBets | null>(null)
 
   // Player prices are shared for hours and cost credits, so they are asked for once, and only while they can be bet on.

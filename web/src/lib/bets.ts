@@ -214,6 +214,12 @@ export function sidesOf(m: Match): Side[] {
   ]
 }
 
+/** The bet a match page starts with: the side that won, else who can win, else any bet on the match itself. */
+export function topOf(m: Match): { bet: Bet; yes: boolean } | undefined {
+  const sides = sidesOf(m), other = m.bets.find((b) => !isPlayerBet(b))
+  return sides.find((s) => s.bet.status === (s.yes ? 'Yes' : 'No')) ?? sides[0] ?? (other && { bet: other, yes: true })
+}
+
 const TABS: [name: string, groups: string[]][] = [
   ['Players', ['To score', 'Assists', 'Shots on target', 'To be booked', 'Player points', 'Rebounds', 'Three-pointers']],
   ['Goals', ['Goals']],
