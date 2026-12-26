@@ -12,12 +12,10 @@ export function error(status: number, message: string, code?: string, price?: bi
   return json({ error: message, code, price }, { status })
 }
 
-export async function readJson<T>(req: Request): Promise<T> {
-  try {
-    return (await req.json()) as T
-  } catch {
-    throw new HttpError(400, 'Request body must be JSON.')
-  }
+export async function readJson<T extends object>(req: Request): Promise<T> {
+  const body: unknown = await req.json().catch(() => null)
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new HttpError(400, 'Request body must be a JSON object.')
+  return body as T
 }
 
 export class HttpError extends Error {
@@ -50,7 +48,8 @@ export function getCookie(req: Request, name: string): string | undefined {
   const raw = req.headers.get('cookie') ?? ''
   for (const part of raw.split(';')) {
     const [k, ...v] = part.trim().split('=')
-    if (k === name) return decodeURIComponent(v.join('='))
+    if (k !== name) continue
+    try { return decodeURIComponent(v.join('=')) } catch { return undefined }
   }
   return undefined
 }
@@ -60,5 +59,6 @@ export function requireSameOrigin(req: Request) {
   const origin = req.headers.get('origin')
   const host = req.headers.get('x-forwarded-host') ?? req.headers.get('host')
   if (!origin || !host) throw new HttpError(403, 'Missing origin.')
-  if (new URL(origin).host !== host) throw new HttpError(403, 'Cross-site request refused.')
+  // A sandboxed page sends the word "null", which is not an address.
+  if (!URL.canParse(origin) || new URL(origin).host !== host) throw new HttpError(403, 'Cross-site request refused.')
 }

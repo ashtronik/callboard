@@ -78,3 +78,12 @@ describe('asking what people did', () => {
     expect(await res.json()).toEqual({ people: [{ who: 'GABC', spent: '5' }], bet: '12', at: expect.any(Number) })
   })
 })
+
+it.each([['?x=1', 400], ['?', 200], ['?record&x=1', 400], ['?record=1', 400], ['?history&x=1', 400], ['?match=EPL:1&x=1', 404], ['?match=EPL%3A1', 404], ['?match=EPL:1', 200]])(
+  'keeps %s from getting past the shared answer', async (query, status) => {
+    list.listMatches.mockResolvedValue([])
+    list.listMatch.mockResolvedValue({ pricesDown: false })
+    people.readRecords.mockResolvedValue({ people: [], bet: 0n })
+    people.latest.mockResolvedValue([])
+    expect((await get(query)).status).toBe(status)
+  })

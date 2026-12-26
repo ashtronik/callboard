@@ -112,6 +112,31 @@ describe('looking at a match during play', () => {
   })
 })
 
+describe('just before kick-off', () => {
+  const soon = (seconds: number) => playing({ state: 'pre', kickoff: START / 1000 + seconds }, 0, 0)
+  const t = { bet: 7n, buy: true, yes: true, qty: 1n, seen: 5200n, request: 'r', before: Infinity }
+  beforeEach(() => {
+    source.fetchPrice.mockResolvedValue(price)
+    source.bet.mockResolvedValue({ result: { id: 7n, key: 'EPL:401878737:goals-2.5:epl-ast-lee-2026-12-26-total-2pt5', status: { tag: 'Open' }, round: 2 } })
+  })
+  it.each([[true, 20], [false, 45]])('signs no price that is still good after kick-off (own wallet: %s)', async (own, life) => {
+    const until = async (seconds: number) => {
+      source.fetchMatch.mockResolvedValue(soon(seconds))
+      return Number((await run(() => quoteFor(Keypair.random().publicKey(), t, own))).value?.quote.until) - START / 1000
+    }
+    expect(await until(3_600)).toBe(life)
+    expect(await until(10)).toBe(9)
+  })
+  it('signs nothing when the match starts while the price is read', async () => {
+    source.fetchMatch.mockResolvedValue(soon(5))
+    source.fetchPrice.mockImplementation(async () => { await new Promise((r) => setTimeout(r, 6_000)); return price })
+    expect((await run(() => quoteFor(Keypair.random().publicKey(), t, true))).code).toBe('match_changed')
+    vi.setSystemTime(START)
+    OPEN_IN_PLAY.EPL = false
+    expect((await run(() => quoteFor(Keypair.random().publicKey(), t, true))).code).toBe('started')
+  })
+})
+
 describe('a league that is not bet on during play', () => {
   beforeEach(() => { OPEN_IN_PLAY.EPL = false })
   it.each([['in play', playing()], ['past kick-off, before the score source says so', playing({ state: 'pre', kickoff: START / 1000 }, 0)]])('closes when a match is %s, and no price is even read', async (_n, match) => {

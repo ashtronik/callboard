@@ -35,3 +35,12 @@ it('fails after asking both once', async () => {
   await expect(ask()).rejects.toThrow('timed out')
   expect(asked).toEqual([ONE, TWO])
 })
+
+it('says there is no such match only when the source says so', async () => {
+  const { fetchMatch } = await import('../match.js')
+  vi.stubGlobal('fetch', async (input: string) => { asked.push(new URL(input).hostname); return Response.json({ code: 404 }, { status: 404 }) })
+  await expect(fetchMatch('EPL', '1')).rejects.toMatchObject({ status: 404, code: 'not_found' })
+  expect(asked).toEqual([ONE])
+  vi.stubGlobal('fetch', async () => Response.json({}, { status: 500 }))
+  await expect(fetchMatch('EPL', '1')).rejects.toMatchObject({ status: 503, code: 'no_score' })
+})

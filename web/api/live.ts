@@ -26,7 +26,7 @@ import { SQUAD_FOR } from '../server/players.js'
 import { readRecords } from '../server/record.js'
 import { getSession } from '../server/session.js'
 import { settle } from '../server/settle.js'
-import { SIGN_WITHIN } from '../src/lib/liveRules.js'
+import { LIVE_ERRORS, MAX_BET, SIGN_WITHIN } from '../src/lib/liveRules.js'
 
 const MAX_QTY = 10n ** 15n
 
@@ -41,10 +41,14 @@ function readTrade(b: Record<string, unknown>): Omit<TradeRequest, 'bet'> {
   if (typeof b.yes !== 'boolean') throw new HttpError(400, 'yes must be true or false.')
   if (typeof b.request !== 'string' || !/^[\w-]{8,64}$/.test(b.request)) throw new HttpError(400, 'request is invalid.')
   if (typeof b.before !== 'number' || !Number.isSafeInteger(b.before)) throw new HttpError(400, 'before is invalid.')
+  const buy = b.action === 'buy'
+  const qty = whole(b.qty, 'qty', MAX_QTY)
+  // The contract refuses it too, but by then a new bet would have been opened for nothing.
+  if (buy && qty > MAX_BET) throw new HttpError(...LIVE_ERRORS[109])
   return {
-    buy: b.action === 'buy',
+    buy,
     yes: b.yes,
-    qty: whole(b.qty, 'qty', MAX_QTY),
+    qty,
     seen: whole(b.seen, 'seen', 9_900n),
     request: b.request,
     // Counted from the press, not from now: a slow connection can deliver it a minute late.
@@ -76,29 +80,36 @@ const ON_ONE_MATCH = 25
 
 export const GET = handle(async (req) => {
   const { search, searchParams: q } = new URL(req.url)
+  // Every spelling of an address has its own shared answer, so a made-up one
+  // would cost a new look at every source. Only the pages' own spelling counts.
+  const only = (spelling: string) => { if (search !== spelling) throw new HttpError(400, `Use ${spelling || 'no words'} on its own.`) }
   if (q.has('settle')) {
-    // One spelling only, or every variation would get past the shared answer.
-    if (search !== '?settle') throw new HttpError(400, 'Use ?settle on its own.')
+    only('?settle')
     return json(await settle(), { headers: { 'cache-control': `public, max-age=0, s-maxage=${SETTLE_EVERY}` } })
   }
   const players = q.get('players')
   if (players !== null) {
-    // Pricing players costs credits, so again only one spelling is accepted.
-    if (search !== `?players=${players}`) throw new HttpError(400, 'Use ?players=ID on its own.')
+    only(`?players=${players}`)
     const { until, ...found } = await listPlayers(players)
     return json(found, cached(playersFor(found.pricesDown, until - Date.now())))
   }
   if (q.has('names')) {
-    if (search !== '?names') throw new HttpError(400, 'Use ?names on its own.')
+    only('?names')
     const names = await listNames()
     return json({ ...names, at: Date.now() }, cached(names.missing ? 60 : SQUAD_FOR / 1_000))
   }
-  if (q.has('record')) return json({ ...await readRecords(), at: Date.now() }, cached(60))
+  if (q.has('record')) {
+    only('?record')
+    return json({ ...await readRecords(), at: Date.now() }, cached(60))
+  }
   const history = q.get('history')
-  if (history !== null) return json({ entries: await latest(HISTORY, history || undefined), at: Date.now() }, history ? undefined : cached(15))
+  if (history !== null) {
+    only(history ? `?history=${history}` : '?history')
+    return json({ entries: await latest(HISTORY, history || undefined), at: Date.now() }, history ? undefined : cached(15))
+  }
   const on = q.get('trades')
   if (on !== null) {
-    if (search !== `?trades=${on}`) throw new HttpError(400, 'Use ?trades=ID on its own.')
+    only(`?trades=${on}`)
     readMatchId(on)
     return json({ entries: await latestOn(on, ON_ONE_MATCH), at: Date.now() }, cached(15))
   }
@@ -106,16 +117,19 @@ export const GET = handle(async (req) => {
   if (who) return json({ bets: await betsOf(who) })
   if (match && pick) return json(await livePrice(match, pick))
   if (match) {
+    // A page can be opened with anything behind /match/, so this is "no such match".
+    if (search !== `?match=${match}`) throw new HttpError(404, 'No such match.', 'not_found')
     const found = await listMatch(match)
     return json({ match: found, at: Date.now() }, cached(found.pricesDown ? 3 : 15))
   }
+  only('')
   const matches = await listMatches()
   return json({ matches, at: Date.now() }, cached(matches.some((m) => m.pricesDown) ? 3 : 30))
 })
 
 export const POST = handle(async (req) => {
   requireSameOrigin(req)
-  const body = (await readJson<Record<string, unknown>>(req)) ?? {}
+  const body = await readJson<Record<string, unknown>>(req)
   const wanted = readTrade(body)
   if (typeof body.who === 'string') {
     if (!StrKey.isValidEd25519PublicKey(body.who)) throw new HttpError(400, 'That is not a Stellar address.')

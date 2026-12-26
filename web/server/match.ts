@@ -124,6 +124,9 @@ const HOSTS = ['site.api.espn.com', 'site.web.api.espn.com']
 /** The one that answered last is asked first, so an outage costs one wait and not one for every question. */
 let first = 0
 
+/** ESPN answered, and there is no such thing. */
+class Unknown extends Error {}
+
 export async function espn(league: League, path: string): Promise<unknown> {
   const start = first
   for (let tries = 0; ; tries++) {
@@ -132,12 +135,13 @@ export async function espn(league: League, path: string): Promise<unknown> {
       const res = await fetch(`https://${HOSTS[at]}/apis/site/v2/sports/${LEAGUE_PATH[league]}/${path}`, {
         signal: AbortSignal.timeout(5_000),
       })
+      if (res.status === 404) throw new Unknown('espn 404')
       if (!res.ok) throw new Error(`espn ${res.status}`)
       const got = await res.json()
       first = at
       return got
     } catch (e) {
-      if (tries) throw e
+      if (tries || e instanceof Unknown) throw e
     }
   }
 }
@@ -148,6 +152,7 @@ export async function fetchMatch(league: League, eventId: string): Promise<Match
     if (!match) throw new Error('espn: unexpected answer')
     return match
   } catch (e) {
+    if (e instanceof Unknown) throw new HttpError(404, 'No such match.', 'not_found')
     console.error('score source failed', league, eventId, e)
     throw new HttpError(503, "We can't check the match right now. Try again in a moment.", 'no_score')
   }

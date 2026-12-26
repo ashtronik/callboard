@@ -56,6 +56,8 @@ export const priceOf = ({ bet, slug }: BetRef, match: Match, within?: number): P
 /** Closed for good: over, called off, or a bet that is not offered during play. */
 const started = () => new HttpError(409, 'This match has started, so this bet is closed.', 'started')
 
+const matchChanged = () => new HttpError(409, 'The match just changed. Check the new price and try again.', 'match_changed')
+
 /** Nobody can buy or sell a bet that is over, is near the end of a game, or is not offered once play starts. */
 export function mustBeOpen(bet: Bet, match: Match): void {
   if (match.state === 'post' || (bet.kind === 'player' && inPlay(match))) throw started()
@@ -81,7 +83,15 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 export async function look(ref: BetRef, ownWallet: boolean): Promise<{ match: Match; price: BetPrice }> {
   const match = await fetchMatch(ref.league, ref.eventId)
   mustBeOpen(ref.bet, match)
-  if (!inPlay(match)) return { match, price: await priceOf(ref, match) }
+  if (!inPlay(match)) {
+    const price = await priceOf(ref, match)
+    // Reading a price takes seconds, and the match can start in them.
+    if (inPlay(match)) {
+      mustBeOpen(ref.bet, match)
+      throw matchChanged()
+    }
+    return { match, price }
+  }
   if (ref.bet.kind === 'player') throw started()
   // A price handed to an outside wallet could be held while watching the match.
   if (!ownWallet) throw new HttpError(409, 'During a match, bets are placed from your Callboard account. Sign in to continue.', 'account_only')
@@ -89,7 +99,7 @@ export async function look(ref: BetRef, ownWallet: boolean): Promise<{ match: Ma
   const price = await fetchPriceAfter(ref.slug, yesOutcome(ref.bet, match), Date.now())
   const later = await fetchMatch(ref.league, ref.eventId)
   if (later.closing) mustBeOpen(ref.bet, later)
-  if (changed(ref.bet, match, later)) throw new HttpError(409, 'The match just changed. Check the new price and try again.', 'match_changed')
+  if (changed(ref.bet, match, later)) throw matchChanged()
   return { match, price }
 }
 
@@ -132,6 +142,7 @@ export async function quoteFor(who: string, t: TradeRequest, ownWallet = false):
   const { match, price } = await look(ref, ownWallet)
   if (Date.now() > t.before) throw new HttpError(503, 'That took too long, so nothing was placed. Try again.', 'slow')
   const now = Math.floor(Date.now() / 1000)
+  const until = now + (ownWallet ? LIFE.app : LIFE.wallet)
   const quote: Quote = {
     contract: chain.live,
     who,
@@ -141,7 +152,8 @@ export async function quoteFor(who: string, t: TradeRequest, ownWallet = false):
     qty: t.qty,
     price: decide(t, bet, match, price, now),
     round: bet.round,
-    until: BigInt(now + (ownWallet ? LIFE.app : LIFE.wallet)),
+    // A price from before the match is worth nothing once it starts.
+    until: BigInt(inPlay(match, now) ? until : Math.min(until, match.kickoff - 1)),
     nonce: nonceFor(who, t.request),
   }
   return { quote, sig: signQuote(Keypair.fromSecret(env.livePriceSecret), quote) }

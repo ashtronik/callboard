@@ -2,10 +2,8 @@
 // case can be tested: the amount, the price, and why a bet can't be placed.
 import { isPlayerBet, moneyFor, phaseOf, sharesFor, type Bet, type BetState, type Match } from './bets'
 import { tusdDown, UNIT } from './format'
-import { OPEN_IN_PLAY, worstPrice } from './liveRules'
+import { MAX_BET, OPEN_IN_PLAY, worstPrice } from './liveRules'
 
-/** The contract refuses more than this in one bet. */
-export const MOST = 100n * UNIT
 /** One hundredth, the smallest amount the page can show. */
 const LEAST = UNIT / 100n
 
@@ -27,7 +25,7 @@ export function readAmount(text: string, buy: boolean, have: bigint | null): Amo
   const [whole, part = ''] = typed.split('.')
   const units = BigInt(whole || '0') * UNIT + BigInt(part.padEnd(7, '0').slice(0, 7))
   if (units < LEAST) return { ok: false, why: `The least you can ${buy ? 'bet is 0.01 tUSD' : 'sell is 0.01 shares'}.` }
-  if (buy && units > MOST) return { ok: false, why: 'The most you can bet at once is 100 tUSD.' }
+  if (buy && units > MAX_BET) return { ok: false, why: 'The most you can bet at once is 100 tUSD.' }
   if (have !== null && units > have) return { ok: false, short: true, why: buy ? `You have ${tusdDown(have)} tUSD.` : `You have ${tusdDown(have)} shares to sell.` }
   return { ok: true, units }
 }

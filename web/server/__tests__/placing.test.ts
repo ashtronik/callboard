@@ -47,6 +47,13 @@ it('sells by number only, and never opens a bet for it', async () => {
   expect(m.openBet).not.toHaveBeenCalled()
 })
 
+it('refuses more than 100 tUSD at once before it opens a bet, but not a big sale', async () => {
+  expect(await post({ ...buy, qty: '1000000001' })).toMatchObject({ status: 400, body: { code: 'too_big' } })
+  expect(m.openBet).not.toHaveBeenCalled()
+  expect((await post({ ...buy, qty: '1000000000' })).status).toBe(200)
+  expect((await post({ ...sell, qty: '1000000001' })).status).toBe(200)
+})
+
 it('never signs later than 50 seconds from now, whatever the page asks', async () => {
   await post({ ...buy, before: NOW + 3_600_000 })
   expect(m.trade.mock.calls[0][1].before).toBe(NOW + 50_000)

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { accountOnly, dealOf, moved, MOST, priceShort, priceText, readAmount, sideNames, waitingText, whyNot } from '../betCard'
+import { accountOnly, dealOf, moved, priceShort, priceText, readAmount, sideNames, waitingText, whyNot } from '../betCard'
+import { MAX_BET } from '../liveRules'
 import { moneyFor, sharesFor, type BetState } from '../bets'
 import { tusdDown, UNIT } from '../format'
 import { bet, matches } from './real'
@@ -45,7 +46,7 @@ describe('what somebody gets', () => {
   })
   it('never promises less than nothing or more than shown', () => {
     for (let p = 100n; p <= 9900n; p += 100n) for (const buy of [true, false]) for (const live of [true, false]) {
-      const d = dealOf(MOST, buy, p, live)
+      const d = dealOf(MAX_BET, buy, p, live)
       expect(d.least > 0n && d.least <= d.get).toBe(true)
     }
   })

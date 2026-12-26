@@ -6,6 +6,9 @@
  */
 export const OPEN_IN_PLAY = { EPL: false, NBA: true }
 
+/** The most money in one bet: 100 tUSD, with 7 decimals. The contract has the same limit. */
+export const MAX_BET = 1_000_000_000n
+
 /** Before kick-off a price may move this much against somebody: 1¢ a share. */
 const MOST_BEFORE = 100n
 /** During play prices move all the time, so a little more: 3¢ a share. */
