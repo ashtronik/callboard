@@ -37,11 +37,11 @@ function AccountChip() {
   const who = tradingWith === 'app' ? (first.length <= 16 ? first : 'Account') : tradingWith === 'external' ? shortAddr(address) : 'Guest'
   return (
     <Link to="/account" title={address}
-      className="flex h-9 items-center gap-2.5 whitespace-nowrap rounded-lg border border-border bg-surface px-2.5 text-[13px] transition-colors hover:border-border-hover">
+      className="flex h-9 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg border border-border bg-surface px-2.5 text-[13px] transition-colors hover:border-border-hover">
       <span><span className="num font-semibold">{balance === null ? '–' : tusdDown(balance)}</span> <span className="text-text-2">tUSD</span></span>
       <span className="hidden h-4 w-px bg-border lg:block" />
       {me?.user.picture && tradingWith === 'app'
-        ? <img src={me.user.picture} alt="" className="h-6 w-6 rounded-full" referrerPolicy="no-referrer" />
+        ? <img src={me.user.picture} alt="" className="h-6 w-6 shrink-0 rounded-full" referrerPolicy="no-referrer" />
         : <span className="hidden text-text-2 lg:inline">{who}</span>}
     </Link>
   )
@@ -52,9 +52,9 @@ function Search() {
   const [params] = useSearchParams()
   const [q, setQ] = useState(params.get('q') ?? '')
   return (
-    <form role="search" className="hidden xl:block" onSubmit={(e) => { e.preventDefault(); nav(q.trim() ? `/?q=${encodeURIComponent(q.trim())}` : '/') }}>
+    <form role="search" className="hidden min-w-0 xl:block" onSubmit={(e) => { e.preventDefault(); nav(q.trim() ? `/?q=${encodeURIComponent(q.trim())}` : '/') }}>
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search markets" aria-label="Search markets"
-        className={clsx(inputBase, 'h-9 w-36 py-0 text-[13px]')} />
+        className={clsx(inputBase, 'h-9 py-0 text-[13px]')} />
     </form>
   )
 }
@@ -74,9 +74,10 @@ export function Header() {
             </NavLink>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-3">
+        {/* When the row is full the search box gives way, never the balance. */}
+        <div className="ml-auto flex min-w-0 items-center gap-3">
           <Search />
-          <button type="button" onClick={() => assistant()} aria-label="Open the assistant" className="hidden h-9 cursor-pointer items-center gap-2 rounded-lg bg-brand-strong px-3.5 text-[13px] font-semibold text-white transition-colors hover:bg-brand-hover lg:inline-flex"><IconChat size={16} />Assistant</button>
+          <button type="button" onClick={() => assistant()} aria-label="Open the assistant" className="hidden h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg bg-brand-strong px-3.5 text-[13px] font-semibold text-white transition-colors hover:bg-brand-hover lg:inline-flex"><IconChat size={16} />Assistant</button>
           <AccountChip />
         </div>
       </Container>

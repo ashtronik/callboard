@@ -1,5 +1,6 @@
 // What a person is told must be what happened, also when answers get lost.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../account'
 import { config } from '../config'
 
 const stellar = vi.hoisted(() => ({ used: vi.fn(), buy: vi.fn(), sell: vi.fn(), options: null as null | { signTransaction: (xdr: string) => Promise<unknown> } }))
@@ -198,6 +199,8 @@ describe('from an outside wallet', () => {
       sign.mockRejectedValueOnce(new Error(why))
       expect((await run(() => placeBet(own, order()))).code).toBe(code)
     }
+    sign.mockRejectedValueOnce(new ApiError('Your wallet is not on Testnet.', 409, 'wrong_network'))
+    expect((await run(() => placeBet(own, order()))).code).toBe('wrong_network')
     stellar.buy.mockRejectedValue(new Error(`Account not found: ${WHO}`))
     expect((await run(() => placeBet(own, order()))).code).toBe('no_account')
     expect(stellar.used).not.toHaveBeenCalled()
