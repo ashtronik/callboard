@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LiveBet } from '../../src/contracts/live'
 import { OPEN_IN_PLAY } from '../../src/lib/liveRules'
 import { readMatch } from '../match'
@@ -178,6 +178,8 @@ describe('opening a bet for its first buyer', () => {
   const buyer = { who: 'G...', amount: 5n }
   beforeEach(() => {
     vi.clearAllMocks()
+    // The day before the match, whenever these tests run.
+    vi.useFakeTimers({ toFake: ['Date'], now: (villa.kickoff - 24 * 3_600) * 1_000 })
     chain.fetchMatch.mockResolvedValue(villa)
     chain.fetchOffers.mockResolvedValue(offers)
     chain.fetchPrice.mockResolvedValue({})
@@ -185,6 +187,7 @@ describe('opening a bet for its first buyer', () => {
     chain.open.mockResolvedValue({ result: 9n })
     chain.balance.mockResolvedValue(5n)
   })
+  afterEach(() => { vi.useRealTimers() })
   it('opens it once, with our wording and the market it came from', async () => {
     expect(await openBet('EPL', '401878737', 'goals-2.5', buyer)).toEqual({ id: 9n, hash: 'abc' })
     expect(chain.open).toHaveBeenCalledWith({ question: 'Aston Villa v Leeds: over 2.5 goals', key: KEY, hold: 600n, refund_after: BigInt(villa.kickoff + 48 * 3600) })
