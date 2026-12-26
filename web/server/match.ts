@@ -119,14 +119,23 @@ export function readMatch(league: League, e: Event): Match | null {
   }
 }
 
+/** ESPN gives the same data at two addresses. One can be out of reach while the other works (seen Dec 26, 2026). */
+const HOSTS = ['site.api.espn.com', 'site.web.api.espn.com']
+/** The one that answered last is asked first, so an outage costs one wait and not one for every question. */
+let first = 0
+
 export async function espn(league: League, path: string): Promise<unknown> {
+  const start = first
   for (let tries = 0; ; tries++) {
+    const at = (start + tries) % HOSTS.length
     try {
-      const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${LEAGUE_PATH[league]}/${path}`, {
+      const res = await fetch(`https://${HOSTS[at]}/apis/site/v2/sports/${LEAGUE_PATH[league]}/${path}`, {
         signal: AbortSignal.timeout(5_000),
       })
       if (!res.ok) throw new Error(`espn ${res.status}`)
-      return await res.json()
+      const got = await res.json()
+      first = at
+      return got
     } catch (e) {
       if (tries) throw e
     }

@@ -1,7 +1,9 @@
 // Everything somebody holds, from both contracts, as one list and one total.
+import { sideNames } from './betCard'
 import type { HeldRow } from './held'
 import { linesOf, type HeldLine } from './heldWords'
-import { outcomeOf } from './chain'
+import { outcomeOf, priceYesBps } from './chain'
+import { displayQuestion } from './groups'
 import { valueOf, type PositionRow } from './recent'
 
 export interface HeldBet { row: HeldRow; line: HeldLine }
@@ -42,4 +44,44 @@ export function portfolioOf(rows: HeldRow[], positions: PositionRow[], now: numb
     changes.push(line.now ? value - line.now.cost : value + row.held.holding.received - row.held.holding.spent)
   }
   return { running, over, markets, lost, worth, uncounted, change: changes.length ? changes.reduce((a, b) => a + b, 0n) : null }
+}
+
+/** One bet, ready for a small card. */
+export interface Biggest {
+  title: string; to: string | null
+  /** What is held: "Yes", "76ers". Null once a result is called. */
+  side: string | null; yes: boolean
+  shares: bigint | null
+  /** What one share is worth, in hundredths of a cent. */
+  price: bigint | null
+  worth: bigint; change: bigint | null
+  /** What can be done with it now, or why nothing can. */
+  can: { text: 'Sell' | 'Redeem'; to: string } | null
+  why: string
+}
+
+/** The bet worth the most. Null when nothing held has a value to compare. */
+export function biggestOf(p: Portfolio, now: number): Biggest | null {
+  const bets = p.running.flatMap(({ row, line }): Biggest[] => {
+    const { held, match, state } = row, n = line.now
+    const worth = n ? (row.why === 'off' ? n.cost : n.worth) : row.worth
+    if (worth === null) return []
+    const page = held.match && `/match/${held.match}?bet=${held.pick}`
+    return [{
+      title: line.title.replace(/^No: /, ''), to: page, yes: line.yes, worth, change: line.change,
+      side: !n ? null : match && held.pick ? sideNames(match, { pick: held.pick })[line.yes ? 0 : 1] : line.yes ? 'Yes' : 'No',
+      shares: n?.shares ?? null, price: n?.price ?? null,
+      can: line.sell && page ? { text: 'Sell', to: `${page}&sell=${line.yes ? 'yes' : 'no'}` } : null,
+      why: state === 'called' ? line.main : state === 'waiting' ? 'Awaiting result' : 'Can’t be sold right now',
+    }]
+  })
+  const markets = p.markets.map((r): Biggest => {
+    const { m } = r, yes = biggerSide(r), to = `/m/${m.id}`, done = !!outcomeOf(m), bps = BigInt(priceYesBps(m))
+    const open = !done && m.status.tag === 'Open' && Number(m.close_time) * 1000 > now
+    return {
+      title: displayQuestion(m), to, yes, side: yes ? 'Yes' : 'No', shares: yes ? r.yes : r.no, price: done ? null : yes ? bps : 10_000n - bps,
+      worth: valueOf(r), change: changeOf(r), can: done ? { text: 'Redeem', to } : open ? { text: 'Sell', to: `${to}?sell=${yes ? 'yes' : 'no'}` } : null, why: 'Awaiting result',
+    }
+  })
+  return [...bets, ...markets].sort((a, b) => (a.worth === b.worth ? 0 : a.worth > b.worth ? -1 : 1))[0] ?? null
 }

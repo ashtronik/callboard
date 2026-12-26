@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes, useLocation, useNavigationType } from 're
 import { AppProvider } from './state'
 import { Header } from './components/Header'
 import { SignInDialog } from './components/SignIn'
+import { Missing } from './components/Missing'
 import { Container } from './components/ui'
 import { LogoMark } from './components/Logo'
 import { Home } from './pages/Home'
@@ -43,7 +44,7 @@ export default function App() {
               <Route path="/portfolio" element={<Portfolio />} />
               <Route path="/leaderboard" element={<Leaderboard />} />
               <Route path="/account" element={<Account />} />
-              <Route path="*" element={<Container className="py-16"><p className="text-text-2">This page doesn’t exist.</p></Container>} />
+              <Route path="*" element={<Container className="py-10"><Missing title="This page does not exist" text="The address may have a typing mistake in it, or the page has moved." /></Container>} />
             </Routes>
           </Suspense>
         </main>

@@ -30,10 +30,13 @@ export const readRecord = (r: Sent<TrackRecord>): TrackRecord => ({
   ...r, spent: BigInt(r.spent), received: BigInt(r.received),
   last: r.last.map((b) => ({ ...b, id: BigInt(b.id), spent: BigInt(b.spent), received: BigInt(b.received) })),
 })
-export async function loadRecords(): Promise<TrackRecord[]> {
+/** `bet`: all the money bet on matches and players so far. */
+export interface Records { people: TrackRecord[]; bet: bigint }
+export async function loadRecords(): Promise<Records> {
   const res = await fetch('/api/live?record', { signal: AbortSignal.timeout(30_000) })
   if (!res.ok) throw new ApiError('The record could not be read.', res.status)
-  return ((await res.json()) as { people: Sent<TrackRecord>[] }).people.map(readRecord)
+  const sent = (await res.json()) as Sent<Records>
+  return { people: sent.people.map(readRecord), bet: BigInt(sent.bet) }
 }
 
 const bigger = (a: bigint, b: bigint) => (a === b ? 0 : a > b ? -1 : 1)

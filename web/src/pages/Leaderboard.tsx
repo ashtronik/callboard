@@ -1,5 +1,5 @@
 // Who is right most often, and whose markets earned the most.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import gsap from 'gsap'
 import clsx from 'clsx'
 import { Link } from 'react-router-dom'
@@ -9,33 +9,18 @@ import { RecordDialog } from '../components/RecordDialog'
 import { Avatar, METAL, Trophy } from '../components/icons'
 import { Container } from '../components/ui'
 import { shortAddr, tusd, tusdSigned as signed } from '../lib/format'
-import { loadRecords, profitOf, rank, share, TO_RANK, type TrackRecord } from '../lib/record'
+import { profitOf, rank, share, TO_RANK, type TrackRecord } from '../lib/record'
+import { useRecords } from '../lib/useRecords'
 import { useApp } from '../state'
 
 gsap.registerPlugin(useGSAP)
 
-const EVERY = 60_000
 /** Rows shown before "Show all". */
 const FIRST = 20
 
-/** Null until read. Keeps the last answer when a new one can't be read. */
-function useRecords() {
-  const [people, setPeople] = useState<TrackRecord[] | null>(null)
-  const [down, setDown] = useState(false)
-  useEffect(() => {
-    let alive = true
-    const read = () => loadRecords().then((p) => { if (alive) { setPeople(p); setDown(false) } }, () => { if (alive) setDown(true) })
-    read()
-    const t = setInterval(() => { if (!document.hidden) read() }, EVERY)
-    window.addEventListener('online', read)
-    return () => { alive = false; clearInterval(t); window.removeEventListener('online', read) }
-  }, [])
-  return { people, down }
-}
-
 export function Leaderboard() {
   const { markets, marketsError, address } = useApp()
-  const { people, down } = useRecords()
+  const { records, down } = useRecords(), people = records?.people
   const [open, setOpen] = useState<string | null>(null)
   const [tab, setTab] = useState<'callers' | 'creators'>('callers')
 

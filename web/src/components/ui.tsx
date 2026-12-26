@@ -20,7 +20,7 @@ export function SectionHeader({ title, action, sub }: { title: string; action?: 
   return (
     <div className="mb-4">
       <div className="flex items-center justify-between gap-4">
-        <h2 className="text-[20px] font-semibold tracking-[-0.01em] md:text-[22px]">{title}</h2>
+        <h2 className="min-w-0 break-words text-[20px] font-semibold tracking-[-0.01em] md:text-[22px]">{title}</h2>
         {action}
       </div>
       {sub && <p className="mt-1 text-[13px] text-text-2">{sub}</p>}
@@ -71,7 +71,7 @@ export const chipCount = (active: boolean) => clsx('num text-[12px]', active ? '
 
 export const buttonPrimary = 'inline-flex cursor-pointer items-center justify-center rounded-lg bg-brand-strong hover:bg-brand-hover px-4 py-2.5 text-[14px] font-semibold text-white transition-[filter,transform] hover:brightness-95 active:scale-[.98] disabled:opacity-50'
 export const buttonSecondary = 'inline-flex items-center justify-center rounded-lg border border-border bg-surface px-4 py-2.5 text-[14px] font-medium text-text transition-colors hover:border-border-hover hover:bg-elevated active:scale-[.98] disabled:opacity-50'
-export const buttonSmall = 'inline-flex items-center justify-center rounded-md border border-border bg-surface px-3 py-1.5 text-[13px] font-medium text-text transition-colors hover:border-border-hover hover:bg-elevated disabled:opacity-50'
+export const buttonSmall = 'inline-flex min-h-9 cursor-pointer items-center justify-center rounded-md border border-border bg-surface px-3 py-1.5 text-[13px] font-medium text-text transition-colors hover:border-border-hover hover:bg-elevated disabled:opacity-50'
 export const inputBase = 'w-full rounded-lg border border-border bg-surface px-3 py-2 text-[14px] text-text placeholder:text-muted focus:border-brand focus:outline-none'
 
 export type Tone = 'yes' | 'no' | 'neutral'

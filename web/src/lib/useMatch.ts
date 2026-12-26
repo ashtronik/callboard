@@ -6,7 +6,7 @@ import { loadMatch, loadMatches, loadPlayers, loadPrice, MAX_AGE, ownPriced, wit
 import { loadFound, loadHeld, rowsFrom, type Found, type Held, type HeldRow } from './held'
 
 const EVERY = 15_000
-/** A shared answer can be old while the server makes a new one, so it is asked for again this soon, then at the normal pace. */
+/** A shared answer can be old while the server makes a new one, and a failure is often a short one. Both are asked for again this soon, then at the normal pace. */
 const SOON = [2_000, 4_000, 8_000]
 /** The price of a bet somebody is looking at during play is asked for this often. */
 const PRICE_EVERY = 10_000
@@ -52,6 +52,11 @@ function useAnswer<T>(load: () => Promise<Answer<T>>, seed?: Answer<T>): { read:
   const reload = useCallback(async function ask() {
     if (asking.current) return
     asking.current = true
+    const again = () => {
+      if (tries.current >= SOON.length) return
+      clearTimeout(soon.current)
+      soon.current = window.setTimeout(ask, SOON[tries.current++])
+    }
     try {
       const got = await load()
       if (!alive.current) return
@@ -59,12 +64,12 @@ function useAnswer<T>(load: () => Promise<Answer<T>>, seed?: Answer<T>): { read:
       setRead((old) => (old && old.at > got.at ? old : got))
       setProblem(null)
       if (Date.now() + got.ahead - got.at <= MAX_AGE) tries.current = 0
-      else if (tries.current < SOON.length) {
-        clearTimeout(soon.current)
-        soon.current = window.setTimeout(ask, SOON[tries.current++])
-      }
+      else again()
     } catch (e) {
-      if (alive.current) setProblem(e instanceof ApiError && e.status === 404 ? 'missing' : 'down')
+      if (!alive.current) return
+      const missing = e instanceof ApiError && e.status === 404
+      setProblem(missing ? 'missing' : 'down')
+      if (!missing) again()
     } finally {
       asking.current = false
     }

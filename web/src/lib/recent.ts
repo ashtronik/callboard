@@ -26,6 +26,7 @@ function trades(since: number) {
 }
 
 /** All trades the network still has, oldest first; null while loading. */
+const NONE: TradeEvent[] = []
 export function useRecentTrades(markets: Market[] | null): TradeEvent[] | null {
   const since = useMemo(() => (markets?.length ? Math.min(...markets.map((m) => Number(m.created_at))) : undefined), [markets])
   const [data, setData] = useState<TradeEvent[] | null>(null)
@@ -38,15 +39,13 @@ export function useRecentTrades(markets: Market[] | null): TradeEvent[] | null {
     window.addEventListener(CHANGED, load)
     return () => { alive = false; clearInterval(t); window.removeEventListener(CHANGED, load) }
   }, [since])
-  return data
+  return markets?.length === 0 ? NONE : data
 }
 
 export interface PositionRow {
   m: Market; yes: bigint; no: bigint
   /** What the shares still held cost. Null when part of the buying is older than the trades Stellar keeps. */
   cost: bigint | null
-  /** Money in and out during the last week. */
-  paid: bigint; received: bigint
 }
 
 /** What a position is worth now: payout if resolved, otherwise shares × current price. */
@@ -73,9 +72,8 @@ export function costAfter(trades: Pick<TradeEvent, 'buy' | 'yes' | 'amount' | 's
 
 /** One market somebody has shares in. `mine`: their trades on it that are still kept. */
 export function positionOf(m: Market, has: { yes: bigint; no: bigint }, mine: TradeEvent[]): PositionRow {
-  const sum = (buy: boolean) => mine.filter((t) => t.buy === buy).reduce((n, t) => n + t.amount, 0n)
   const known = costAfter(mine)
-  return { m, yes: has.yes, no: has.no, cost: known.yes === has.yes && known.no === has.no ? known.cost : null, paid: sum(true), received: sum(false) }
+  return { m, yes: has.yes, no: has.no, cost: known.yes === has.yes && known.no === has.no ? known.cost : null }
 }
 
 /** Every market this wallet has shares in. `rows` is null until read; `down` when it could not be. */

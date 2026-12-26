@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { rowOf, type Held } from '../held'
-import { portfolioOf } from '../portfolio'
+import { biggestOf, portfolioOf } from '../portfolio'
 import { costAfter, positionOf, type PositionRow } from '../recent'
 import type { TradeEvent } from '../chain'
 import { markets, matches, NOW } from './real'
@@ -15,7 +15,7 @@ const row = (holding: Partial<Held['holding']>, over: Partial<Held> = {}, m: typ
 const unread = (holding: Partial<Held['holding']>) => rowOf(row(holding).held, undefined, 0, NOW)
 const market = markets.find((m) => m.id === 236n)!
 const decided = (tag: 'Yes' | 'No' | 'Invalid') => ({ ...market, resolution: { tag: 'Final', values: [{ tag }] } }) as unknown as typeof market
-const has = (over: Partial<PositionRow>): PositionRow => ({ m: market, yes: 0n, no: 0n, cost: 0n, paid: 0n, received: 0n, ...over })
+const has = (over: Partial<PositionRow>): PositionRow => ({ m: market, yes: 0n, no: 0n, cost: 0n, ...over })
 const trade = (buy: boolean, yes: boolean, amount: bigint, shares: bigint) => ({ buy, yes, amount, shares }) as TradeEvent
 
 it('takes the cost of sold shares out with them, each side on its own', () => {
@@ -24,7 +24,7 @@ it('takes the cost of sold shares out with them, each side on its own', () => {
 })
 it('knows a cost only when the trades still kept explain every share', () => {
   const bought = trade(true, true, 40n, 100n)
-  expect(positionOf(market, { yes: 100n, no: 0n }, [bought])).toMatchObject({ cost: 40n, paid: 40n })
+  expect(positionOf(market, { yes: 100n, no: 0n }, [bought])).toMatchObject({ cost: 40n })
   expect(positionOf(market, { yes: 150n, no: 0n }, [bought])).toMatchObject({ yes: 150n, cost: null })
   expect(positionOf(market, { yes: 100n, no: 0n }, [])).toMatchObject({ cost: null })
 })
@@ -53,4 +53,11 @@ it('has no change to show without a bet', () => {
 })
 it('counts the money of a match that was called off', () => {
   expect(portfolioOf([row(ten, {}, { ...villa, state: 'post', finished: false })], [], NOW)).toMatchObject({ worth: 4n * U, change: 0n, uncounted: 0 })
+})
+it('picks the bet worth the most, from either contract', () => {
+  const small = has({ yes: U, cost: U / 4n }), big = has({ no: 40n * U, cost: 25n * U })
+  const pick = (rows: Parameters<typeof portfolioOf>[0], markets: PositionRow[]) => biggestOf(portfolioOf(rows, markets, NOW), NOW)
+  expect(pick([row(ten)], [small])).toMatchObject({ to: `/match/${villa.id}?bet=home`, worth: 38_220_000n, side: 'Yes', can: { text: 'Sell' } })
+  expect(pick([row(ten)], [small, big])).toMatchObject({ to: `/m/${market.id}`, worth: 20n * U, change: -5n * U, side: 'No' })
+  expect(pick([unread(ten)], [])).toBeNull()
 })

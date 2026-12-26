@@ -18,6 +18,8 @@ async function read(query: string): Promise<Did[]> {
   if (!res.ok) throw new ApiError('Activity could not be read.', res.status)
   return ((await res.json()) as { entries: Sent<Did>[] }).entries.map(readDid)
 }
+/** The latest things anybody did. */
+export const loadLatest = () => read('history')
 export const loadActivity = (match: string) => read(`trades=${match}`)
 
 /** Everything these wallets did in the last week, newest first. Fails if one of them can't be read, so nothing is missing without a word. */

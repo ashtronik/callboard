@@ -55,6 +55,16 @@ export function dateTime(sec: bigint | number): string {
   })
 }
 
+/**
+ * Where a market's result can be checked, as typed by whoever opened it. Only
+ * a web address becomes a link; "premierleague.com/fixtures" is one too.
+ */
+export function sourceLink(source: string): string | null {
+  const s = source.trim()
+  const full = /^https?:\/\//i.test(s) ? s : /^[a-z\d-]+(\.[a-z\d-]+)+([/?#]\S*)?$/i.test(s) ? `https://${s}` : ''
+  return full && URL.canParse(full) ? full : null
+}
+
 /** Rules text without the opening-estimate snapshot the keeper appends on chain. */
 export function humanRules(rules: string): string {
   const i = rules.indexOf('\n\n[callboard-estimate]')

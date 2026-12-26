@@ -78,7 +78,7 @@ it('names the other team for No on a basketball winner', () => {
 
 it('lists only bets with money still in them, each with the right sell form', () => {
   const market = markets.find((m) => m.id === 236n)!
-  const position = (over: Partial<PositionRow>): PositionRow => ({ m: market, yes: 0n, no: 0n, cost: null, paid: 0n, received: 0n, ...over })
+  const position = (over: Partial<PositionRow>): PositionRow => ({ m: market, yes: 0n, no: 0n, cost: null, ...over })
   const owned = ownedOf([row(held(ten)), row(held({ no: U })), row(held(ten), null), row(held({ spent: U })), row(held({ ...ten, paid: true }, { status: 'No' }))],
     [position({ no: 10n * U }), position({}), position({ m: { ...market, close_time: 1n }, yes: U })], NOW)
   expect(owned.map((o) => [o.title, o.sell])).toEqual([
