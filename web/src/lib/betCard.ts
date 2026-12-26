@@ -44,8 +44,12 @@ export function dealOf(units: bigint, buy: boolean, price: bigint, live: boolean
   return { get, least: least < get ? least : get }
 }
 
+/** "Decided: Yes", or the team when one bet covers both. */
+export const decidedText = (m: Match | null, pick: string | null, result: 'Yes' | 'No') =>
+  m?.league === 'NBA' && pick === 'home' ? `${result === 'Yes' ? m.home.short : m.away.short} won` : `Decided: ${result}`
+
 /** Why a bet can't be bought or sold right now. Null means it can. */
-export function whyNot(state: BetState, m: Match): string | null {
+export function whyNot(state: BetState, m: Match, pick: string | null = null): string | null {
   switch (state) {
     case 'open': return null
     case 'updating': return 'Prices are updating. This takes a few seconds.'
@@ -57,7 +61,7 @@ export function whyNot(state: BetState, m: Match): string | null {
     case 'waiting': return `The ${m.league === 'NBA' ? 'game' : 'match'} is over. The result is being checked and is paid by itself.`
     case 'off': return `This ${m.league === 'NBA' ? 'game' : 'match'} was called off. The money goes back by itself.`
     case 'Void': return 'Called off. The money goes back by itself.'
-    default: return `Decided: ${state}.`
+    default: return `${decidedText(m, pick, state)}.`
   }
 }
 

@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Link, NavLink, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import clsx from 'clsx'
 import { useApp } from '../state'
-import { shortAddr, tusd } from '../lib/format'
+import { shortAddr, tusdDown } from '../lib/format'
 import { Logo } from './Logo'
 import { Container, buttonPrimary, inputBase } from './ui'
 import { IconBall, IconMarkets, IconPlus, IconTrophy, IconWallet } from './icons'
@@ -35,7 +35,7 @@ function AccountChip() {
   return (
     <Link to="/account" title={address}
       className="flex h-9 items-center gap-2.5 whitespace-nowrap rounded-lg border border-border bg-surface px-2.5 text-[13px] transition-colors hover:border-border-hover">
-      <span><span className="num font-semibold">{balance === null ? '–' : tusd(balance)}</span> <span className="text-text-2">tUSD</span></span>
+      <span><span className="num font-semibold">{balance === null ? '–' : tusdDown(balance)}</span> <span className="text-text-2">tUSD</span></span>
       <span className="hidden h-4 w-px bg-border lg:block" />
       {me?.user.picture && tradingWith === 'app'
         ? <img src={me.user.picture} alt="" className="h-6 w-6 rounded-full" referrerPolicy="no-referrer" />
@@ -57,14 +57,16 @@ function Search() {
 }
 
 export function Header() {
+  // A match belongs to Sports.
+  const inSports = useLocation().pathname.startsWith('/match/')
   return (
     <header className="sticky top-0 z-40 border-b border-border/80 bg-surface">
       <Container className="flex h-14 items-center gap-3 lg:gap-6">
         <Link to="/" aria-label="Callboard home"><Logo /></Link>
         <nav className="hidden items-center gap-0.5 md:flex lg:gap-1" aria-label="Main">
           {nav.map(({ to, label, Icon }) => (
-            <NavLink key={to} to={to} end={to === '/'} className={navItem}>
-              {({ isActive }) => <><Icon size={16} className={clsx('hidden xl:block', isActive ? 'text-brand' : 'text-muted group-hover:text-text-2')} />{label}</>}
+            <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => navItem({ isActive: isActive || (inSports && to === '/sports') })}>
+              {({ isActive }) => <><Icon size={16} className={clsx('hidden xl:block', isActive || (inSports && to === '/sports') ? 'text-brand' : 'text-muted group-hover:text-text-2')} />{label}</>}
             </NavLink>
           ))}
         </nav>
@@ -76,8 +78,8 @@ export function Header() {
       <nav className="grid grid-cols-[1fr_1fr_1fr_1fr_1.32fr] gap-0.5 px-2 pb-2 md:hidden" aria-label="Main mobile">
         {nav.map(({ to, label, Icon }) => (
           <NavLink key={to} to={to} end={to === '/'}
-            className={({ isActive }) => clsx('flex flex-col items-center justify-center gap-0.5 rounded-lg py-1.5 text-[12px] font-medium transition-colors', isActive ? 'bg-brand-soft text-brand ring-1 ring-inset ring-border-hover' : 'text-text-2')}>
-            {({ isActive }) => <><Icon size={18} className={isActive ? 'text-brand' : 'text-muted'} />{label}</>}
+            className={({ isActive }) => clsx('flex flex-col items-center justify-center gap-0.5 rounded-lg py-1.5 text-[12px] font-medium transition-colors', isActive || (inSports && to === '/sports') ? 'bg-brand-soft text-brand ring-1 ring-inset ring-border-hover' : 'text-text-2')}>
+            {({ isActive }) => <><Icon size={18} className={isActive || (inSports && to === '/sports') ? 'text-brand' : 'text-muted'} />{label}</>}
           </NavLink>
         ))}
       </nav>

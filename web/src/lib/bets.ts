@@ -91,6 +91,9 @@ async function get<S extends { at: number }, T>(query: string, read: (sent: S) =
 
 export const loadMatches = () => get('', (a: { matches: Sent<Match>[]; at: number }) => a.matches.map(readMatch))
 export const loadMatch = (id: string) => get(`?match=${id}`, (a: { match: Sent<Match>; at: number }) => readMatch(a.match))
+/** The price of one bet, read from its own market. `at` is when that market gave it. */
+export const loadPrice = (id: string, pick: string) =>
+  get(`?match=${id}&pick=${pick}`, (a: { yes: Sent<SidePrice>; no: Sent<SidePrice>; at: number }) => ({ yes: readSide(a.yes), no: readSide(a.no) }))
 export const loadPlayers = (id: string) =>
   get(`?players=${id}`, (a: { bets: Sent<Bet>[]; pricesDown: boolean; at: number }): PlayerBets => ({ bets: a.bets.map(readBet), pricesDown: a.pricesDown }))
 
@@ -119,12 +122,28 @@ export function withPlayers(m: Match, players: PlayerBets | null): Match {
 
 // ---------- what can be done now ----------
 
+/** Prices read one by one, by bet. Null: that bet has no price right now. */
+export type OwnPrices = Record<string, { price: Bet['price']; at: number }>
+
+/** The match with those prices in place of the listed ones. Paused and decided bets keep having none. */
+export function withPrices(m: Match, own: OwnPrices): Match {
+  if (!m.bets.some((b) => own[b.pick])) return m
+  return { ...m, bets: m.bets.map((b) => (own[b.pick] && b.status === 'open' ? { ...b, price: own[b.pick].price } : b)) }
+}
+
+/** During play a listed price can be minutes old, so a bet somebody looks at is priced on its own. */
+export const ownPriced = (m: Match, pick: string, now: number) =>
+  m.state !== 'post' && !m.closing && OPEN_IN_PLAY[m.league] && !isPlayerBet({ pick }) && phaseOf(m, now) === 'live'
+
 export type Phase = 'upcoming' | 'live' | 'finished'
 /** The clock starts a match even if the page was loaded before kick-off. */
 export function phaseOf(m: Match, now: number): Phase {
   if (m.state === 'post') return 'finished'
   return m.state === 'in' || now >= m.kickoff * 1000 ? 'live' : 'upcoming'
 }
+
+/** A match that was called off has no score to show. */
+export const hasScore = (m: Match) => m.state === 'in' || (m.state === 'post' && m.finished)
 
 export const isPlayerBet = (b: Pick<Bet, 'pick'>) => b.pick.startsWith('player-')
 

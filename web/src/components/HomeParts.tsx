@@ -3,7 +3,7 @@
 import { Link } from 'react-router-dom'
 import clsx from 'clsx'
 import { priceYesBps, type Market, type TradeEvent } from '../lib/chain'
-import { compact, shortAddr, timeLeft, tusd } from '../lib/format'
+import { compact, shortAddr, timeLeft, tusd, tusdDown } from '../lib/format'
 import { categoryOf } from '../lib/categories'
 import { crestFor, displayQuestion, outcomeKind } from '../lib/groups'
 import { valueOf, type PositionRow } from '../lib/recent'
@@ -221,7 +221,7 @@ export function PortfolioSnapshot({ rows }: { rows: PositionRow[] | null }) {
         )}
       </div>
       <dl className="mt-4 grid grid-cols-3 gap-3 border-t border-border pt-3 text-[12px]">
-        <div><dt className="text-text-2">Cash</dt><dd className="num text-[14px] font-semibold">{balance === null ? '…' : tusd(balance)}</dd></div>
+        <div><dt className="text-text-2">Cash</dt><dd className="num text-[14px] font-semibold">{balance === null ? '…' : tusdDown(balance)}</dd></div>
         <div><dt className="text-text-2">In positions</dt><dd className="num text-[14px] font-semibold">{rows ? tusd(value) : '…'}</dd></div>
         <div><dt className="text-text-2">Open</dt><dd className="num text-[14px] font-semibold">{rows ? rows.length : '…'}</dd></div>
       </dl>

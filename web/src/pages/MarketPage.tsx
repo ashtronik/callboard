@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -18,18 +18,10 @@ import type { ActionArgs, ActionName } from '../lib/actions'
 import { ShareButton } from '../components/ShareButton'
 import { categoryOf } from '../lib/categories'
 import { Crest } from '../components/OldMatchCard'
+import { useWide } from '../lib/useWide'
 import { LEAGUES, displayQuestion, groupEvents, outcomeKind } from '../lib/groups'
 
 type Position = { yes: bigint; no: bigint }
-
-const LG = '(min-width: 1024px)'
-/** True on wide screens, where trading sits in the sidebar. Only one trade panel is rendered. */
-function useWide() {
-  return useSyncExternalStore(
-    (cb) => { const q = window.matchMedia(LG); q.addEventListener('change', cb); return () => q.removeEventListener('change', cb) },
-    () => window.matchMedia(LG).matches,
-  )
-}
 
 function PriceChart({ m, trades, openingBps }: { m: Market; trades: TradeEvent[]; openingBps: number | null }) {
   const { now } = useApp()

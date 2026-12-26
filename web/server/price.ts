@@ -107,8 +107,10 @@ export async function coinstats<T>(path: string, list = false): Promise<T> {
 /**
  * CoinStats refreshes a market when someone asks for it, so after a quiet
  * spell the first answer is old and a fresh one follows a moment later.
+ * `within`: ask again for a price newer than this, but settle for one that is
+ * still allowed if none comes.
  */
-export async function fetchPrice(slug: string, yes: string): Promise<BetPrice> {
+export async function fetchPrice(slug: string, yes: string, within = MAX_AGE): Promise<BetPrice> {
   const key = `price:${slug}`
   for (let tries = 0; ; tries++) {
     let body: Body
@@ -119,8 +121,8 @@ export async function fetchPrice(slug: string, yes: string): Promise<BetPrice> {
       throw noPrice()
     }
     const price = readPrice(body, yes)
-    if (price) return price
-    if (!tooOld(body) || tries === MAX_TRIES) {
+    if (price && (Date.now() - price.at <= within || tries === MAX_TRIES)) return price
+    if (!price && (!tooOld(body) || tries === MAX_TRIES)) {
       console.error('price refused', slug, JSON.stringify(body.data))
       throw noPrice()
     }
@@ -130,7 +132,7 @@ export async function fetchPrice(slug: string, yes: string): Promise<BetPrice> {
 }
 
 /** CoinStats keeps an answer for 30 s (measured Dec 25, 2026), then takes a new one when asked. */
-const KEPT_FOR = 30_000
+export const KEPT_FOR = 30_000
 const ASK_AGAIN = 600
 
 /**

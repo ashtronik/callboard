@@ -17,7 +17,7 @@
 import { Buffer } from 'node:buffer'
 import { StrKey } from '@stellar/stellar-sdk'
 import { handle, HttpError, json, readJson, requireSameOrigin } from '../server/http.js'
-import { latest } from '../server/history.js'
+import { latest, latestOn } from '../server/history.js'
 import { appWalletFor } from '../server/keys.js'
 import { betsOf, listMatch, listMatches, listNames, listPlayers, livePrice, playersFor, readMatchId } from '../server/list.js'
 import { quoteFor, trade, type TradeRequest } from '../server/live.js'
@@ -72,6 +72,7 @@ const SETTLE_EVERY = 30
 
 /** Most trades and payouts one answer holds. */
 const HISTORY = 100
+const ON_ONE_MATCH = 25
 
 export const GET = handle(async (req) => {
   const { search, searchParams: q } = new URL(req.url)
@@ -95,6 +96,12 @@ export const GET = handle(async (req) => {
   if (q.has('record')) return json({ ...await readRecords(), at: Date.now() }, cached(60))
   const history = q.get('history')
   if (history !== null) return json({ entries: await latest(HISTORY, history || undefined), at: Date.now() }, history ? undefined : cached(15))
+  const on = q.get('trades')
+  if (on !== null) {
+    if (search !== `?trades=${on}`) throw new HttpError(400, 'Use ?trades=ID on its own.')
+    readMatchId(on)
+    return json({ entries: await latestOn(on, ON_ONE_MATCH), at: Date.now() }, cached(15))
+  }
   const match = q.get('match'), pick = q.get('pick'), who = q.get('who')
   if (who) return json({ bets: await betsOf(who) })
   if (match && pick) return json(await livePrice(match, pick))

@@ -4,8 +4,8 @@ const list = vi.hoisted(() => ({ listPlayers: vi.fn(), listMatch: vi.fn(), listM
 const settle = vi.hoisted(() => vi.fn(async () => ({ paid: 0 })))
 vi.mock('../list', async (original) => ({ ...(await original<typeof import('../list')>()), ...list }))
 vi.mock('../settle', () => ({ settle }))
-const people = vi.hoisted(() => ({ latest: vi.fn(), readRecords: vi.fn() }))
-vi.mock('../history', () => ({ latest: people.latest }))
+const people = vi.hoisted(() => ({ latest: vi.fn(), latestOn: vi.fn(), readRecords: vi.fn() }))
+vi.mock('../history', () => ({ latest: people.latest, latestOn: people.latestOn }))
 vi.mock('../record', () => ({ readRecords: people.readRecords }))
 const { GET } = await import('../../api/live')
 
@@ -59,6 +59,17 @@ describe('asking what people did', () => {
     const one = await get('?history=GABC')
     expect(one.headers.get('cache-control') ?? '').not.toContain('s-maxage')
     expect(people.latest).toHaveBeenLastCalledWith(100, 'GABC')
+  })
+  it('shares what happened on one match, for one spelling of a real match only', async () => {
+    people.latestOn.mockResolvedValue([{ id: 7n, amount: 5n }])
+    const res = await get('?trades=EPL:401878737')
+    expect(res.headers.get('cache-control')).toContain('s-maxage=15,')
+    expect(await res.json()).toMatchObject({ entries: [{ id: '7', amount: '5' }] })
+    expect(people.latestOn).toHaveBeenCalledWith('EPL:401878737', 25)
+    expect((await get('?trades=EPL:401878737&x=1')).status).toBe(400)
+    expect((await get('?trades=XYZ:1')).status).toBe(404)
+    expect((await get('?trades=')).status).toBe(404)
+    expect(people.latestOn).toHaveBeenCalledTimes(1)
   })
   it('shares the track records', async () => {
     people.readRecords.mockResolvedValue({ people: [{ who: 'GABC', spent: 5n }], bet: 12n })

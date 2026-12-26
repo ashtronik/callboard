@@ -39,7 +39,7 @@ export function YesNo({ match, bet, at, now, onPick }: Shared) {
         const { buy } = yes ? bet.price!.yes : bet.price!.no
         return (
           <button key={String(yes)} onClick={() => onPick({ match: match.id, pick: bet.pick, yes })} aria-label={`${yes ? 'Yes' : 'No'}, ${bet.question}, ${priceShort(buy)}`}
-            className={clsx('num h-10 min-w-[74px] cursor-pointer whitespace-nowrap rounded-lg px-2 text-[13px] font-bold transition-colors min-[430px]:min-w-[78px]',
+            className={clsx('num h-10 min-w-[74px] cursor-pointer max-[359px]:min-w-0 max-[359px]:px-1 whitespace-nowrap rounded-lg px-2 text-[13px] font-bold transition-colors min-[430px]:min-w-[78px]',
               yes ? 'bg-yes-soft text-yes hover:bg-yes hover:text-on-yes' : 'bg-no-soft text-no hover:bg-no hover:text-on-no')}>
             {yes ? 'Yes' : 'No'} {priceShort(buy)}
           </button>

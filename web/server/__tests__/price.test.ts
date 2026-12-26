@@ -36,6 +36,21 @@ it('asks again when the first answer is old', async () => {
   expect(await ask()).toBe(3500n)
   expect(asked).toBe(2)
 })
+it('asks once more for a page when a newer price is on its way', async () => {
+  // CoinStats keeps an answer 30 s; asking for an older one makes it take a new one.
+  answers = [aged(45), aged(1)]
+  const got = fetchPrice(`m-${++market}`, 'New York Knicks', 30_000).then((p) => Date.now() - p.at)
+  await vi.runAllTimersAsync()
+  expect(await got).toBeLessThan(5_000)
+  expect(asked).toBe(2)
+})
+it('still gives a page the older price when no newer one comes, up to a minute old', async () => {
+  answers = [aged(40)]
+  const got = fetchPrice(`m-${++market}`, 'New York Knicks', 30_000).then((p) => p.yes.buy)
+  await vi.runAllTimersAsync()
+  expect(await got).toBe(3500n)
+  expect(asked).toBe(4)
+})
 it('gives up when it stays old', async () => {
   answers = [aged(300)]
   expect(await ask()).toBe('no_price')

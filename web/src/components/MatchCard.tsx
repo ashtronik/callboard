@@ -1,12 +1,15 @@
+import { useState } from 'react'
 import clsx from 'clsx'
 import { Link } from 'react-router-dom'
 import { whyNot } from '../lib/betCard'
-import { chanceOf, LEAGUE_NAMES, phaseOf, sidesOf, stateOf, type Match, type Team } from '../lib/bets'
+import { chanceOf, hasScore, LEAGUE_NAMES, phaseOf, sidesOf, stateOf, type Match, type Team } from '../lib/bets'
 import type { BetPick } from './BetCard'
 import { CategoryTag, OutcomeHead, OutcomeRow, Status, type OutcomeTone } from './ui'
 
 export function Crest({ src, name, size = 28 }: { src: string; name: string; size?: number }) {
-  if (src) return <img src={src} alt="" width={size} height={size} loading="lazy" className="shrink-0 object-contain" style={{ width: size, height: size }} />
+  // A logo that can't be loaded gives way to the team's initials.
+  const [broken, setBroken] = useState<string | null>(null)
+  if (src && broken !== src) return <img src={src} alt="" onError={() => setBroken(src)} width={size} height={size} loading="lazy" className="shrink-0 object-contain" style={{ width: size, height: size }} />
   const initials = name.split(/\s+/).map((w) => w[0]).join('').slice(0, 3).toUpperCase()
   return (
     <span className="grid shrink-0 place-items-center rounded-full bg-elevated font-semibold text-text-2" style={{ width: size, height: size, fontSize: Math.max(8, Math.round(size * 0.36)) }} aria-hidden>
@@ -78,7 +81,7 @@ export function MatchCard({ match: m, at, now, onPick }: { match: Match; at: num
         <h3 className="min-w-0 flex-1 break-words text-[15px] font-semibold leading-snug tracking-[-0.01em] min-[400px]:text-[16px] md:text-[17px]">
           <Link to={to} className="hover:underline">{m.home.name}<br />v {m.away.name}</Link>
         </h3>
-        {m.state !== 'pre' && (
+        {hasScore(m) && (
           <span className="num shrink-0 text-right text-[18px] font-bold leading-snug" aria-label={`${m.home.score} to ${m.away.score}`}>{m.home.score}<br />{m.away.score}</span>
         )}
       </div>

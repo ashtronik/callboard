@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { useApp } from '../state'
 import { callboard, outcomeOf, priceYesBps, type Market } from '../lib/chain'
 import { usePositions, useRecentTrades, valueOf } from '../lib/recent'
-import { tusd } from '../lib/format'
+import { tusd, tusdDown } from '../lib/format'
 import { crestFor, outcomeKind } from '../lib/groups'
 import { PageTitle, buttonPrimary } from '../components/ui'
 
@@ -60,7 +60,7 @@ export function Portfolio() {
           </div>
           <div className="md:border-l md:border-border md:pl-6">
             <p className="text-[12px] text-text-2">Cash</p>
-            <p className="num mt-1 text-[20px] font-semibold">{balance === null ? '…' : tusd(balance)}</p>
+            <p className="num mt-1 text-[20px] font-semibold">{balance === null ? '…' : tusdDown(balance)}</p>
           </div>
           <div className="md:border-l md:border-border md:pl-6">
             <p className="text-[12px] text-text-2">In positions</p>

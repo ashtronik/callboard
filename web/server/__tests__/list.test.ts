@@ -80,6 +80,27 @@ describe('one match for its page', () => {
     chain.fetchMatch.mockResolvedValue({ ...villa, state, kickoff: Date.now() / 1000 + away })
     expect((await listMatch('EPL:401878737')).bets).toHaveLength(offers.length)
   })
+  // Measured on Thunder at Timberwolves, Dec 26, 2026: the list said 73¢ while the market was at 63¢.
+  it('prices who wins from its own market during play, not from the older list', async () => {
+    chain.fetchMatch.mockResolvedValue({ ...villa, state: 'in', kickoff: Date.now() / 1000 - 3_600 })
+    const now = { yes: { buy: 6300n, sell: 6200n }, no: { buy: 3800n, sell: 3700n }, at: Date.now() }
+    chain.fetchPrice.mockResolvedValue(now)
+    const { bets } = await listMatch('EPL:401878737')
+    for (const pick of ['home', 'draw', 'away']) expect(bets.find((b) => b.pick === pick)?.price).toEqual({ yes: now.yes, no: now.no })
+    expect(bets.find((b) => b.pick === 'goals-2.5')?.price).toMatchObject({ yes: { buy: 5200n } })
+    expect(chain.fetchPrice).toHaveBeenCalledTimes(3)
+  })
+  it('shows no price for who wins when that market cannot be read during play', async () => {
+    chain.fetchMatch.mockResolvedValue({ ...villa, state: 'in', kickoff: Date.now() / 1000 - 3_600 })
+    chain.fetchPrice.mockRejectedValue(new Error('no price'))
+    const { bets } = await listMatch('EPL:401878737')
+    expect(bets).toHaveLength(offers.length)
+    expect(bets.find((b) => b.pick === 'home')?.price).toBeNull()
+  })
+  it('does not ask again before the match, when the list is right', async () => {
+    await listMatch('EPL:401878737')
+    expect(chain.fetchPrice).not.toHaveBeenCalled()
+  })
   it('offers nothing once it is over', async () => {
     chain.fetchMatch.mockResolvedValue({ ...villa, state: 'post', kickoff: Date.now() / 1000 - 7_200 })
     expect(await listMatch('EPL:401878737')).toMatchObject({ pricesDown: false, bets: [] })

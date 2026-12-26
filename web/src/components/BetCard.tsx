@@ -1,5 +1,5 @@
 // Buying or selling one bet on a match, at the real price of that moment.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import clsx from 'clsx'
 import { Link } from 'react-router-dom'
 import { ApiError } from '../lib/account'
@@ -28,17 +28,17 @@ export interface Owned { yes: bigint; no: bigint }
 
 /** The pop-up. `seed` is what the page already knows, so the price is there at once. */
 export function BetDialog({ pick, seed, owned, onClose, onDone }: { pick: BetPick; seed?: Seed; owned?: Owned; onClose: () => void; onDone?: () => void }) {
-  const fresh = useMatch(pick.match, seed, isPlayerBet(pick))
+  const fresh = useMatch(pick.match, seed, isPlayerBet(pick), [pick.pick])
   const { match } = fresh
   const bet = match?.bets.find((b) => b.pick === pick.pick)
   const [yes, setYes] = useState(pick.yes)
   if (!match || !bet) {
     // Player bets arrive a moment after the match.
-    const waiting = !fresh.problem && (!match || isPlayerBet(pick))
+    const waiting = !fresh.problem && (!match || fresh.players === 'loading')
     return (
       <Dialog title={waiting ? 'Getting the price' : 'This bet is not available'} onClose={onClose}>
         {waiting ? <div className="h-56 animate-pulse rounded-xl bg-elevated" aria-hidden />
-          : <p className="text-[14px] text-text-2">{fresh.problem === 'down' ? "Prices can't be read right now. We keep trying." : 'No such bet is offered on this match.'}</p>}
+          : <p className="text-[14px] text-text-2">{fresh.problem === 'down' || fresh.players === 'down' ? "Prices can't be read right now. We keep trying." : 'No such bet is offered on this match.'}</p>}
       </Dialog>
     )
   }
@@ -58,12 +58,12 @@ export function BetDialog({ pick, seed, owned, onClose, onDone }: { pick: BetPic
 const secondsSince = (since: number, now: number) => Math.max(0, Math.floor((now - since) / 1000))
 
 export function BetForm({ match, bet, fresh, yes, onYes, owned = { yes: 0n, no: 0n }, startSelling = false, amount = '25', onDone }: {
-  match: Match; bet: Bet; fresh: Pick<Fresh, 'at' | 'ahead' | 'reload'>; yes: boolean; onYes: (yes: boolean) => void
+  match: Match; bet: Bet; fresh: Pick<Fresh, 'atOf' | 'ahead' | 'reload'>; yes: boolean; onYes: (yes: boolean) => void
   owned?: Owned; startSelling?: boolean; amount?: string; onDone: () => void
 }) {
   const { address, balance, busy, tradingWith, me, setTradingWith, openSignIn, faucet, bet: place, toast } = useApp()
   const clock = useNow()
-  const now = clock + fresh.ahead
+  const now = clock + fresh.ahead, at = fresh.atOf(bet.pick)
   const owns = owned.yes > 0n || owned.no > 0n
   const [selling, setSelling] = useState(startSelling && owns)
   const [text, setText] = useState(amount)
@@ -74,13 +74,15 @@ export function BetForm({ match, bet, fresh, yes, onYes, owned = { yes: 0n, no: 
   // The server's own newer price after it refused an old one, until the page has caught up.
   const [told, setTold] = useState<{ price: bigint; at: number; yes: boolean; selling: boolean } | null>(null)
   const alive = useRef(true)
+  // The match page has this form in its side column and can open the pop-up over it.
+  const field = useId()
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
 
   const buy = !selling
   const have = yes ? owned.yes : owned.no
   const side = bet.price && (yes ? bet.price.yes : bet.price.no)
   const listed = side && (buy ? side.buy : side.sell)
-  const price = told && told.at > fresh.at && told.yes === yes && told.selling === selling ? told.price : listed
+  const price = told && told.at > at && told.yes === yes && told.selling === selling ? told.price : listed
 
   // Say when the price changes under somebody's eyes, and hold the button for a moment if it got worse.
   const watching = `${buy}|${yes}`
@@ -95,8 +97,8 @@ export function BetForm({ match, bet, fresh, yes, onYes, owned = { yes: 0n, no: 
   }
   const holding = !!note?.worse && clock - note.at < 1_500
 
-  const state = stateOf(match, bet, fresh.at, now)
-  const closed = whyNot(state, match)
+  const state = stateOf(match, bet, at, now)
+  const closed = whyNot(state, match, bet.pick)
   const read = all && selling ? { ok: true as const, units: have } : readAmount(text, buy, buy ? balance : have)
   const live = accountOnly(match, bet, now)
   const outside = live && !!address && tradingWith !== 'app'
@@ -176,9 +178,9 @@ export function BetForm({ match, bet, fresh, yes, onYes, owned = { yes: 0n, no: 
 
       {closed && <p role="status" className="mt-4 rounded-lg bg-bg px-3 py-2.5 text-[14px] text-text-2">{closed}</p>}
 
-      <label className="mt-4 block text-[14px] font-medium" htmlFor="bet-amount">{buy ? 'Amount in tUSD' : 'Shares to sell'}</label>
+      <label className="mt-4 block text-[14px] font-medium" htmlFor={field}>{buy ? 'Amount in tUSD' : 'Shares to sell'}</label>
       <div className="mt-1.5 flex flex-wrap gap-2">
-        <input id="bet-amount" inputMode="decimal" autoComplete="off" disabled={placing} aria-describedby="bet-amount-note"
+        <input id={field} inputMode="decimal" autoComplete="off" disabled={placing} aria-describedby={`${field}-note`}
           value={selling && all ? tusdDown(have) : text} onChange={(e) => change(() => { setAll(false); setText(e.target.value.slice(0, 20)) })}
           className="num h-11 min-w-[110px] flex-1 rounded-lg border border-border bg-surface px-3 text-[18px] font-semibold focus:border-brand focus:outline-none" />
         {(buy ? [10, 50, 100] : [50, 100]).map((v) => (
@@ -187,7 +189,7 @@ export function BetForm({ match, bet, fresh, yes, onYes, owned = { yes: 0n, no: 
             className="num h-11 min-w-11 cursor-pointer rounded-lg border border-border px-2.5 text-[14px] font-medium text-text-2 hover:border-border-hover hover:text-text">{buy ? v : v === 100 ? 'All' : 'Half'}</button>
         ))}
       </div>
-      <p id="bet-amount-note" className={clsx('mt-1.5 text-[13px]', !read.ok && read.why ? 'text-no' : 'text-text-2')} role={!read.ok && read.why ? 'alert' : undefined}>
+      <p id={`${field}-note`} className={clsx('mt-1.5 text-[13px]', !read.ok && read.why ? 'text-no' : 'text-text-2')} role={!read.ok && read.why ? 'alert' : undefined}>
         {!read.ok && read.why ? read.why : buy ? <>{balance !== null && address && `You have ${tusdDown(balance)} tUSD. `}Up to 100 tUSD a bet.</> : `You have ${tusdDown(have)} shares.`}
       </p>
       {!read.ok && read.short && buy && tradingWith !== 'app' && (

@@ -49,9 +49,9 @@ export function refFor(match: Match, bet: Bet): BetRef | null {
   return slug === null ? null : { league: match.league, eventId: match.eventId, bet, slug }
 }
 
-/** The price of a bet right now, from whoever prices it. */
-export const priceOf = ({ bet, slug }: BetRef, match: Match): Promise<BetPrice> =>
-  bet.kind === 'player' ? fetchPlayerOffer(match, bet) : fetchPrice(slug, yesOutcome(bet, match))
+/** The price of a bet right now, from whoever prices it. `within`: see fetchPrice. */
+export const priceOf = ({ bet, slug }: BetRef, match: Match, within?: number): Promise<BetPrice> =>
+  bet.kind === 'player' ? fetchPlayerOffer(match, bet) : fetchPrice(slug, yesOutcome(bet, match), within)
 
 /** Closed for good: over, called off, or a bet that is not offered during play. */
 const started = () => new HttpError(409, 'This match has started, so this bet is closed.', 'started')

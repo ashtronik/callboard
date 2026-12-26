@@ -34,8 +34,8 @@ vi.mock('../send', () => ({
     },
   },
 }))
-vi.mock('../list', () => ({ readBets: async () => [{ id: 7n, question: 'Aston Villa to beat Leeds' }] }))
-const { forgetHistory, latest, readHistory } = await import('../history')
+vi.mock('../list', () => ({ readBets: async () => [{ id: 7n, question: 'Aston Villa to beat Leeds', key: 'EPL:40187:home:epl' }, { id: 9n, question: 'Another match', key: 'EPL:401878:home:epl' }] }))
+const { forgetHistory, latest, latestOn, readHistory } = await import('../history')
 
 const WHO = 'GCJIPCKZFNMDRNTIFDSIG47HMJGZIVR4NEWIBVOVWKVKGBHEC3I4BZ4T'
 const OTHER = 'GCKQPZH7B37MNB4B6BI4VYMSDY6RSDJHK3JALOQEZKTE7UNF3E2DDVNZ'
@@ -127,4 +127,16 @@ it('tells the newest first, of everyone or of one person, and names the bet', as
   expect(all.map((e) => e.question)).toEqual([undefined, undefined, 'Aston Villa to beat Leeds'])
   expect((await latest(3, OTHER)).map((e) => e.ledger)).toEqual([140_001])
   await expect(latest(3, 'GABC')).rejects.toMatchObject({ status: 400 })
+})
+
+it('tells what happened on one match, and leaves out other matches and markets with the same number', async () => {
+  const trade = { buy: true, yes: true, amount: 1n, shares: 1n }
+  rpc.events = [
+    event('bet', 'live_trade', 140_000, trade), event('market', 'trade', 140_001, trade), event('bet', 'live_trade', 140_002, trade, 9n),
+    event('bet', 'live_trade', 140_003, trade, 7n, OTHER), event('bet', 'paid', 140_004, { amount: 12n }),
+  ]
+  await read()
+  expect((await latestOn('EPL:40187', 25)).map((e) => [e.ledger, e.question])).toEqual([140_004, 140_003, 140_000].map((l) => [l, 'Aston Villa to beat Leeds']))
+  expect((await latestOn('EPL:40187', 2)).map((e) => e.ledger)).toEqual([140_004, 140_003])
+  expect(await latestOn('EPL:4018', 25)).toEqual([])
 })

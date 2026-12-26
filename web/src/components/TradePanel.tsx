@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import clsx from 'clsx'
 import { useApp } from '../state'
 import { callboard, priceYesBps, type Market } from '../lib/chain'
-import { cents, toUnits, tusd } from '../lib/format'
+import { cents, toUnits, tusd, tusdDown } from '../lib/format'
 
 type Position = { yes: bigint; no: bigint }
 
@@ -167,7 +167,7 @@ export function TradePanel({ m, position, onDone, compact = false, initialYes = 
       {short && side === 'buy' && tradingWith !== 'app' && (
         <button type="button" onClick={() => faucet()} disabled={!!busy} className="mx-auto mt-2 block rounded-md bg-yes px-3 py-1.5 text-xs font-semibold text-on-yes disabled:opacity-50">Get 1,000 tUSD</button>
       )}
-      {balance !== null && side === 'buy' && <p className="mt-2 text-center text-xs text-text-2">Balance: {tusd(balance)} tUSD</p>}
+      {balance !== null && side === 'buy' && <p className="mt-2 text-center text-xs text-text-2">Balance: {tusdDown(balance)} tUSD</p>}
     </div>
   )
 }

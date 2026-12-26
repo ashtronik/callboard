@@ -1,5 +1,5 @@
-import { lazy, Suspense } from 'react'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { lazy, Suspense, useLayoutEffect } from 'react'
+import { BrowserRouter, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
 import { AppProvider } from './state'
 import { Header } from './components/Header'
 import { SignInDialog } from './components/SignIn'
@@ -12,15 +12,24 @@ import { contractLink } from './lib/chain'
 import { shortAddr } from './lib/format'
 
 const MarketPage = lazy(() => import('./pages/MarketPage').then((m) => ({ default: m.MarketPage })))
+const MatchPage = lazy(() => import('./pages/MatchPage').then((m) => ({ default: m.MatchPage })))
 const Create = lazy(() => import('./pages/Create').then((m) => ({ default: m.Create })))
 const Portfolio = lazy(() => import('./pages/Portfolio').then((m) => ({ default: m.Portfolio })))
 const Account = lazy(() => import('./pages/Account').then((m) => ({ default: m.Account })))
 const Leaderboard = lazy(() => import('./pages/Leaderboard').then((m) => ({ default: m.Leaderboard })))
 
+/** A new page starts at its top. Going back is left to the browser, which returns to the same place. */
+function StartAtTop() {
+  const { pathname } = useLocation(), how = useNavigationType()
+  useLayoutEffect(() => { if (how !== 'POP') window.scrollTo(0, 0) }, [pathname, how])
+  return null
+}
+
 export default function App() {
   return (
     <BrowserRouter>
       <AppProvider>
+        <StartAtTop />
         <Header />
         <SignInDialog />
         <main className="min-h-[70vh] pb-16">
@@ -28,6 +37,7 @@ export default function App() {
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/sports" element={<Sports />} />
+              <Route path="/match/:id" element={<MatchPage />} />
               <Route path="/m/:id" element={<MarketPage />} />
               <Route path="/create" element={<Create />} />
               <Route path="/portfolio" element={<Portfolio />} />

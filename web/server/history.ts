@@ -109,5 +109,12 @@ export async function latest(count: number, who?: string): Promise<Told[]> {
     .map((e) => (e.of === 'bet' ? { ...e, question: names.get(e.id) } : e))
 }
 
+/** The same for the bets of one match ("EPL:401878737"). */
+export async function latestOn(match: string, count: number): Promise<Told[]> {
+  const [all, bets] = await Promise.all([readHistory(), readBets()])
+  const names = new Map(bets.filter((b) => b.key.startsWith(`${match}:`)).map((b) => [b.id, b.question]))
+  return all.filter((e) => e.of === 'bet' && names.has(e.id)).slice(-count).reverse().map((e) => ({ ...e, question: names.get(e.id) }))
+}
+
 /** For tests. */
 export const forgetHistory = () => { kept = null }

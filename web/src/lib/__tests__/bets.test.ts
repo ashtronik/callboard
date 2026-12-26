@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  ownPriced, withPrices,
   byDay, chanceOf, clockGap, inPhase, kindsOf, loadMatch, loadMatches, loadNames, moneyFor, phaseOf, sharesFor, sidesOf, stateOf, tabsOf, withPlayers,
   type Bet, type Match, type Team,
 } from '../bets'
@@ -196,5 +197,34 @@ describe('reading an answer', () => {
     await expect(loadMatch('EPL:1')).rejects.toMatchObject({ message: 'No such match.', status: 404, code: 'gone' })
     vi.stubGlobal('fetch', vi.fn(async () => new Response('<html>', { status: 502 })))
     await expect(loadMatches()).rejects.toMatchObject({ message: 'Matches could not be loaded.', status: 502 })
+  })
+})
+
+describe('a bet in play, priced on its own', () => {
+  const nba = match({ league: 'NBA', state: 'in', bets: [bet('home', 'Result', { price: priced(7300, 2900) }), bet('points-224.5', 'Points', { price: priced(6500, 3700) })] })
+  const now = { price: priced(6300, 3900), at: DURING }
+  it('replaces only the price of that bet', () => {
+    const [home, points] = withPrices(nba, { home: now }).bets
+    expect(home.price).toEqual(now.price)
+    expect(points.price?.yes.buy).toBe(6500n)
+    expect(withPrices(nba, {})).toBe(nba)
+  })
+  it('shows no price when its market has none, and never prices a paused or decided bet', () => {
+    expect(withPrices(nba, { home: { price: null, at: DURING } }).bets[0].price).toBeNull()
+    for (const status of ['paused', 'Yes'] as const) {
+      expect(withPrices(match({ league: 'NBA', bets: [bet('home', 'Result', { status, price: null })] }), { home: now }).bets[0].price).toBeNull()
+    }
+  })
+  it('is only asked for while it can be bet on during play', () => {
+    expect(ownPriced(nba, 'home', DURING)).toBe(true)
+    expect(ownPriced(match({ league: 'NBA' }), 'home', BEFORE)).toBe(false)
+    expect(ownPriced({ ...nba, closing: true }, 'home', DURING)).toBe(false)
+    expect(ownPriced({ ...nba, state: 'post' }, 'home', DURING)).toBe(false)
+    expect(ownPriced(nba, 'player-1-points-20.5', DURING)).toBe(false)
+  })
+  it('cannot be bought while its price is on the way', () => {
+    expect(stateOf(nba, nba.bets[0], 0, DURING)).toBe('updating')
+    expect(stateOf(nba, nba.bets[0], DURING - 61_000, DURING)).toBe('updating')
+    expect(stateOf(nba, nba.bets[0], DURING - 20_000, DURING)).toBe('open')
   })
 })

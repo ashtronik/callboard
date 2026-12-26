@@ -1,83 +1,78 @@
-import { ScrollRow } from '../components/ScrollRow'
 import { useMemo, useState } from 'react'
-import { useApp } from '../state'
-import { LEAGUES, groupEvents } from '../lib/groups'
-import { MatchCard } from '../components/OldMatchCard'
-import { QuickTrade, type Pick } from '../components/QuickTrade'
+import { useSearchParams } from 'react-router-dom'
+import clsx from 'clsx'
+import { BetDialog, type BetPick } from '../components/BetCard'
+import { CantRead, StaleNote } from '../components/Fresh'
+import { MatchCard } from '../components/MatchCard'
+import { ScrollRow } from '../components/ScrollRow'
 import { Container, PageTitle, chip, chipCount } from '../components/ui'
+import { byDay, inPhase, LEAGUE_NAMES, type League, type Phase } from '../lib/bets'
+import { sharesOn } from '../lib/held'
+import { useHeld, useMatches, useNow } from '../lib/useMatch'
+import { useApp } from '../state'
 
-type Phase = 'upcoming' | 'live' | 'finished'
-
-/** A match counts as live from kick-off until a result is in, for at most 3 hours. */
-const LIVE_WINDOW = 3 * 3600_000
-
-function phaseOf(e: { resolved: boolean; kickoff: number }, now: number): Phase {
-  if (e.resolved) return 'finished'
-  const t = e.kickoff * 1000
-  if (t > now) return 'upcoming'
-  return now - t < LIVE_WINDOW ? 'live' : 'finished'
-}
-
+const LEAGUES = Object.keys(LEAGUE_NAMES) as League[]
 const PHASES: { k: Phase; label: string }[] = [
   { k: 'upcoming', label: 'Upcoming' },
   { k: 'live', label: 'Live' },
   { k: 'finished', label: 'Finished' },
 ]
 
+/** Why a tab is empty. */
+function nothing(phase: Phase, league: League | null) {
+  const what = league === 'NBA' ? 'games' : 'matches', where = league ? ` in the ${LEAGUE_NAMES[league]}` : ''
+  if (phase === 'finished') return `No ${what} finished${where} in the last day.`
+  if (phase === 'live') return `No ${what} in play${where} right now.`
+  return `No ${what} coming up${where}. They show here 5 days before they start.`
+}
+
 export function Sports() {
-  const { markets, now } = useApp()
-  const [league, setLeague] = useState<string>('All')
-  const [phase, setPhase] = useState<Phase>('upcoming')
-  const [pick, setPick] = useState<Pick | null>(null)
+  const { address } = useApp()
+  const { matches, at, ahead, problem } = useMatches()
+  const { held, changed } = useHeld(address)
+  const now = useNow(5_000) + ahead
+  const [pick, setPick] = useState<BetPick | null>(null)
 
-  const events = useMemo(() => groupEvents(markets ?? []), [markets])
-  const filtered = useMemo(() => events
-    .filter((e) => league === 'All' || e.league === league)
-    .filter((e) => phaseOf(e, now) === phase)
-    .sort((a, b) => (phase === 'upcoming' ? a.kickoff - b.kickoff : b.kickoff - a.kickoff)), [events, league, phase, now])
+  // Kept in the address, so going back from a match returns to the same list.
+  const [params, setParams] = useSearchParams()
+  const league = LEAGUES.find((l) => l === params.get('league')) ?? null
+  const phase = PHASES.find((p) => p.k === params.get('show'))?.k ?? 'upcoming'
+  const show = (key: 'league' | 'show', value: string | null) =>
+    setParams((p) => { if (value) p.set(key, value); else p.delete(key); return p }, { replace: true })
 
-  const byDay = useMemo(() => {
-    const map = new Map<string, typeof filtered>()
-    for (const e of filtered) {
-      const label = new Date(e.kickoff * 1000).toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })
-      map.set(label, [...(map.get(label) ?? []), e])
-    }
-    return [...map.entries()]
-  }, [filtered])
-
-  const counts = useMemo(() => {
-    const c: Record<string, number> = {}
-    for (const e of events) if (phaseOf(e, now) === phase) c[e.league] = (c[e.league] ?? 0) + 1
-    return c
-  }, [events, now, phase])
-  const phaseCounts = useMemo(() => {
-    const c: Record<Phase, number> = { upcoming: 0, live: 0, finished: 0 }
-    for (const e of events) if (league === 'All' || e.league === league) c[phaseOf(e, now)] += 1
-    return c
-  }, [events, now, league])
+  const count = useMemo(() => {
+    const all = matches ?? []
+    return (l: League | null, p: Phase) => inPhase(l ? all.filter((m) => m.league === l) : all, p, now).length
+  }, [matches, now])
+  const days = useMemo(() => {
+    const list = inPhase((matches ?? []).filter((m) => !league || m.league === league), phase, now)
+    return phase === 'live' && list.length ? [{ name: 'Playing now', matches: list }] : byDay(list)
+  }, [matches, league, phase, now])
+  const seen = pick && matches?.find((m) => m.id === pick.match)
 
   return (
     <div className="page-in">
       <Container className="pb-6 pt-10">
-        <PageTitle title="Sports" sub="Real fixtures from the Premier League, La Liga, Serie A, Bundesliga and the NBA. Trading closes at kick-off; results are proposed from public results and can be disputed." />
+        <PageTitle title="Sports" sub={`Real matches from the ${LEAGUES.map((l) => LEAGUE_NAMES[l]).join(' and the ')}, at real prices. Open a match for goals, points, corners and players.`} />
       </Container>
 
-      <div className="z-30 border-y border-border bg-bg/95 backdrop-blur md:sticky md:top-14">
-        <Container className="flex flex-col gap-2 py-2.5 md:flex-row md:items-center md:gap-4">
-          <ScrollRow label="Leagues" className="flex-1">
-            {['All', ...Object.keys(LEAGUES)].map((k) => (
-              <button key={k} role="tab" aria-selected={league === k} onClick={() => setLeague(k)} className={chip(league === k)}>
-                {k === 'All' ? 'All leagues' : LEAGUES[k].name}
-                {k !== 'All' && counts[k] ? <span className={chipCount(league === k)}>{counts[k]}</span> : null}
+      <div className="z-30 border-y border-border bg-bg md:sticky md:top-14">
+        <Container className="flex flex-col gap-2 py-2.5 xl:flex-row xl:items-center xl:gap-4">
+          <ScrollRow label="Leagues" className="grid-cols-[1fr_1.3fr_.8fr] sm:grid-cols-3 xl:flex-1">
+            {[null, ...LEAGUES].map((l) => (
+              <button key={l ?? 'all'} role="tab" aria-selected={league === l} onClick={() => show('league', l)} className={chip(league === l, 'h-9! cursor-pointer')}>
+                {l ? LEAGUE_NAMES[l] : 'All leagues'}
+                {l && matches && <span className={clsx(chipCount(league === l), 'max-xl:hidden')}>{count(l, phase)}</span>}
               </button>
             ))}
           </ScrollRow>
-          <div className="flex items-center gap-1.5 md:border-l md:border-border md:pl-4" role="tablist" aria-label="Match status">
-            {PHASES.map((x) => (
-              <button key={x.k} role="tab" aria-selected={phase === x.k} onClick={() => setPhase(x.k)} className={chip(phase === x.k)}>
-                {x.k === 'live' && <span className={phaseCounts.live ? 'h-1.5 w-1.5 rounded-full bg-no-bar' : 'h-1.5 w-1.5 rounded-full bg-muted/50'} aria-hidden />}
-                {x.label}
-                <span className={chipCount(phase === x.k)}>{phaseCounts[x.k]}</span>
+          <div className="grid shrink-0 grid-cols-3 gap-0.5 rounded-lg border border-border bg-surface p-0.5" role="tablist" aria-label="Match status">
+            {PHASES.map(({ k, label }) => (
+              <button key={k} role="tab" aria-selected={phase === k} onClick={() => show('show', k === 'upcoming' ? null : k)}
+                className={clsx('inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[13px] font-semibold transition-colors min-[360px]:px-3', phase === k ? 'bg-brand-strong text-white' : 'text-text-2 hover:text-text')}>
+                {k === 'live' && <span className={clsx('h-1.5 w-1.5 rounded-full', count(league, 'live') ? 'bg-no-bar' : 'bg-muted/50', phase === k && 'ring-1 ring-white')} aria-hidden />}
+                {label}
+                {matches && <span className={clsx('num text-[12px]', phase === k ? 'text-white' : 'text-muted')}>{count(league, k)}</span>}
               </button>
             ))}
           </div>
@@ -85,20 +80,23 @@ export function Sports() {
       </div>
 
       <Container className="space-y-10 pt-8">
-        {markets === null && <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <div key={i} className="h-56 animate-pulse rounded-xl bg-card" />)}</div>}
-        {markets !== null && byDay.length === 0 && (
-          <p className="rounded-xl border border-dashed border-border p-10 text-center text-text-2">{phase === 'finished' ? 'No finished matches yet.' : phase === 'live' ? 'No matches in play right now.' : 'No upcoming matches in this league right now. New fixtures are added every hour.'}</p>
-        )}
-        {byDay.map(([day, evs]) => (
-          <section key={day}>
-            <h2 className="mb-3 text-[13px] font-medium text-text-2">{day}</h2>
-            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-              {evs.map((e) => <MatchCard key={e.key} ev={e} onPick={setPick} />)}
+        {matches && <StaleNote problem={problem} at={at} now={now} />}
+        {!matches && (problem ? <CantRead what="Matches" /> : (
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3" role="status" aria-label="Loading matches">
+            {Array.from({ length: 6 }, (_, i) => <div key={i} className="h-72 animate-pulse rounded-2xl border border-border bg-card" />)}
+          </div>
+        ))}
+        {matches && !days.length && <p className="rounded-xl border border-dashed border-border p-10 text-center text-text-2">{nothing(phase, league)}</p>}
+        {days.map((day) => (
+          <section key={day.name} aria-label={day.name}>
+            <h2 className="mb-3 text-[14px] font-semibold text-text-2">{day.name}</h2>
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {day.matches.map((m) => <MatchCard key={m.id} match={m} at={at} now={now} onPick={setPick} />)}
             </div>
           </section>
         ))}
       </Container>
-      <QuickTrade pick={pick} onClose={() => setPick(null)} />
+      {pick && <BetDialog key={`${pick.match} ${pick.pick}`} pick={pick} seed={seen ? { match: seen, at, ahead } : undefined} owned={sharesOn(held, pick.match, pick.pick)} onClose={() => setPick(null)} onDone={changed} />}
     </div>
   )
 }

@@ -6,11 +6,11 @@ import { group, label, readPick, type Group } from './bets.js'
 import { fetchPlayerOffers } from './bookmakers.js'
 import { liveReader, readHoldings } from './chain.js'
 import { HttpError } from './http.js'
-import { betKey, mustBeOpen, priceOf, refFor, refOf } from './live.js'
+import { betKey, inPlay, mustBeOpen, priceOf, refFor, refOf } from './live.js'
 import { fetchMatch, fetchMatches, isLeague, LEAGUE_PATH, type League, type Match } from './match.js'
 import { fetchMainOffers, fetchOffers, type Offer } from './offers.js'
 import { fetchSquad, type Player } from './players.js'
-import type { BetPrice, SidePrice } from './price.js'
+import { KEPT_FOR, type BetPrice, type SidePrice } from './price.js'
 import { inGroups, remember } from './remember.js'
 
 const DAYS_AHEAD = 5
@@ -101,6 +101,27 @@ export function joinBets(match: Match, offers: Offer[], opened: LiveBet[]): List
 const isOpen = (m: Match) => m.state !== 'post'
 export const matchId = (m: Match) => `${m.league}:${m.eventId}`
 
+/**
+ * During play the prices in a match's list of markets can be minutes old, and
+ * nothing in it says so (measured Dec 26, 2026: 73¢ listed, 63¢ on the market).
+ * So who wins is read from its own market. Other bets are read when opened.
+ */
+async function freshWinner(m: Match, bets: ListedBet[]): Promise<ListedBet[]> {
+  if (!isOpen(m) || !inPlay(m)) return bets
+  return Promise.all(bets.map(async (b) => {
+    const bet = b.group === 'Result' && b.price ? readPick(b.pick, m.league) : null
+    const ref = bet && refFor(m, bet)
+    if (!ref) return b
+    try {
+      const { yes, no } = await priceOf(ref, m, KEPT_FOR)
+      return { ...b, price: { yes, no } }
+    } catch {
+      // Already logged. No price is better than an old one.
+      return { ...b, price: null }
+    }
+  }))
+}
+
 /** Adds the bets to one match. It has no prices once it is over. */
 async function withBets(m: Match, load: (m: Match) => Promise<Offer[]>, opened: Promise<LiveBet[]>): Promise<ListedMatch> {
   let offers: Offer[] = []
@@ -113,7 +134,7 @@ async function withBets(m: Match, load: (m: Match) => Promise<Offer[]>, opened: 
       console.error('prices failed for', matchId(m), e)
     }
   }
-  return { ...m, id: matchId(m), pricesDown, bets: joinBets(m, offers, await opened) }
+  return { ...m, id: matchId(m), pricesDown, bets: await freshWinner(m, joinBets(m, offers, await opened)) }
 }
 
 /** Every match from the last day to five days ahead, with its winner bets. */
@@ -170,7 +191,7 @@ export async function livePrice(id: string, pick: string): Promise<BetPrice> {
   const ref = bet && refFor(match, bet)
   if (!ref) throw new HttpError(404, 'No such bet.')
   mustBeOpen(ref.bet, match)
-  return priceOf(ref, match)
+  return priceOf(ref, match, KEPT_FOR)
 }
 
 /**

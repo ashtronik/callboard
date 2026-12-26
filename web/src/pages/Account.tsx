@@ -6,7 +6,7 @@ import { useApp, type TradingWith } from '../state'
 import { balanceOf, fetchTrades, txLink, type TradeEvent } from '../lib/chain'
 import { externalNetwork } from '../lib/externalWallet'
 import { config } from '../lib/config'
-import { shortAddr, tusd } from '../lib/format'
+import { shortAddr, tusd, tusdDown } from '../lib/format'
 import { PageTitle, buttonPrimary } from '../components/ui'
 
 function Address({ value }: { value: string }) {
@@ -33,7 +33,7 @@ function WalletRow({ title, detail, address, balance, active, onUse, actions }: 
         <p className="mt-1"><Address value={address} /></p>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <span className="num text-lg font-semibold">{balance === null ? '…' : tusd(balance)} <span className="text-sm font-normal text-ink-soft">tUSD</span></span>
+        <span className="num text-lg font-semibold">{balance === null ? '…' : tusdDown(balance)} <span className="text-sm font-normal text-ink-soft">tUSD</span></span>
         {onUse && !active && <button onClick={onUse} className="rounded-md border border-line px-3 py-1.5 text-sm font-medium hover:border-ink-soft">Trade with this</button>}
         {actions}
       </div>
@@ -130,7 +130,7 @@ export function Account() {
               {me.externalWallets.map((w) => (
                 <li key={w} className="flex items-center justify-between gap-3 text-sm">
                   <Address value={w} />
-                  <span className="num text-ink-soft">{balances[w] === undefined ? '…' : `${tusd(balances[w])} tUSD`}</span>
+                  <span className="num text-ink-soft">{balances[w] === undefined ? '…' : `${tusdDown(balances[w])} tUSD`}</span>
                   <button onClick={() => unlinkWallet(w)} disabled={!!busy} className="text-xs text-no hover:underline disabled:opacity-50">Unlink</button>
                 </li>
               ))}
