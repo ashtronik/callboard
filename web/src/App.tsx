@@ -54,7 +54,7 @@ export default function App() {
           <Container className="flex flex-col gap-4 pb-20 pt-8 text-[12px] text-text-2 md:flex-row md:items-center md:justify-between lg:pb-8">
             <div className="flex items-center gap-3">
               <LogoMark size={22} accent={false} />
-              <p>Callboard runs on Stellar testnet with tUSD, a test dollar with no value. Not audited.</p>
+              <p>Callboard runs on Stellar testnet with tUSD, our test dollar.</p>
             </div>
             <p className="shrink-0 whitespace-nowrap pl-[34px] md:pl-0">
               Contract <a className="num underline-offset-2 hover:underline" href={contractLink(config.callboardId)} target="_blank" rel="noreferrer">{shortAddr(config.callboardId)}</a>
