@@ -1,1 +1,7 @@
-{ "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }] }
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }],
+  "schedules": {
+    "pay-out": { "schedule": "*/15 * * * *", "path": "/api/live?settle", "requestMethod": "GET" }
+  }
+}

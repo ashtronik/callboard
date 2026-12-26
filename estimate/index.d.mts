@@ -22,6 +22,8 @@ export interface League { slug: string; name: string; short: string; sport: stri
 export interface ResultRow { home: string; away: string; kickoff: number; homeScore: number | null; awayScore: number | null }
 
 export const LEAGUES: League[]
+/** The Odds API's name for each league, by its short name. */
+export const ODDS_SPORT: Record<'EPL' | 'LaLiga' | 'SerieA' | 'BL' | 'NBA', string>
 export function previousSlug(slug: string): string
 export function leagueData(league: League): Promise<{ current: ResultRow[]; previous: ResultRow[] }>
 export function matchEstimate(league: League, match: { home: string; away: string; kickoff: number }, data: { current: ResultRow[]; previous: ResultRow[] }, odds: unknown, now?: number): Estimate | null

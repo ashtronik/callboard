@@ -14,3 +14,6 @@ dist/
 
 # keeper odds snapshots (kept in the GitHub Actions cache)
 keeper/.cache/
+
+# written by every test run; 300,000 lines for the live contract
+contracts/live/test_snapshots/

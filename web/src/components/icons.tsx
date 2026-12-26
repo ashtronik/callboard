@@ -27,6 +27,8 @@ export const IconBallot = (p: P) => <Svg {...p}><path d="M4 13h16v7H4z" /><path 
 export const IconCoin = (p: P) => <Svg {...p}><ellipse cx="12" cy="6.5" rx="7" ry="2.8" /><path d="M5 6.5v5c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8v-5" /><path d="M5 11.5v5c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8v-5" /></Svg>
 export const IconChip = (p: P) => <Svg {...p}><rect x="6" y="6" width="12" height="12" rx="2" /><path d="M9.5 9.5h5v5h-5zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" /></Svg>
 export const IconDevice = (p: P) => <Svg {...p}><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></Svg>
+export const IconPencil = (p: P) => <Svg {...p}><path d="M4 20l1-4.5L16.5 4a2 2 0 0 1 2.8 0l.7.7a2 2 0 0 1 0 2.8L8.5 19 4 20ZM14.5 6l3.5 3.5" /></Svg>
+export const IconChat = (p: P) => <Svg {...p}><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" /><path d="M8 9h8M8 12.5h5" /></Svg>
 export const IconBriefcase = (p: P) => <Svg {...p}><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18" /></Svg>
 export const IconFilm = (p: P) => <Svg {...p}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4" /></Svg>
 export const IconGlobe = (p: P) => <Svg {...p}><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z" /></Svg>
@@ -46,12 +48,7 @@ const CATEGORY_ICON: Record<string, (p: P) => ReactNode> = {
 }
 
 /** Tinted tile per category, so a card says what it is about at a glance. */
-const CATEGORY_TINT: Record<string, string> = {
-  Politics: 'bg-[#2a1f4d] text-[#b9a6ff]', Sports: 'bg-[#123a2c] text-[#6fe0a8]', Crypto: 'bg-[#3a2a06] text-[#ffc23d]',
-  AI: 'bg-[#11314a] text-[#7cc8ff]', Technology: 'bg-[#1b2a52] text-[#8fb0ff]', Tech: 'bg-[#1b2a52] text-[#8fb0ff]',
-  Business: 'bg-[#26324a] text-[#c3d0e6]', Culture: 'bg-[#40172c] text-[#ff9ac3]', World: 'bg-[#0f3540] text-[#6ad8e8]',
-  Stellar: 'bg-[#1b2650] text-[#c7d6ff]',
-}
+const CATEGORY_TINT: Record<string, string> = {}
 
 /** Recognizable coin marks for the assets Callboard prices. */
 export function AssetLogo({ asset, size = 36 }: { asset: string; size?: number }) {
@@ -81,37 +78,31 @@ export function AssetLogo({ asset, size = 36 }: { asset: string; size?: number }
 }
 
 export function CategoryIcon({ category, size = 36, img, asset }: { category: string; size?: number; img?: string; asset?: string | null }) {
-  if (asset && ['BTC', 'ETH', 'XLM', 'USDC'].includes(asset)) return <span className="shrink-0 rounded-full shadow-[0_6px_16px_-6px_rgb(0_0_0/0.8)]"><AssetLogo asset={asset} size={size} /></span>
+  if (asset && ['BTC', 'ETH', 'XLM', 'USDC'].includes(asset)) return <span className="shrink-0 rounded-full"><AssetLogo asset={asset} size={size} /></span>
   const Icon = CATEGORY_ICON[category] ?? IconMarkets
   return (
-    <span className={`grid shrink-0 place-items-center rounded-xl ring-1 ring-white/5 ${CATEGORY_TINT[category] ?? 'bg-elevated text-text-2'}`} style={{ width: size, height: size }}>
+    <span className={`grid shrink-0 place-items-center rounded-xl ${CATEGORY_TINT[category] ?? 'bg-brand-soft text-brand'}`} style={{ width: size, height: size }}>
       {img ? <img src={img} alt="" className="object-contain" style={{ width: size * 0.62, height: size * 0.62 }} /> : <Icon size={Math.round(size * 0.5)} />}
     </span>
   )
 }
 
 /** Gold / silver / bronze trophy, filled, for ranks 1–3. */
-const METAL = [
-  { a: '#ffe58a', b: '#f0b429', c: '#a86b06', name: 'Gold' },
-  { a: '#f4f7fb', b: '#b9c3d1', c: '#6b778a', name: 'Silver' },
-  { a: '#ffc89a', b: '#d9844a', c: '#8a4a1f', name: 'Bronze' },
+export const METAL = [
+  { name: 'Gold', b: '#e2ab33', c: '#c08a1c', ink: '#4a3200' },
+  { name: 'Silver', b: '#b3bfcf', c: '#8f9db1', ink: '#27364d' },
+  { name: 'Bronze', b: '#cb8550', c: '#a96735', ink: '#43200a' },
 ]
-export function Trophy({ rank, size = 40 }: { rank: 1 | 2 | 3; size?: number }) {
+export function Trophy({ rank, size = 40, plain = false }: { rank: 1 | 2 | 3; size?: number; plain?: boolean }) {
   const m = METAL[rank - 1]
-  const id = `metal-${rank}`
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" role="img" aria-label={`${m.name} trophy`}>
-      <defs>
-        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor={m.a} /><stop offset="0.55" stopColor={m.b} /><stop offset="1" stopColor={m.c} />
-        </linearGradient>
-      </defs>
-      <path d="M14 8h20v10a10 10 0 0 1-20 0z" fill={`url(#${id})`} />
-      <path d="M14 11H8a7 7 0 0 0 7.5 8M34 11h6a7 7 0 0 1-7.5 8" fill="none" stroke={`url(#${id})`} strokeWidth="3" strokeLinecap="round" />
+      <path d="M14 8h20v10a10 10 0 0 1-20 0z" fill={m.b} />
+      <path d="M14 11H8a7 7 0 0 0 7.5 8M34 11h6a7 7 0 0 1-7.5 8" fill="none" stroke={m.b} strokeWidth="3" strokeLinecap="round" />
       <path d="M21 27h6v7h-6z" fill={m.c} />
-      <path d="M15 34h18a2 2 0 0 1 2 2v4H13v-4a2 2 0 0 1 2-2Z" fill={`url(#${id})`} />
-      <path d="M19 12.5c1 0 1.5 6 4 8" fill="none" stroke="#fff" strokeOpacity=".55" strokeWidth="1.6" strokeLinecap="round" />
-      <text x="24" y="21" textAnchor="middle" fontSize="9" fontWeight="800" fill={m.c} fontFamily="Geist Variable, system-ui">{rank}</text>
+      <path d="M15 34h18a2 2 0 0 1 2 2v4H13v-4a2 2 0 0 1 2-2Z" fill={m.b} />
+      <path d="M19 12.5c1 0 1.5 6 4 8" fill="none" stroke="#fff" strokeOpacity="0" strokeWidth="1.6" strokeLinecap="round" />
+      {!plain && <text x="24" y="21" textAnchor="middle" fontSize="9" fontWeight="800" fill={m.ink} fontFamily="Geist Variable, system-ui">{rank}</text>}
     </svg>
   )
 }
@@ -126,18 +117,21 @@ function hashOf(s: string) {
   return h >>> 0
 }
 export function Avatar({ address, size = 40, ring }: { address: string; size?: number; ring?: string }) {
+  // People with a name get their initials; plain wallet addresses keep the pattern.
+  const initials = /^[A-Z][a-z]+ [A-Z]\.$/.test(address) ? address[0] + address.split(' ')[1][0] : null
   const h = hashOf(address)
-  const hue = h % 360, hue2 = (hue + 40 + ((h >> 9) % 80)) % 360
+  const hue = 206 + (h % 12), hue2 = hue + 4
   const cells: [number, number][] = []
   for (let y = 0; y < 5; y++) for (let x = 0; x < 3; x++) {
-    if ((hashOf(address + x + ':' + y) & 1) === 1) { cells.push([x, y]); if (x < 2) cells.push([4 - x, y]) }
+    // The lowest bit of this hash is nearly the same for every address, so a higher one decides.
+    if (((hashOf(address + x + ':' + y) >>> 13) & 1) === 1) { cells.push([x, y]); if (x < 2) cells.push([4 - x, y]) }
   }
   return (
     <span className="avatar-ring grid shrink-0 place-items-center overflow-hidden rounded-full"
-      style={{ width: size, height: size, background: `linear-gradient(140deg, hsl(${hue} 70% 22%), hsl(${hue2} 75% 12%))`, ['--ring' as string]: ring ?? 'rgb(94 162 255 / 0.35)' }}>
-      <svg viewBox="-1 -1 7 7" width={size * 0.62} height={size * 0.62} aria-hidden>
-        {cells.map(([x, y]) => <rect key={`${x}-${y}`} x={x} y={y} width="1.02" height="1.02" rx="0.18" fill={`hsl(${hue2} 90% 68%)`} />)}
-      </svg>
+      style={{ width: size, height: size, background: `hsl(${hue} 78% 91%)`, ['--ring' as string]: ring ?? '#d2dff6' }}>
+      {initials ? <span className="font-bold leading-none text-brand" style={{ fontSize: size * 0.36 }}>{initials}</span> : <svg viewBox="-1 -1 7 7" width={size * 0.62} height={size * 0.62} aria-hidden>
+        {cells.map(([x, y]) => <rect key={`${x}-${y}`} x={x} y={y} width="1.02" height="1.02" rx="0.18" fill={`hsl(${hue2} 72% 50%)`} />)}
+      </svg>}
     </span>
   )
 }

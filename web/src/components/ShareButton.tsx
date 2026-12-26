@@ -7,7 +7,7 @@ export function ShareButton({ title, path, className }: { title: string; path: s
   const url = `${window.location.origin}${path}`
   const share = async () => {
     if (navigator.share) {
-      try { await navigator.share({ title, text: `${title} Make your call on Callboard.`, url }); return } catch { /* cancelled: fall back to copy */ }
+      try { await navigator.share({ title, text: `${title} Make your call on Callboard.`, url }); return } catch (e) { if ((e as Error)?.name === 'AbortError') return }
     }
     try {
       await navigator.clipboard.writeText(url)
@@ -19,7 +19,7 @@ export function ShareButton({ title, path, className }: { title: string; path: s
     }
   }
   return (
-    <button type="button" onClick={share} className={clsx('rounded-full px-3 py-1.5 text-sm font-semibold', className)}>
+    <button type="button" onClick={share} className={clsx('min-h-9 cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-semibold', className)}>
       {copied ? 'Link copied' : 'Share'}
     </button>
   )

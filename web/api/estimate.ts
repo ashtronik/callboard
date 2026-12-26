@@ -5,8 +5,9 @@ import { callboardReader } from '../server/chain.js'
 import { estimateFor } from '../server/estimate.js'
 
 export const GET = handle(async (req) => {
-  const raw = new URL(req.url).searchParams.get('id') ?? ''
-  if (!/^\d{1,10}$/.test(raw)) throw new HttpError(400, 'id must be a market number.')
+  // One spelling per market, or a made-up one would get past the shared answer.
+  const raw = /^\?id=([1-9]\d{0,9})$/.exec(new URL(req.url).search)?.[1]
+  if (!raw) throw new HttpError(400, 'id must be a market number.')
   const id = BigInt(raw)
   const cb = callboardReader()
   const count = (await cb.market_count()).result

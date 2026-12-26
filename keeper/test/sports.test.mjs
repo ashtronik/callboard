@@ -1,26 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { marketsFor, matchGroup, norm, outcomeOf, parseGroup, previousSlug, resultFor } from '../sports.mjs'
+import { matchGroup, norm, outcomeOf, parseGroup, resultFor } from '../sports.mjs'
+import { previousSlug } from '../../estimate/leagues.mjs'
 
 const epl = { slug: 'epl-2026', name: 'Premier League', short: 'EPL', sport: 'soccer' }
-const nba = { slug: 'nba-2026', name: 'NBA', short: 'NBA', sport: 'basketball' }
 const f = { home: 'Arsenal', away: 'Man Utd', kickoff: Date.UTC(2026, 11, 20, 16, 30) / 1000, homeScore: null, awayScore: null }
-
-test('football match opens home, draw and away markets sharing one group', () => {
-  const ms = marketsFor(epl, f, () => 'crest.png', { home: 5200, draw: 2500, away: 2300 })
-  assert.equal(ms.length, 3)
-  assert.deepEqual(ms.map((m) => m.outcome), ['home', 'draw', 'away'])
-  assert.ok(ms.every((m) => m.group === 'EPL|2026-12-20|Arsenal|Man Utd'))
-  assert.equal(ms.reduce((s, m) => s + m.yes_bps, 0), 10000)
-  assert.ok(ms.every((m) => m.close === f.kickoff && m.rules.length < 1200 && m.question.length < 200))
-})
-
-test('basketball game opens one home market', () => {
-  const ms = marketsFor(nba, { ...f, home: 'Boston Celtics', away: 'Washington Wizards' }, () => '', { home: 8000, away: 2000 })
-  assert.equal(ms.length, 1)
-  assert.equal(ms[0].question, 'Will the Boston Celtics beat the Washington Wizards?')
-  assert.equal(ms[0].yes_bps, 8000)
-})
 
 test('results map to each outcome market', () => {
   const home = { ...f, homeScore: 2, awayScore: 1 }
@@ -50,11 +34,11 @@ test('ladder strikes are readable and distinct', async () => {
   assert.equal(roundStrike(0.1146 * 1.1), 0.125)
 })
 
-test('questions read naturally and map back to outcomes (new and old wording)', () => {
-  const ms = marketsFor(epl, f, () => '', { home: 5200, draw: 2500, away: 2300 })
-  assert.deepEqual(ms.map((m) => m.question), ['Will Arsenal beat Man Utd?', 'Will Arsenal vs Man Utd end in a draw?', 'Will Man Utd beat Arsenal?'])
-  for (const m of ms) assert.equal(outcomeOf(m.question, m.group), m.outcome)
+test('every wording used so far names the right outcome', () => {
   const g = matchGroup(epl, f)
+  assert.equal(outcomeOf('Will Arsenal beat Man Utd?', g), 'home')
+  assert.equal(outcomeOf('Will Arsenal vs Man Utd end in a draw?', g), 'draw')
+  assert.equal(outcomeOf('Will Man Utd beat Arsenal?', g), 'away')
   assert.equal(outcomeOf('Arsenal win vs Man Utd?', g), 'home')
   assert.equal(outcomeOf('Man Utd win at Arsenal?', g), 'away')
   assert.equal(outcomeOf('Arsenal vs Man Utd ends in a draw?', g), 'draw')

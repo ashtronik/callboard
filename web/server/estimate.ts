@@ -85,7 +85,7 @@ export async function estimateFor(m: Market): Promise<EstimateResponse> {
     if (!league) return { outcome, labels, opening, current: null, reason: 'Unknown league.' }
     const data = await memo(`league:${league.slug}`, () => leagueData(league)) as { current: ResultRow[]; previous: ResultRow[] }
     const kickoff = Number(m.close_time)
-    const est = matchEstimate(league, { home: g.home, away: g.away, kickoff }, data, null, Math.min(now(), kickoff))
+    const est = matchEstimate(league, { home: g.home, away: g.away, kickoff }, data, Math.min(now(), kickoff))
     if (!est) return { outcome, labels, opening, current: null, reason: 'Not enough past results to estimate this match.' }
     return { outcome, labels, opening, current: toCurrent(est, outcome) }
   }

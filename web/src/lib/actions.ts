@@ -2,12 +2,12 @@
 // - a Google account: the server signs from the user's app wallet (/api/tx)
 // - an external wallet or the guest wallet: signed here in the browser.
 // The arguments never include the acting address; it is always "me".
-import type { contract } from '@stellar/stellar-sdk'
+import type { SignTransaction } from '@stellar/stellar-sdk/contract'
 import { Client as CallboardClient, type Kind, type Outcome } from '../contracts/callboard'
 import { Client as TusdClient } from '../contracts/tusd'
 import { config } from './config'
 import { sendWithRetry } from './chain'
-import { accountApi } from './account'
+import { accountApi, needOnline } from './account'
 
 export type ActionArgs = {
   buy: { id: bigint; yes: boolean; amount: bigint; min_shares: bigint }
@@ -29,7 +29,7 @@ export type ActionName = keyof ActionArgs
 
 export interface LocalSigner {
   publicKey: string
-  signTransaction: NonNullable<contract.ClientOptions['signTransaction']>
+  signTransaction: SignTransaction
 }
 
 export type Signer =
@@ -70,6 +70,7 @@ async function local<N extends ActionName>(s: LocalSigner, name: N, a: ActionArg
 
 /** Runs an action as the given signer. Returns the contract result and tx hash. */
 export async function perform<N extends ActionName>(signer: Signer, name: N, args: ActionArgs[N]): Promise<{ result: unknown; hash?: string }> {
+  needOnline()
   if (signer.kind === 'app') {
     const r = await accountApi.tx(name, args as Record<string, unknown>)
     return { result: r.result, hash: r.hash }

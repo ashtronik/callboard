@@ -7,11 +7,12 @@ import { accountApi, ApiError, type Me } from './lib/account'
 import { connectExternal, disconnectExternal, savedExternal, signWithExternal, type ExternalWallet } from './lib/externalWallet'
 import { perform, type ActionArgs, type ActionName, type Signer } from './lib/actions'
 import { mergeFresh, progress } from './lib/freshness'
+import { placeBet, type Order, type Placed } from './lib/placeBet'
+import { priceText } from './lib/betCard'
+import { tusdDown } from './lib/format'
+import { askAgainIn, TELL_AFTER, walletFor, type TradingWith } from './lib/tradingWallet'
 
 interface Toast { id: number; kind: 'ok' | 'err'; text: string; href?: string; hrefLabel?: string }
-
-/** Which wallet trades: the account's app wallet, a connected wallet, or the guest wallet. */
-export type TradingWith = 'app' | 'external' | 'guest'
 
 interface AppState {
   /** Signed-in Callboard account (Google), or null. */
@@ -46,7 +47,12 @@ interface AppState {
   refreshMe: () => Promise<void>
   faucet: () => Promise<void>
   /** Runs an action as the current trading wallet with a busy label and a result toast. */
-  run: <N extends ActionName>(label: string, done: string, name: N, args: ActionArgs[N]) => Promise<unknown | undefined>
+  run: <N extends ActionName>(label: string, done: string | ((result: unknown) => string), name: N, args: ActionArgs[N]) => Promise<unknown | undefined>
+  /**
+   * Buys or sells one bet on a match. A refusal comes back instead of being
+   * shown, so the card that asked can show it where the person is looking.
+   */
+  bet: (order: Order, title: string) => Promise<Placed | ApiError>
   toast: (t: Omit<Toast, 'id'>) => void
 }
 
@@ -63,6 +69,9 @@ const TRADING_KEY = 'callboard.tradingWith'
 export function AppProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null)
   const [meLoading, setMeLoading] = useState(true)
+  /** True until the server has said once whether somebody is signed in. */
+  const [meUnknown, setMeUnknown] = useState(true)
+  const [meFailures, setMeFailures] = useState(0)
   const [external, setExternal] = useState<ExternalWallet | null>(() => savedExternal())
   const [guest, setGuest] = useState<Wallet | null>(() => loadWallet())
   const [preferred, setPreferred] = useState<TradingWith | null>(() => localStorage.getItem(TRADING_KEY) as TradingWith | null)
@@ -81,15 +90,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setTimeout(() => setToasts((xs) => xs.filter((x) => x.id !== id)), 6500)
   }, [])
 
-  // The trading wallet: the user's choice if still available, else the best available.
-  const tradingWith: TradingWith | null = useMemo(() => {
-    const available = (t: TradingWith) => (t === 'app' ? !!me : t === 'external' ? !!external : !!guest)
-    if (preferred && available(preferred)) return preferred
-    if (me) return 'app'
-    if (external) return 'external'
-    if (guest) return 'guest'
-    return null
-  }, [preferred, me, external, guest])
+  const tradingWith = walletFor(preferred, { me: !!me, unknown: meUnknown, external: !!external, guest: !!guest })
 
   const signer: Signer | null = useMemo(() => {
     if (tradingWith === 'app' && me) return { kind: 'app', address: me.appWallet }
@@ -113,13 +114,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const refreshMe = useCallback(async () => {
     try {
       setMe(await accountApi.me())
-    } catch {
-      setMe(null)
-    } finally {
+      setMeUnknown(false)
       setMeLoading(false)
+      setMeFailures(0)
+    } catch {
+      // "Could not ask" is not "signed out": keep what we know and ask again.
+      setMeFailures((n) => n + 1)
     }
   }, [])
   useEffect(() => { refreshMe() }, [refreshMe])
+  useEffect(() => {
+    if (!meFailures) return
+    if (meFailures === TELL_AFTER) {
+      setMeLoading(false)
+      toast({ kind: 'err', text: "We can't check your account right now. Trying again." })
+    }
+    const t = setTimeout(refreshMe, askAgainIn(meFailures))
+    return () => clearTimeout(t)
+  }, [meFailures, refreshMe, toast])
 
   // Background refreshes skip if one ran in the last 10 s: /api/markets is edge-cached
   // for 10 s, so an earlier request would only return the same data.
@@ -146,14 +158,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setMarkets(mergeFresh(list, fresh.current))
       setMarketsError(null)
     } catch {
-      setMarketsError('Could not reach Stellar testnet. Retrying…')
+      setMarketsError('Could not reach Stellar testnet. Trying again.')
     }
   }, [])
 
+  // Always about the wallet in use now: an action can start before its wallet exists, as a new guest's does.
+  const shown = useRef(address)
   const refreshBalance = useCallback(async () => {
-    if (!address) { setBalance(null); return }
-    setBalance(await balanceOf(address).catch(() => null))
-  }, [address])
+    const whose = shown.current
+    if (!whose) return
+    const found = await balanceOf(whose).catch(() => null)
+    // A slow answer must not land on the next wallet, and a failed one says nothing new.
+    if (found !== null && shown.current === whose) setBalance(found)
+  }, [])
 
   // Refresh while the tab is visible; catch up as soon as it becomes visible.
   useEffect(() => {
@@ -164,11 +181,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVisible) }
   }, [refresh])
   useEffect(() => {
+    shown.current = address
     setBalance(null)
     refreshBalance()
     const t = setInterval(() => { if (!document.hidden) refreshBalance() }, 20_000)
     return () => clearInterval(t)
-  }, [refreshBalance])
+  }, [address, refreshBalance])
 
   const afterSignIn = useCallback(async (r: { newAccount: boolean; granted: boolean }) => {
     await refreshMe()
@@ -178,7 +196,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [refreshMe, setTradingWith, toast])
 
   const signInWithGoogle = useCallback(async (credential: string) => {
-    setBusy('Signing you in (first time: about 10 seconds)')
+    setBusy('Signing you in')
     try {
       await afterSignIn(await accountApi.signInWithGoogle(credential))
     } catch (e) {
@@ -200,7 +218,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [afterSignIn, toast])
 
   const signOut = useCallback(async () => {
-    await accountApi.signOut().catch(() => {})
+    try {
+      await accountApi.signOut()
+    } catch {
+      toast({ kind: 'err', text: 'You are still signed in. Check your connection and sign out again.' })
+      return
+    }
     setMe(null)
     toast({ kind: 'ok', text: 'Signed out. Your balance and positions are kept with your account.' })
   }, [toast])
@@ -282,11 +305,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setBusy(label)
     try {
       const { result, hash } = await perform(signer, name, args)
-      toast({ kind: 'ok', text: done, href: hash ? txLink(hash) : undefined })
+      toast({ kind: 'ok', text: typeof done === 'string' ? done : done(result), href: hash ? txLink(hash) : undefined })
       // Read the traded market straight from the chain so every page shows the new price now.
       const id = (args as { id?: bigint }).id
       if (typeof id === 'bigint') fetchMarket(id).then(upsertMarket).catch(() => {})
-      tradesChanged(typeof id === 'bigint' ? id : undefined)
+      tradesChanged()
       refresh()
       refreshBalance()
       // The edge cache can serve the pre-trade list for up to 10 s; refresh again after it expires.
@@ -304,6 +327,34 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setBusy(null)
     }
   }, [signer, refresh, refreshBalance, toast, upsertMarket])
+
+  const bet: AppState['bet'] = useCallback(async (order, title) => {
+    if (!signer) {
+      setSignInOpen(true)
+      return new ApiError('Sign in to continue.', 401, 'signed_out')
+    }
+    setBusy(order.buy ? 'Placing your bet' : 'Selling your shares')
+    try {
+      const r = await placeBet(signer, order)
+      const got = r.received === null || r.price === null ? null
+        : order.buy ? `You bought ${tusdDown(r.received)} shares at ${priceText(r.price)}` : `You sold for ${tusdDown(r.received)} tUSD`
+      toast({ kind: 'ok', text: `${got ?? (order.buy ? 'Your bet went through' : 'Your sale went through')}: ${title}.`, href: r.hash ? txLink(r.hash) : undefined })
+      refreshBalance()
+      return r
+    } catch (e) {
+      console.error(e)
+      const known = e instanceof ApiError ? e : new ApiError(explainError(e), 0)
+      if (known.status === 401) {
+        setMe(null)
+        setSignInOpen(true)
+      }
+      // A lost answer can still have moved money.
+      if (known.code === 'unconfirmed') refreshBalance()
+      return known
+    } finally {
+      setBusy(null)
+    }
+  }, [signer, refreshBalance, toast])
 
   const faucet = useCallback(async () => {
     if (!signer) {
@@ -326,21 +377,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     me, meLoading, external, guest, tradingWith, setTradingWith, address, balance, markets, marketsError, busy, now,
     signInOpen, openSignIn: () => setSignInOpen(true), closeSignIn: () => setSignInOpen(false),
     signInWithGoogle, devSignIn, signOut, startGuest, connectWallet, disconnectWallet, linkWallet, unlinkWallet,
-    refresh, upsertMarket, refreshMe, faucet, run, toast,
+    refresh, upsertMarket, refreshMe, faucet, run, bet, toast,
   }), [me, meLoading, external, guest, tradingWith, setTradingWith, address, balance, markets, marketsError, busy, now,
     signInOpen, signInWithGoogle, devSignIn, signOut, startGuest, connectWallet, disconnectWallet, linkWallet, unlinkWallet,
-    refresh, upsertMarket, refreshMe, faucet, run, toast])
+    refresh, upsertMarket, refreshMe, faucet, run, bet, toast])
 
   return (
     <Ctx.Provider value={value}>
       {children}
-      <div className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-[min(92vw,380px)] flex-col gap-2" aria-live="polite">
+      <div className="pointer-events-none fixed inset-x-4 top-3 z-[70] flex flex-col gap-2 lg:inset-x-auto lg:bottom-6 lg:left-6 lg:top-auto lg:w-[380px]" aria-live="polite">
         <AnimatePresence>
           {busy && (
             <motion.div key="busy" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
               role="status" className="pointer-events-auto flex items-center gap-3 rounded-xl border border-border-hover bg-surface px-4 py-3 text-sm text-text shadow-lg">
               <span aria-hidden className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-brand/25 border-t-brand" />
-              {busy}…
+              {busy}
             </motion.div>
           )}
           {toasts.map((t) => (

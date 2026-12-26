@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useApp } from '../state'
 import { accountApi, loadGoogleIdentity } from '../lib/account'
 import { LogoTile } from './Logo'
+import { useDialog } from '../lib/useDialog'
 import { prepareGuest } from '../lib/wallet'
 import { IconArrowRight, IconSpark, IconWallet } from './icons'
 
@@ -27,57 +29,55 @@ function GoogleButton({ clientId, onCredential }: { clientId: string; onCredenti
     loadGoogleIdentity().then(() => {
       if (!alive || !ref.current || !window.google) return
       window.google.accounts.id.initialize({ client_id: clientId, callback: (r) => onCredential(r.credential) })
-      window.google.accounts.id.renderButton(ref.current, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', width: 320 })
+      window.google.accounts.id.renderButton(ref.current, { theme: 'filled_blue', size: 'large', shape: 'pill', text: 'continue_with', width: 320 })
     }).catch(() => setFailed(true))
     return () => { alive = false }
   }, [clientId, onCredential])
   if (failed) return <p className="text-sm text-no">Google sign-in could not load. Check your connection or try a wallet.</p>
-  // The page is color-scheme: dark; Google's iframe is light. Matching schemes keeps the iframe transparent (no white box around the pill).
-  return <div ref={ref} className="flex min-h-11 justify-center" style={{ colorScheme: 'light' }} />
+  return <div ref={ref} className="flex min-h-11 justify-center" />
 }
 
 /** Sign-in choices: Google account (recommended), a Stellar wallet, or a guest wallet. */
 export function SignInDialog() {
   const { signInOpen, closeSignIn, signInWithGoogle, devSignIn, connectWallet, startGuest, busy } = useApp()
   const [cfg, setCfg] = useState<{ googleClientId: string; devLogin: boolean } | null>(null)
+  const [cfgFailed, setCfgFailed] = useState(false)
   const [devName, setDevName] = useState('alice')
 
   // Fund a guest test account in the background so "Try as a guest" is quick.
   useEffect(() => { if (signInOpen) prepareGuest() }, [signInOpen])
 
   useEffect(() => {
-    if (signInOpen && !cfg) accountApi.config().then(setCfg).catch(() => setCfg({ googleClientId: '', devLogin: false }))
-  }, [signInOpen, cfg])
+    if (signInOpen && !cfg && !cfgFailed) accountApi.config().then(setCfg).catch(() => setCfgFailed(true))
+  }, [signInOpen, cfg, cfgFailed])
 
-  useEffect(() => {
-    if (!signInOpen) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeSignIn() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [signInOpen, closeSignIn])
+  const box = useRef<HTMLDivElement>(null)
+  useDialog(box, signInOpen, closeSignIn)
 
-  return (
+  return createPortal(
     <AnimatePresence>
       {signInOpen && (
-        <motion.div className="fixed inset-0 z-50 flex items-end justify-center bg-[#050912]/70 backdrop-blur-sm md:items-center" onClick={closeSignIn}
+        <motion.div className="fixed inset-0 z-[60] flex items-end justify-center bg-[#14294f]/45 md:items-center" onClick={closeSignIn}
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          <motion.div role="dialog" aria-modal="true" aria-labelledby="signin-title" onClick={(e) => e.stopPropagation()}
-            className="panel-glow w-full max-w-md overflow-hidden rounded-t-2xl border border-border-hover md:rounded-2xl"
+          <motion.div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="signin-title" onClick={(e) => e.stopPropagation()}
+            className="panel-glow max-h-[92dvh] w-full max-w-md overflow-y-auto overscroll-contain outline-none rounded-t-2xl border border-border-hover md:rounded-2xl"
             initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 24, opacity: 0 }} transition={{ duration: 0.2 }}>
             <div className="relative border-b border-border px-6 pb-5 pt-6">
               <button onClick={closeSignIn} aria-label="Close" className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-lg text-xl leading-none text-text-2 hover:bg-elevated hover:text-text">×</button>
               <LogoTile size={44} />
-              <h2 id="signin-title" className="mt-4 text-[24px] font-bold tracking-[-0.02em]">Make your first <span className="text-accent">call</span></h2>
-              <p className="mt-1.5 text-[14px] text-text-2">Sign in and trade on sports, crypto, politics and more.</p>
+              <h2 id="signin-title" className="mt-4 text-[24px] font-bold tracking-[-0.02em]">Make your first <span className="text-brand">call</span></h2>
+              <p className="mt-1.5 text-pretty text-[14px] text-text-2">Sign in and trade on sports, crypto, politics and more.</p>
               <div className="mt-4 flex flex-wrap gap-2 text-[12px] font-semibold">
                 <span className="rounded-full bg-yes px-2.5 py-1 text-on-yes">1,000 tUSD to start</span>
-                <span className="rounded-full bg-brand-soft px-2.5 py-1 text-brand">Stellar testnet · test money only</span>
+                <span className="rounded-full bg-surface px-2.5 py-1 text-brand">Test money only</span>
               </div>
             </div>
             <div className="p-6">
 
             <section className="space-y-2">
-              {cfg === null ? (
+              {cfgFailed ? (
+                <p role="status" className="rounded-lg border border-border px-3 py-2 text-sm text-text-2">Google sign-in could not load. <button type="button" onClick={() => setCfgFailed(false)} className="min-h-9 font-semibold text-brand underline">Try again</button></p>
+              ) : cfg === null ? (
                 <div className="h-11 animate-pulse rounded-full bg-elevated" />
               ) : cfg.googleClientId ? (
                 <GoogleButton clientId={cfg.googleClientId} onCredential={signInWithGoogle} />
@@ -113,6 +113,5 @@ export function SignInDialog() {
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
-  )
+    </AnimatePresence>, document.body)
 }

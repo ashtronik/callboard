@@ -1,21 +1,22 @@
-// Callboard keeper. Runs on a schedule (GitHub Actions) and does four jobs:
+// Callboard keeper. Runs on a schedule (GitHub Actions) and does five jobs:
 // 1. publishes curated markets from markets/curated.json that aren't on chain yet,
 // 2. keeps one daily price market open per feed (BTC, ETH, XLM),
 // 3. settles price markets whose close time has passed (from the oracles),
-// 4. finalizes event markets whose dispute window has passed.
+// 4. proposes results for the match markets already open on this contract,
+// 5. finalizes event markets whose dispute window has passed.
+// It opens no match markets: those are live bets at bookmakers' prices, opened
+// by the web server when somebody first buys one (web/server/liveOps.ts).
 // Every action is an ordinary contract call; the keeper has no special powers
 // except that, on testnet, its key is also the tUSD admin used to mint seed liquidity.
 //
-// Opening odds come from Callboard's estimate engine (../estimate): football
-// Elo + Poisson (+ bookmaker consensus when ODDS_API_KEY is set), price
-// markets from a lognormal volatility model. The opening snapshot is written
-// into each market's rules on chain.
+// Price markets open at Callboard's estimate (../estimate), a lognormal
+// volatility model. The opening snapshot is written into each market's rules.
 //
-// Env: KEEPER_SECRET (testnet secret key). Optional: DRY_RUN=1, ODDS_API_KEY.
-import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
+// Env: KEEPER_SECRET (testnet secret key). Optional: DRY_RUN=1.
+import { readFileSync } from 'node:fs'
 import { Keypair, contract } from '@stellar/stellar-sdk'
-import { LEAGUES, crests, fixtures, marketsFor, matchGroup, outcomeOf, previousSlug, resultFor } from './sports.mjs'
-import { annualVol, dailyCloses, embedEstimate, fetchLeagueOdds, matchEstimate, priceEstimate } from '../estimate/index.mjs'
+import { LEAGUES, fixtures, matchGroup, outcomeOf, resultFor } from './sports.mjs'
+import { annualVol, dailyCloses, embedEstimate, priceEstimate } from '../estimate/index.mjs'
 import { roundStrike } from './strikes.mjs'
 
 const dep = JSON.parse(readFileSync(new URL('../deployments/testnet.json', import.meta.url)))
@@ -24,10 +25,6 @@ const DRY = process.env.DRY_RUN === '1'
 const UNIT = 10_000_000n
 const DEC14 = 100_000_000_000_000n
 const DAILY_FEEDS = ['BTC', 'ETH', 'XLM']
-// Open match markets this many days ahead, at most this many new markets per run.
-const HORIZON_DAYS = Number(process.env.HORIZON_DAYS ?? 7)
-const MAX_NEW = Number(process.env.MAX_NEW ?? 45)
-const MATCH_SEED = 2_000n
 const PRICE_SEED = 3_000n
 
 if (!process.env.KEEPER_SECRET) throw new Error('KEEPER_SECRET is not set')
@@ -219,77 +216,6 @@ async function settleAndFinalize(markets) {
   }
 }
 
-const ODDS_CACHE = new URL('./.cache/', import.meta.url)
-const ODDS_MAX_AGE = 12 * 3600 // at most one Odds API call per league per 12 h
-
-/**
- * Bookmaker odds for a league: cached snapshot if fresh, else one API call.
- * Snapshots are kept (latest per league + dated copies) so the opening
- * evidence can be checked later. Null when there is no key or on failure.
- */
-async function leagueOdds(short) {
-  const key = process.env.ODDS_API_KEY
-  if (!key) return null
-  mkdirSync(ODDS_CACHE, { recursive: true })
-  const file = new URL(`odds-${short}.json`, ODDS_CACHE)
-  if (existsSync(file)) {
-    const snap = JSON.parse(readFileSync(file))
-    if (now() - snap.fetchedAt < ODDS_MAX_AGE) return snap
-  }
-  try {
-    const snap = await fetchLeagueOdds(short, key)
-    if (!snap) return null
-    writeFileSync(file, JSON.stringify(snap))
-    writeFileSync(new URL(`odds-${short}-${new Date().toISOString().slice(0, 13)}.json`, ODDS_CACHE), JSON.stringify(snap))
-    log(`odds ${short}: ${snap.events.length} events, ${snap.remaining} requests left this month`)
-    return snap
-  } catch (e) {
-    log('odds unavailable', short, e.message, '- using the model alone')
-    return null
-  }
-}
-
-async function sportsMarkets(markets) {
-  // One key per match outcome, so new wording never re-opens an old market.
-  const have = new Set(markets.filter((m) => m.group).map((m) => `${m.group}#${outcomeOf(m.question, m.group)}`))
-  let created = 0
-  const horizon = now() + HORIZON_DAYS * 86400
-  // Soonest matches first, across all leagues.
-  const queue = []
-  for (const league of LEAGUES) {
-    let fx, prev, crestOf
-    try {
-      [fx, prev, crestOf] = await Promise.all([fixtures(league), fixtures(league, previousSlug(league.slug)).catch(() => []), crests(league)])
-    } catch (e) { log('feed error', league.slug, e.message); continue }
-    const data = { current: fx, previous: prev }
-    for (const f of fx) if (f.kickoff > now() + 3600 && f.kickoff < horizon) queue.push({ league, f, crestOf, data })
-  }
-  queue.sort((a, b) => a.f.kickoff - b.f.kickoff)
-  const odds = new Map()
-  for (const { league, f, crestOf, data } of queue) {
-    if (created >= MAX_NEW) break
-    const group = matchGroup(league, f)
-    const outcomes = league.sport === 'basketball' ? ['home'] : ['home', 'draw', 'away']
-    if (outcomes.every((o) => have.has(`${group}#${o}`))) continue
-    if (!odds.has(league.short)) odds.set(league.short, await leagueOdds(league.short))
-    const est = matchEstimate(league, f, data, odds.get(league.short))
-    if (!est) { log('not enough results to estimate', league.short, f.home, 'vs', f.away, '- skipped'); continue }
-    // Per-market check, so a match missing one of its markets gets it next run.
-    const ms = marketsFor(league, f, crestOf, est.bps).filter((m) => !have.has(`${group}#${m.outcome}`))
-    await ensureSeedBalance(MATCH_SEED * UNIT * BigInt(ms.length))
-    for (const m of ms) {
-      const id = await send(`create ${league.short} ${m.question} at ${m.yes_bps} bps (${est.method})`, () => cb.create_market({
-        creator: kp.publicKey(), question: m.question, category: 'Sports', rules: embedEstimate(m.rules, est, m.outcome), source: m.source,
-        group: m.group, image: m.image, close_time: BigInt(m.close), kind: { tag: 'Event', values: undefined },
-        seed: MATCH_SEED * UNIT, yes_bps: BigInt(m.yes_bps),
-      }))
-      if (id !== null) have.add(`${group}#${m.outcome}`)
-      if (id !== null || DRY) created++
-    }
-  }
-  log(`sports: ${created} new markets (queue ${queue.length})`)
-}
-
 /** Propose results for finished matches (anyone can dispute within the window). */
 async function proposeSportsResults(markets) {
   const cfg = (await cb.get_config()).result
@@ -320,5 +246,4 @@ await proposeSportsResults(markets)
 await publishCurated(markets)
 await dailyPriceMarkets(markets)
 await yearEndLadders(markets)
-await sportsMarkets(markets)
 log('done')

@@ -4,14 +4,12 @@
 // The estimate opens a market (its opening price). After that, trading sets
 // the price; estimates never overwrite it.
 import { basketballModel, footballModel } from './football.mjs'
-import { consensus } from './odds.mjs'
-import { blend, toBps, bookWeight } from './combine.mjs'
+import { toBps } from './combine.mjs'
 import { probAbove, sigmas } from './price.mjs'
 
 export { norm, sameTeam } from './teams.mjs'
-export { fetchLeagueOdds, ODDS_SPORT } from './odds.mjs'
 export { dailyCloses, annualVol, spotPrice } from './price.mjs'
-export { LEAGUES, leagueData, previousSlug, parseGroup, outcomeOf } from './leagues.mjs'
+export { LEAGUES, ODDS_SPORT, leagueData, previousSlug, parseGroup, outcomeOf } from './leagues.mjs'
 
 const pct = (x) => `${Math.round(x * 100)}%`
 const ord = (n) => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th')
@@ -23,14 +21,12 @@ const per = (x, n) => (n ? (x / n).toFixed(1) : '–')
  * @param league  { short, name, sport, slug }
  * @param match   { home, away, kickoff }
  * @param data    { current, previous } result rows
- * @param odds    league odds snapshot from fetchLeagueOdds, or null
  */
-export function matchEstimate(league, match, data, odds, now = Math.floor(Date.now() / 1000)) {
+export function matchEstimate(league, match, data, now = Math.floor(Date.now() / 1000)) {
   const isFootball = league.sport !== 'basketball'
   const model = isFootball ? footballModel(match, data, now) : basketballModel(match, data, now)
   if (!model) return null
-  const book = consensus(odds, match)
-  const outcomes = blend(model.probs, book)
+  const outcomes = model.probs
   const bps = toBps(outcomes)
   const d = model.detail
   const H = match.home, A = match.away
@@ -38,8 +34,6 @@ export function matchEstimate(league, match, data, odds, now = Math.floor(Date.n
   const signals = [
     { label: isFootball ? 'Model (Elo + Poisson goals)' : 'Model (Elo ratings)', value: fmt(model.probs) },
   ]
-  if (book) signals.push({ label: 'Bookmaker consensus', value: `${fmt(book.probs)} (median of ${book.books} bookmakers, margin removed; weight ${Math.round(bookWeight(book.books) * 100)}%)` })
-  else signals.push({ label: 'Bookmaker consensus', value: 'Not used (no odds available for this match)' })
   signals.push({ label: 'Strength rating (Elo)', value: `${H} ${d.elo.home} · ${A} ${d.elo.away}` })
   if (isFootball) {
     signals.push({ label: 'Expected goals (model)', value: `${H} ${d.xg.home} · ${A} ${d.xg.away}` })
@@ -58,13 +52,11 @@ export function matchEstimate(league, match, data, odds, now = Math.floor(Date.n
   if (isFootball && d.h2h?.length) signals.push({ label: 'Recent meetings', value: d.h2h.map((g) => `${g.home} ${g.score} ${g.away}`).join(' · ') })
   return {
     v: 1,
-    method: (isFootball ? 'football-elo-poisson' : 'basketball-elo') + (book ? '+bookmakers' : ''),
+    method: isFootball ? 'football-elo-poisson' : 'basketball-elo',
     asOf: now,
     outcomes, bps, signals,
-    inputs: { model: model.probs, book: book ? { probs: book.probs, books: book.books } : null },
     sources: [
       { name: `${league.name} results (fixturedownload.com), ${d.games.thisSeason} this season + ${d.games.lastSeason} last season`, url: `https://fixturedownload.com/results/${league.slug}` },
-      ...(book ? [{ name: 'The Odds API (bookmaker prices)', url: 'https://the-odds-api.com' }] : []),
     ],
     note: 'Injuries, suspensions and lineups are not included (no reliable free source).',
   }
@@ -109,13 +101,12 @@ const MAX_RULES = 1200 // contract limit (bytes)
 
 /**
  * Append a compact opening snapshot to rules: method, time, this market's
- * outcome key, final probabilities, and the inputs (model vs bookmakers, or
- * spot / volatility). The full explanation is rebuilt from the same sources.
+ * outcome key, final probabilities, and the spot price and volatility used.
+ * The full explanation is rebuilt from the same sources.
  */
 export function embedEstimate(rules, est, outcome) {
   const r3 = (o) => o && Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.round(v * 1000) / 1000]))
   const snap = { m: est.method, t: est.asOf, o: outcome, p: r3(est.outcomes) }
-  if (est.inputs?.model) { snap.mp = r3(est.inputs.model); if (est.inputs.book) { snap.bp = r3(est.inputs.book.probs); snap.bn = est.inputs.book.books } }
   if (est.inputs?.spot) { snap.s = Number(est.inputs.spot.toPrecision(6)); snap.v = Math.round(est.inputs.vol * 1000) / 1000 }
   let out = rules + ESTIMATE_TAG + JSON.stringify(snap)
   if (new TextEncoder().encode(out).length > MAX_RULES) {

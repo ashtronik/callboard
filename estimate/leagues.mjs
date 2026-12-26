@@ -1,4 +1,4 @@
-// Leagues Callboard opens match markets for, and their public result feeds
+// Leagues with match markets on the first contract, and their public result feeds
 // (fixturedownload.com JSON, no key). Shared by the keeper and the web API.
 
 export const LEAGUES = [
@@ -8,6 +8,12 @@ export const LEAGUES = [
   { slug: 'bundesliga-2026', name: 'Bundesliga', short: 'BL', sport: 'soccer', espn: 'soccer/ger.1' },
   { slug: 'nba-2026', name: 'NBA', short: 'NBA', sport: 'basketball', espn: 'basketball/nba' },
 ]
+
+/** The same leagues on The Odds API. */
+export const ODDS_SPORT = {
+  EPL: 'soccer_epl', LaLiga: 'soccer_spain_la_liga', SerieA: 'soccer_italy_serie_a',
+  BL: 'soccer_germany_bundesliga', NBA: 'basketball_nba',
+}
 
 /** Last season's feed slug, e.g. epl-2026 → epl-2025. */
 export const previousSlug = (slug) => slug.replace(/(\d{4})$/, (y) => String(Number(y) - 1))

@@ -13,22 +13,32 @@ export interface Me {
 export class ApiError extends Error {
   status: number
   code?: string
-  constructor(message: string, status: number, code?: string) {
+  /** The price right now, when the one asked for is gone. */
+  price?: bigint
+  constructor(message: string, status: number, code?: string, price?: bigint) {
     super(message)
     this.status = status
     this.code = code
+    this.price = price
   }
 }
 
-async function api<T>(path: string, body?: unknown): Promise<T> {
+/** Refuses before anything is sent, so nobody waits for an answer that can't come. */
+export function needOnline(): void {
+  if (navigator.onLine === false) throw new ApiError('You are offline, so nothing was sent.', 503, 'offline')
+}
+
+/** `patience` is how many milliseconds to wait for an answer. */
+export async function api<T>(path: string, body?: unknown, patience?: number): Promise<T> {
   const res = await fetch(path, {
     method: body === undefined ? 'GET' : 'POST',
     headers: body === undefined ? undefined : { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
     credentials: 'same-origin',
+    signal: patience === undefined ? undefined : AbortSignal.timeout(patience),
   })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new ApiError(data.error ?? 'Request failed.', res.status, data.code)
+  if (!res.ok) throw new ApiError(data.error ?? 'Request failed.', res.status, data.code, typeof data.price === 'string' ? BigInt(data.price) : undefined)
   return data as T
 }
 

@@ -15,7 +15,7 @@ export function LogoMark({ size = 28, accent = true }: { size?: number; accent?:
 /** Mark on a blue tile: the app icon. */
 export function LogoTile({ size = 32 }: { size?: number }) {
   return (
-    <span className="grid shrink-0 place-items-center rounded-[10px] bg-[linear-gradient(140deg,#3d7dff,#1e4fc2)] text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_6px_18px_-6px_rgb(47_111_232/0.8)]"
+    <span className="grid shrink-0 place-items-center rounded-[10px] bg-brand-strong text-white"
       style={{ width: size, height: size }}>
       <svg width={size * 0.72} height={size * 0.72} viewBox="0 0 32 32" aria-hidden>
         <path d="M23.66 9.57A10 10 0 1 0 23.66 22.43" fill="none" stroke="currentColor" strokeWidth="4.2" />

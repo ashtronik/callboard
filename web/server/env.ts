@@ -18,6 +18,10 @@ export const env = {
   get userIdPepper() { return required('USER_ID_PEPPER') },
   /** Testnet admin key: registry writes and the one-time starting balance. */
   get adminSecret() { return required('ADMIN_SECRET') },
+  /** Signs prices for live bets; the contract knows its public half. */
+  get livePriceSecret() { return required('LIVE_PRICE_SECRET') },
+  /** Opens, pauses and calls live bets. */
+  get liveOperatorSecret() { return required('LIVE_OPERATOR_SECRET') },
   get production() { return process.env.VERCEL_ENV === 'production' },
 }
 
@@ -26,9 +30,9 @@ export const chain = {
   networkPassphrase: deployment.networkPassphrase,
   callboard: deployment.callboard,
   tusd: deployment.tusd,
+  /** LIVE_CONTRACT points at an earlier deployment, to finish paying its bets. */
+  live: process.env.LIVE_CONTRACT ?? deployment.live,
   accounts: (deployment as { accounts?: string }).accounts ?? '',
-  /** An existing account used as the source of read-only simulations. */
-  readSource: deployment.admin,
   friendbot: 'https://friendbot.stellar.org',
 }
 
