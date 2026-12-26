@@ -8,6 +8,7 @@ const people = vi.hoisted(() => ({ latest: vi.fn(), latestOn: vi.fn(), readRecor
 vi.mock('../history', () => ({ latest: people.latest, latestOn: people.latestOn }))
 vi.mock('../record', () => ({ readRecords: people.readRecords }))
 const { GET } = await import('../../api/live')
+const { readMatchId } = await import('../list')
 
 const get = (query: string) => GET(new Request(`https://callboard.test/api/live${query}`))
 beforeEach(() => { vi.clearAllMocks() })
@@ -21,7 +22,7 @@ describe('asking for player bets', () => {
     expect(await res.json()).toEqual({ bets: [{ id: '7' }], pricesDown: false, at })
     expect(list.listPlayers).toHaveBeenCalledWith('EPL:401878737')
   })
-  it.each(['?players=EPL:1&x=1', '?x=1&players=EPL:1', '?players=EPL%3A1', '?players=EPL:1&players=EPL:1'])(
+  it.each(['?players=EPL:1&x=1', '?x=1&players=EPL:1', '?players=%45PL:1', '?players=EPL%3A1&x=1', '?players=EPL:1&players=EPL:1'])(
     'refuses %s, which would get past the shared answer', async (query) => {
       expect((await get(query)).status).toBe(400)
       expect(list.listPlayers).not.toHaveBeenCalled()
@@ -79,11 +80,22 @@ describe('asking what people did', () => {
   })
 })
 
-it.each([['?x=1', 400], ['?', 200], ['?record&x=1', 400], ['?record=1', 400], ['?history&x=1', 400], ['?match=EPL:1&x=1', 404], ['?match=EPL%3A1', 404], ['?match=EPL:1', 200]])(
+it.each([['?x=1', 400], ['?', 200], ['?record&x=1', 400], ['?record=1', 400], ['?history&x=1', 400], ['?match=EPL:1&x=1', 404], ['?match=%45PL:1', 404], ['?match=EPL%3A1&x=1', 404], ['?match=EPL%253A1', 404], ['?match=EPL:1', 200]])(
   'keeps %s from getting past the shared answer', async (query, status) => {
     list.listMatches.mockResolvedValue([])
-    list.listMatch.mockResolvedValue({ pricesDown: false })
+    list.listMatch.mockImplementation(async (id: string) => { readMatchId(id); return { pricesDown: false } })
     people.readRecords.mockResolvedValue({ people: [], bet: 0n })
     people.latest.mockResolvedValue([])
     expect((await get(query)).status).toBe(status)
   })
+
+// Our own pages ask for "EPL:1". Vercel hands that to the server as "EPL%3A1", so both must work.
+it.each(['EPL:1', 'EPL%3A1'])('answers our own pages when a match is spelled %s', async (id) => {
+  list.listPlayers.mockResolvedValue({ bets: [], pricesDown: false, at: 0, until: Date.now() + 60_000 })
+  list.listMatch.mockResolvedValue({ pricesDown: false })
+  people.latestOn.mockResolvedValue([])
+  for (const word of ['match', 'players', 'trades']) expect((await get(`?${word}=${id}`)).status, word).toBe(200)
+  expect(list.listPlayers).toHaveBeenCalledWith('EPL:1')
+  expect(list.listMatch).toHaveBeenCalledWith('EPL:1')
+  expect(people.latestOn).toHaveBeenCalledWith('EPL:1', 25)
+})

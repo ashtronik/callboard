@@ -82,14 +82,18 @@ export const GET = handle(async (req) => {
   const { search, searchParams: q } = new URL(req.url)
   // Every spelling of an address has its own shared answer, so a made-up one
   // would cost a new look at every source. Only the pages' own spelling counts.
-  const only = (spelling: string) => { if (search !== spelling) throw new HttpError(400, `Use ${spelling || 'no words'} on its own.`) }
+  // Vercel hands ":" on as "%3A", so a value has two spellings here.
+  const spelled = (word: string, value: string) => search === `?${word}=${value}` || search === `?${word}=${encodeURIComponent(value)}`
+  const only = (word: string, value?: string) => {
+    if (value === undefined ? search !== word : !spelled(word, value)) throw new HttpError(400, `Use ${value === undefined ? word || 'no words' : `?${word}=${value}`} on its own.`)
+  }
   if (q.has('settle')) {
     only('?settle')
     return json(await settle(), { headers: { 'cache-control': `public, max-age=0, s-maxage=${SETTLE_EVERY}` } })
   }
   const players = q.get('players')
   if (players !== null) {
-    only(`?players=${players}`)
+    only('players', players)
     const { until, ...found } = await listPlayers(players)
     return json(found, cached(playersFor(found.pricesDown, until - Date.now())))
   }
@@ -104,12 +108,13 @@ export const GET = handle(async (req) => {
   }
   const history = q.get('history')
   if (history !== null) {
-    only(history ? `?history=${history}` : '?history')
+    if (history) only('history', history)
+    else only('?history')
     return json({ entries: await latest(HISTORY, history || undefined), at: Date.now() }, history ? undefined : cached(15))
   }
   const on = q.get('trades')
   if (on !== null) {
-    only(`?trades=${on}`)
+    only('trades', on)
     readMatchId(on)
     return json({ entries: await latestOn(on, ON_ONE_MATCH), at: Date.now() }, cached(15))
   }
@@ -118,7 +123,7 @@ export const GET = handle(async (req) => {
   if (match && pick) return json(await livePrice(match, pick))
   if (match) {
     // A page can be opened with anything behind /match/, so this is "no such match".
-    if (search !== `?match=${match}`) throw new HttpError(404, 'No such match.', 'not_found')
+    if (!spelled('match', match)) throw new HttpError(404, 'No such match.', 'not_found')
     const found = await listMatch(match)
     return json({ match: found, at: Date.now() }, cached(found.pricesDown ? 3 : 15))
   }
