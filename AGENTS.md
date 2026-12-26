@@ -47,10 +47,10 @@ stellar contract invoke \
   --id <alias> \
   --network testnet \
   --source-account <identity> \
-  -- hello --to world
+  -- <function> --<argument> <value>
 ```
 
-The sample `hello_world` contract exposes `hello(to: String) -> Vec<String>`. Replace that with your own functions; `stellar contract invoke --id <id> -- -h` prints the generated CLI for the deployed contract.
+`stellar contract invoke --id <id> -- -h` prints the generated CLI for a deployed contract.
 
 ## Further reading
 
@@ -59,7 +59,8 @@ The sample `hello_world` contract exposes `hello(to: String) -> Vec<String>`. Re
 
 ## Callboard specifics
 
-- Contracts: `contracts/tusd` (test dollar + faucet), `contracts/callboard` (all markets). After changing a contract interface, run `scripts/bindings.sh` so `web/src/contracts/*.ts` match.
-- Deploy: `scripts/deploy.sh` (testnet, key alias `callboard-admin`), writes `deployments/testnet.json`, which the web app and keeper read.
-- Web: `cd web && npm install && npm run dev`; checks: `npx tsc --noEmit -p tsconfig.app.json && npm run build`.
+- Contracts: `contracts/live` (match and player bets at signed prices), `contracts/callboard` (markets people open), `contracts/accounts` (sign-in registry), `contracts/tusd` (test dollar + faucet). After changing a contract interface, run `scripts/bindings.sh` so `web/src/contracts/*.ts` match.
+- Deploy: `scripts/deploy.sh` deploys fresh tUSD, Callboard and Accounts contracts (testnet, key alias `callboard-admin`) and rewrites `deployments/testnet.json`, which the web app and keeper read. `scripts/deploy-live.sh` deploys only the live contract.
+- Web: `cd web && npm install && npm run dev`; checks: `npm run typecheck && npm run lint && npm test && npm run build`.
+- Server: `web/api` holds the routes, `web/server` the logic. Match bets start at `web/server/live.ts`, results and payouts at `web/server/settle.ts`.
 - Keeper: `cd keeper && KEEPER_SECRET=... node keeper.mjs` (`DRY_RUN=1` previews). Never commit secrets.
