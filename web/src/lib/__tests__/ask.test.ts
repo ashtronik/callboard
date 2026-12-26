@@ -3,7 +3,8 @@ import { ask, type Known, type Load } from '../ask'
 import type { Match } from '../bets'
 import { OPEN_IN_PLAY } from '../liveRules'
 import { whenIn } from '../words'
-import { allBets, markets, matches, names, NOW, playerBets } from './real'
+import { load } from './load'
+import { markets, matches, names, NOW } from './real'
 
 // The code for football during play is kept working for the day it is switched on.
 OPEN_IN_PLAY.EPL = true
@@ -13,10 +14,6 @@ beforeAll(() => { vi.stubEnv('TZ', 'Africa/Lagos') })
 afterAll(() => { vi.unstubAllEnvs() })
 
 const known: Known = { matches, names, markets, now: NOW }
-const load: Load = {
-  match: async (id) => { const m = matches.find((x) => x.id === id)!; return { ...m, bets: allBets(m) } },
-  players: async (id) => playerBets(matches.find((x) => x.id === id)!),
-}
 
 /**
  * bet|title|amount      one bet is set up
@@ -251,7 +248,7 @@ it('reads a date as the next one ahead', () => {
 
 it('asks for extra bets only when they are needed', async () => {
   const seen: string[] = []
-  const spy: Load = { match: (id) => { seen.push(`match ${id}`); return load.match(id) }, players: (id) => { seen.push(`players ${id}`); return load.players(id) } }
+  const spy: Load = { ...load, match: (id) => { seen.push(`match ${id}`); return load.match(id) }, players: (id) => { seen.push(`players ${id}`); return load.players(id) } }
   await ask('10 on villa to beat leeds', known, spy)
   await ask('10 on arsenal to win', known, spy)
   await ask('20 on btc above 45k', known, spy)

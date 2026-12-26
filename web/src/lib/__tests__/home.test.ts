@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Match } from '../bets'
 import type { Market } from '../chain'
-import { countsOf, extrasOf, featuredOf, listOf, matchesNamed, trendingOf } from '../home'
+import { countsOf, examplesFrom, extrasOf, featuredOf, listOf, matchesNamed, trendingOf } from '../home'
 import { bet, markets as real, matches, NOW } from './real'
 
 const sec = NOW / 1000
@@ -77,4 +77,16 @@ it('finds matches by team, playing first and finished last', () => {
   const [a, b, c] = [make(epl, 'done', -9000, { state: 'post' }), make(epl, 'next', 600), make(epl, 'live', -60, { state: 'in' })]
   expect(matchesNamed([a, b, c, nba], ` ${team} `, NOW).map((m) => m.id)).toEqual(['live', 'next', 'done'])
   expect(matchesNamed([a], '  ', NOW)).toEqual([])
+})
+
+describe('examples to type', () => {
+  it('names Arsenal and Saka while Arsenal has a match coming', () =>
+    expect(examplesFrom(matches, NOW)).toEqual({ team: 'Arsenal', bets: ['10 on Arsenal to win', '5 on Saka to score', '15 on bitcoin'] }))
+  it('names a team that really plays when Arsenal does not', () => {
+    const others = matches.filter((m) => ![m.home.short, m.away.short].includes('Arsenal'))
+    const { team, bets } = examplesFrom(others, NOW)
+    expect(others.some((m) => [m.home.short, m.away.short].includes(team))).toBe(true)
+    expect(bets).toEqual([`10 on ${team} to win`, '15 on bitcoin'])
+  })
+  it('still has something to show before the matches are loaded', () => expect(examplesFrom([], NOW).team).toBe('Arsenal'))
 })

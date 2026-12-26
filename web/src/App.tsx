@@ -1,6 +1,7 @@
 import { lazy, Suspense, useLayoutEffect } from 'react'
 import { BrowserRouter, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
 import { AppProvider } from './state'
+import { AssistantProvider } from './components/Assistant'
 import { Header } from './components/Header'
 import { SignInDialog } from './components/SignIn'
 import { Missing } from './components/Missing'
@@ -30,6 +31,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <AppProvider>
+        <AssistantProvider>
         <StartAtTop />
         <Header />
         <SignInDialog />
@@ -49,7 +51,7 @@ export default function App() {
           </Suspense>
         </main>
         <footer className="border-t border-border bg-surface">
-          <Container className="flex flex-col gap-4 py-8 text-[12px] text-text-2 md:flex-row md:items-center md:justify-between">
+          <Container className="flex flex-col gap-4 pb-20 pt-8 text-[12px] text-text-2 md:flex-row md:items-center md:justify-between lg:pb-8">
             <div className="flex items-center gap-3">
               <LogoMark size={22} accent={false} />
               <p>Callboard runs on Stellar testnet with tUSD, a test dollar with no value. Not audited.</p>
@@ -59,6 +61,7 @@ export default function App() {
             </p>
           </Container>
         </footer>
+        </AssistantProvider>
       </AppProvider>
     </BrowserRouter>
   )

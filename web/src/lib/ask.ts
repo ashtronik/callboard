@@ -17,46 +17,78 @@ export type Answer = { bet: Choice; amount: string | null } | { ask: string; opt
 
 export interface Known { matches: Match[]; names: Names | null; markets: Market[]; now: number }
 /** The match list has only who wins. Everything else is asked for when it is needed. */
-export interface Load { match(id: string): Promise<Match>; players(id: string): Promise<Bet[]> }
+export interface Load {
+  match(id: string): Promise<Match>
+  players(id: string): Promise<Bet[]>
+  /** One bet's own price. During play the listed one can be minutes old. */
+  price(id: string, pick: string): Promise<Bet['price']>
+}
 
 export const WHICH = 'Which bet do you mean? Name a team or a player and what they should do, for example “10 on Arsenal to win”.'
+const YES_OR_NO = 'Do you mean Yes or No? Say it plainly, for example “10 on Arsenal to win” or “10 on Arsenal not to win”.'
 const ONE = 'One bet at a time. Type the first one, then the next.'
+const ONE_NUMBER = 'There is more than one number in that bet. Type one at a time, for example “over 2.5 goals”.'
+const ONE_PRICE = 'A bet has one price in it, for example “bitcoin above 45000”.'
+const NO_IFS = 'A bet is set up now, so it can’t wait for something else. Type it without the “if”.'
 const NOT_OFFERED = 'That bet isn’t offered. For a match you can bet on who wins, goals, corners, the first half or the winning margin.'
 const NOT_FOR_PLAYERS = 'That bet isn’t offered. For a footballer you can bet on goals, assists, shots on target and bookings. For a basketball player: points, rebounds, assists and three-pointers.'
 const UP_TO = 6
 
 /** Words that carry no bet of their own. Anything else that is left over is not quietly ignored. */
-const FILLER = new Set(('a an the i id im ill we you u me my it its that this them they their he she his her him please pls hey hi hello can could would will want wanna like need gimme give get got let make do does did is are be am was has have having if so just ' +
+const FILLER = new Set(('a an the i id im ill we you u me my it its that this them they their he she his her him please pls hey hi hello can could would will want wanna like need gimme give get got let make do does did is are be being am was has have having if so just ' +
   'put place wager stake stick chuck throw lay drop whack bung bet bets betting back backing buy set up on in at to for of with from by as and or but then than now again also only only one ones some worth each all total overall ' +
   'think reckon say guess hope believe feel fancy see going gonna go finish finishes finishing end ends ending happen happens game games match matches fixture play plays playing team teams side sides club player players ' +
-  'yes no not never wont dont doesnt cant cannot isnt against v win wins winning winner won victory beat beats lose loses losing lost loss beaten draw draws tie ties level stalemate undefeated lead leads leading ahead half time full halftime ft ht first 1st ' +
+  'yes no not never wont dont doesnt cant cannot isnt fail fails failed failing unable doubt unlikely find finds pick picks take takes against v win wins winning winner won victory beat beats lose loses losing lost loss beaten draw draws tie ties level stalemate undefeated lead leads leading ahead half time full halftime ft ht first 1st ' +
   'score scores scoring scored scorer goal goals goalscorer anytime net nets bag bags bagging bagged sheet scoresheet corner corners card cards booked booking book yellow point points pts rebound rebounds rebs boards assist assists assisting threes 3s shot shots target ' +
   'over under more less fewer least most above below both either plus exactly out away home next coming upcoming tonight today tomorrow price prices odds chance chances cost costs likely how much what whats premier league epl nba football soccer basketball year month week day early late still really definitely surely probably about around there here when between right now without way').split(' '))
 const isCommon = (w: string) => FILLER.has(w) || /^(cash|sell|balance|money|help|open|show|young|love|white|black|green|brown|king|queen|cook|wood|hill|hall|ball|mark|small|day|wolf|fox|pope|prince|cancel|change|changed|mind|add|send|friend|rich|double|low|high|best|good|great)$/.test(w)
 
 const RESULT = /\bbeats?\b|\bwins?\b|\bwinning\b|\bwinner\b|\bwon\b|\bvictory\b|\blos(?:e|es|ing|t|s)\b|\bbeaten\b/
+/** Before "against", these say what is being bet on: "a draw against Leeds". */
+const BET_WORD = /^(win\w*|won|victory|beat\w*|los\w+|draws?|ties?|level|leads?|leading|ahead|scor\w*|goals?|points?|corners?|play\w*|games?|match\w*|fixture)$/
 const LOSE = /\b(lose|loses|losing|lost|loss|beaten)\b/
 const DRAW = /\b(draws?|ties?|level|stalemate)\b/
+/** "Villa or draw" and "10 on Villa and 10 on the draw", but not "Villa and Leeds to draw". */
+const DRAW_TOO = /\b(?:or|and) (?:(?:\d+|on|a|an|the|for|bet|it|to) )*(?:draws?|tie|level)\b|\b(?:draws?|tie) (?:or|and)\b/
 const LEAD = /\b(leads?|leading|ahead)\b/
 const HALF = /\b(half ?time|ht|first half|1st half)\b/
-const NO = /\b(no|not|wont|dont|doesnt|cant|cannot|isnt|never|fails?|fade|fading)\b/g
+const NO = /\b(no|not|wont|dont|doesnt|cant|cannot|isnt|never|fail(?:s|ed|ing)?|unable|doubt|unlikely|fade|fading)\b/g
+/** Wording that turns a bet around in ways that are easy to read wrong, so the person is asked. */
+const MURKY = /\b(opposite|lie|false|wrong|without (?!asking|waiting|checking)|except|unless|neither|nor|hardly|barely|(any|every)(one|body|thing) but)\b|\blay(ing)? (?!((a|an|down|some|my|money) )*\$?\d|((down|some|my) )*money\b)/
 const FUTURES = /\b(leagues?|title|cup|champions?|championship|season|relegat\w*|top (?:\d|half)|finals?|playoffs?|mvp|golden)\b/
+/** "10 on Villa if Watkins starts". "See if Villa can win" is not a condition. */
+const IF = /(?<!\b(?:see|check|wonder|wondering|know|ask) )\bif (?!possible|you|u |thats? )|\bas long as\b|\bprovided\b|\bonly when\b/
+const THAN = '(?:over|under|above|below|at least|at most|more than|less than|fewer than|by)'
+/** "2 or 3", "20 to 30", "over 2.5 and under 3.5": two numbers for one bet. The second is never the money. */
+const RANGE = new RegExp(`(?<![\\w.@#$-])[+-]?\\d+(?:\\.\\d+)?\\+? (?:or|to|and|and to|until|but) (?:${THAN} )?(?:no )?(?:${THAN} )?[+-]?\\d`)
 /** Bets nobody prices for us, so they are refused instead of read as something close. */
-const ELSE = /\b(first (goal\w*|scorer|to score|basket)|last (goal\w*|scorer|to score)|(score|scores|scoring) (first|last)|clean sheet|handicap|exactly|correct score|penalty|penalties|red( card)?|sent off|own goal|draw no bet|double chance|win or draw|draw or win|header|offsides?|free kick|to nil|accumulator|acca|parlay|treble|(second|2nd|third|3rd|fourth|4th) (half|quarter)|(first|1st) quarter|quarters?|q[1-4]|overtime|extra time|women|ladies|u ?(?:18|21|23)|under (?:18|21|23)s?|(double|triple) double|blocks?|steals?|turnovers?|most|possession|fouls?|saves?|passes|tackles?|subs?|substitut\w+)\b|(?<![\w.])\d+ ?- ?\d+(?!\w)/
+const ELSE = /\b(first (goal\w*|scorer|to score|basket)|last (goal\w*|scorer|to score)|(score|scores|scoring) (first|last)|clean sheet|handicap|exactly|correct score|penalty|penalties|red( card)?|sent off|own goal|draw no bet|double chance|win or draw|draw or win|header|offsides?|free kick|to nil|accumulator|acca|parlay|treble|(second|2nd|third|3rd|fourth|4th) (half|quarter)|(first|1st) quarter|(both|each|either) hal(f|ves)|conced\w*|quarters?|q[1-4]|overtime|extra time|women|ladies|u ?(?:18|21|23)|under (?:18|21|23)s?|(double|triple) double|blocks?|steals?|turnovers?|most|possession|fouls?|saves?|passes|tackles?|subs?|substitut\w+)\b|(?<![\w.])\d+ ?- ?\d+(?!\w)|(?<![\w.@#$+-])\d (\d|nil)(?![\w.])/
 
 const NOUN: Record<Unit, string> = { goals: 'goals', corners: 'corners', points: 'points', rebounds: 'rebounds', assists: 'assists', threes: 'three-pointers', shots: 'shots on target', cards: 'cards' }
 
 /** One wording for things people say in many ways. */
 const same = (s: string) => s
-  .replace(/\b(versus|vs)\b/g, 'v').replace(/\b(do|does|will|can|is) not\b/g, (_, w) => ({ do: 'dont', does: 'doesnt', will: 'wont', can: 'cant', is: 'isnt' })[w as 'do'])
+  .replace(/\b(\d+|one|two|three|four) and a half\b/g, (_, n) => `${({ one: 1, two: 2, three: 3, four: 4 } as Record<string, number>)[n] ?? n}.5`)
+  .replace(/\bo(?=\d+\.5\b)/g, 'over ').replace(/\bu(?=\d+\.5\b)/g, 'under ').replace(/(\d)(?=(?:goals?|corners?|points|pts|shots?|tusd)\b)/g, '$1 ').replace(/\b(versus|vs)\b/g, 'v').replace(/\b(do|does|will|can|is) not\b/g, (_, w) => ({ do: 'dont', does: 'doesnt', will: 'wont', can: 'cant', is: 'isnt' })[w as 'do'])
   .replace(/\b(avoid(s|ing)? (defeat|losing|a loss)|unbeaten|(wont|dont|doesnt|cant|not)( to)? (lose|losing|get beaten|be beaten))\b/g, 'undefeated')
   .replace(/\b(win|wins|winning|won|victory) (against|over)(?= [a-z])\b/g, 'beat').replace(/\b(play|plays|playing) against\b/g, 'v')
-  .replace(/\b(smash|thrash|batter|hammer|destroy|crush|defeat(?=s? [a-z]))(es|s|ed|ing)?\b|\bsee off\b|\bbeating\b|\btaking down\b/g, 'beat')
+  .replace(/\b(smash|thrash|batter|hammer|upset|destroy|crush|defeat(?=s? [a-z]))(es|s|ed|ing)?\b|\bsee off\b|\bbeating\b|\btaking down\b/g, 'beat')
+  .replace(/\b(nick|edge|sneak|pinch|clinch)(s|es)? it\b/g, 'win').replace(/\bat the (break|interval)\b/g, 'at half time')
+  .replace(/\b(to )?cover(s|ing)? (the )?(?=[+-]\d)/g, '').replace(/\bminus (?=\d)/g, '-').replace(/\bplus (?=\d+\.5)/g, '+').replace(/\b(more|fewer|less) (goals|corners|points) than (\d+(?:\.\d+)?)/g, '$1 than $3 $2')
   .replace(/\b(btts|gg)\b/g, 'both teams to score')
-  .replace(/\b(nobody|no one|noone|neither( team| side)?)( to| will)? scor\w+|\bno goals?\b|\bgoalless( draw)?|\bnil nil\b/g, 'under 0.5 goals')
+  .replace(/\b(nobody|no one|noone|neither( team| side)?)( to| will)? scor\w+|(?<![\d.$] ?)\b(no|0|zero) goals?\b|\bgoalless( draw)?|\bnil nil\b|(?<=\bto )score (0|zero|nil|nothing|none)(?![\w.])/g, 'under 0.5 goals')
   .replace(/\b(a )?hat ?tricks?\b/g, '3 goals').replace(/\b(a )?brace\b|(?<=\bscor\w+ )twice\b/g, '2 goals')
-  // "Score 2 for 10" has a count and an amount. "Score 2" alone has only an amount.
-  .replace(/\b(scor(?:e|es|ing)) ([1-4])(?![\w.]| (?:goals?|points?|or|tusd|usd|bucks|quid|dollars?)\b)(?=.*\d)/g, '$1 $2 goals')
+  // "Score 2" is a count. "Score 1" is one only when an amount follows.
+  .replace(/\b(scor(?:e|es|ing)) ([2-4]|1(?=.*\d))(?![\w.]| (?:goals?|points?|or|tusd|usd|bucks|quid|dollars?)\b)/g, '$1 $2 goals')
+
+/**
+ * "10 against Arsenal" and "bet against Saka scoring" want it not to happen.
+ * In "Saka to score against Palace" the word only names the other team.
+ */
+function opposed(text: string): boolean {
+  const before = /^(.*?)\bagainst\b/.exec(text)?.[1]
+  return before !== undefined && before.split(' ').every((w) => !w || /^\$?[\d.]+$/.test(w) || (FILLER.has(w) && !BET_WORD.test(w)))
+}
 
 /** What a match must have for this wish: one short bet name and a side, or why it can't. */
 type Wish = { pick: string; yes: boolean } | { problem: string }
@@ -113,7 +145,8 @@ function respell(text: string, unknown: string[], { matches, names, markets }: K
 
 async function read(text: string, known: Known, load: Load): Promise<Read> {
   const { now } = known
-  const raw = same(figures(plain(text)))
+  // A share of the balance is not an amount, so it asks how much.
+  const raw = same(figures(plain(text.replace(/\d+(?:\.\d+)? ?(?:%|percent\b|per cent\b)/gi, ' '))))
   if (/\bdont (put|bet|place|buy|set|back)\b/.test(raw)) return { answer: { ask: 'Okay, nothing is set up.', options: [], amount: null }, unknown: [] }
 
   // Money somebody named as money is never a goals line or a date.
@@ -126,11 +159,18 @@ async function read(text: string, known: Known, load: Load): Promise<Read> {
   // "Jan 2" is a day, not a player called Jan.
   const day = whenIn(spoken, now)?.text ?? ''
   const found = futures || named ? { text: spoken, clubs: [], people: [] } : find(spoken, clubsOf(known.matches), peopleOf(known.names), (w) => isCommon(w) || has(day, w))
+  if (!found.people.length) {
+    // "Everton over Sunderland" is a win. "Villa over Leeds 2.5" is not.
+    if (!/\d\.5/.test(found.text)) found.text = found.text.replace(/(@\d+) over (the )?(?=@\d)/, '$1 beat ')
+    // "Villa to score" is one goal or more.
+    found.text = found.text.replace(/(@\d+ (?:(?:to|will|not|wont|dont|doesnt|cant|never|fails?|failing|unable) )*)scor(?:e|es|ing)(?! (?:[1-9](?![\d.])|\d+(?:\+| or| goals?)|first|last|over|under|more|less|fewer|at least|at most|no|exactly|a|the|any|goals?|in|from|with|twice|by|before|after|again|early|late)\b)/, '$1have over 0.5 goals')
+  }
   let rest = found.text
   const drop = (part: string | undefined) => { if (part) rest = ` ${rest} `.replace(part, ' ').replace(/\s+/g, ' ').trim() }
 
   const when = whenIn(rest, now)
   drop(when?.text)
+  const range = RANGE.test(rest)
   const by = /\bby (at least |over |more than )?(\d+(?:\.\d+)?)(?:\+| or more| plus)?(?: clear)?(?: goals?| points?| pts)?(?![\w.])/.exec(rest)
   drop(by?.[0])
   const spread = by ? null : /@(\d+) ([+-])(\d+(?:\.\d+)?)(?![\w.])/.exec(rest)
@@ -138,7 +178,10 @@ async function read(text: string, known: Known, load: Load): Promise<Read> {
   const line = lineIn(rest)
   // A big whole number without a unit is a price level, "bitcoin above 45000".
   const usable = line && (line.unit || line.line % 1 === 0.5) && (line.unit || line.line < 400) && (found.clubs.length || found.people.length || line.unit) ? line : null
+  // "Villa over 1.5 goals and Leeds 1" has a number for the other team too.
+  const other = !!usable && /^ (and|but) @\d+ \d/.test(rest.slice(rest.indexOf(usable.text) + usable.text.length))
   drop(usable?.text)
+  const second = (usable || by || spread) && (range || other || lineIn(rest))
 
   const numbers = rest.match(/(?<![\w.@#$-])\d+(?:\.\d+)?(?![\w.])/g) ?? []
   const amount = cash ? (cash[1] ?? cash[2]) : numbers.length === 1 ? numbers[0] : null
@@ -152,9 +195,12 @@ async function read(text: string, known: Known, load: Load): Promise<Read> {
 
   if (found.people.length || found.clubs.length || usable || /\bboth\b.*\bscor/.test(rest)) {
     if (ELSE.test(rest)) return say(found.people.length ? NOT_FOR_PLAYERS : NOT_OFFERED)
-    // "10 against Arsenal" is a bet on Arsenal not to win.
-    const against = found.people.length === 0 && found.clubs.length === 1 && /\bagainst (the )?@0/.test(rest) ? 1 : 0
-    if (nos + against > 1) return say('Do you mean Yes or No? Say it plainly, for example “10 on Arsenal to win”.')
+    if (second) return say(RESULT.test(rest) && !range ? ONE : ONE_NUMBER)
+    const mix = DRAW_TOO.exec(rest)
+    if (mix) return say(/\bor\b/.test(mix[0]) ? NOT_OFFERED : ONE)
+    if (IF.test(spoken)) return say(NO_IFS)
+    const against = opposed(rest) ? 1 : 0
+    if (nos + against > 1 || MURKY.test(spoken)) return say(YES_OR_NO)
     const r: Reader = { ...about, said: nos + against === 0, known, load, say, set, unknown }
     return found.people.length ? player(r) : match(r)
   }
@@ -274,8 +320,12 @@ function ownLine({ text, clubs, line }: Reader): number | 'unclear' | null {
   if (!line) return null
   const at = text.indexOf(line.text), before = text.slice(0, at), after = text.slice(at + line.text.length)
   const m = /@(\d+)((?: (?:to|will|not|wont|scor\w+|get|have|win))*) $/.exec(before)
+  if (clubs.length > 1) {
+    // One team before the line and the other after it, whatever the words between.
+    const named = before.match(/@\d+/g) ?? []
+    return named.length === 1 && /^ (v|against|at|away|over)\b/.test(after) ? Number(named[0].slice(1)) : null
+  }
   if (!m) return null
-  if (clubs.length > 1) return /^ (v|against|at|away|over)\b/.test(after) ? Number(m[1]) : null
   return m[2] ? Number(m[1]) : line.bare ? null : 'unclear'
 }
 
@@ -326,7 +376,7 @@ async function match(r: Reader): Promise<Read> {
     const verb = /\b(beats?|wins?|winning|won|los(?:e|es|ing|t)|beaten|undefeated|leads?|leading|ahead)\b/.exec(rest)
     const before = sides.filter((x) => verb && x.at < verb.index)
     if (new Set(before.map((x) => x.side)).size === 1) return before[0].side
-    if (!verb && /\b(on|back|backing)( the)? @\d+( away| home)?( to| at| against)( the)? @\d+/.test(rest)) return sides[0].side
+    if (!verb && /\b(on|back|backing|take|against)( the)? @\d+( away| home)?( to| at| against)( the)? @\d+/.test(rest)) return sides[0].side
     return null
   }
   const flip = (side: 'home' | 'away') => (side === 'home' ? 'away' : 'home')
@@ -415,7 +465,7 @@ async function match(r: Reader): Promise<Read> {
 
 const LONG: [RegExp, string][] = [[/\bbtc\b/g, 'bitcoin'], [/\beth\b/g, 'ethereum'], [/\blumens?\b/g, 'xlm']]
 const long = (s: string) => LONG.reduce((t, [a, b]) => t.replace(a, b), s)
-const SMALL_WORDS = /^(crash\w*|drop\w*|fall\w*|rise\w*|hit|hits|reach\w*|stay\w*|close\w*|bet\w*)$/
+const SMALL_WORDS = /^(crash\w*|drop\w*|fall\w*|rise\w*|hit|hits|reach\w*|stay\w*|close\w*|bet\w*|miss\w*)$/
 
 function market(spoken: string, { markets, now }: Known, cash: string | null): Read {
   const s = long(spoken)
@@ -439,11 +489,17 @@ function market(spoken: string, { markets, now }: Known, cash: string | null): R
   const unknown = words.filter((w) => !top[0]?.hits.includes(w) && !SMALL_WORDS.test(w))
   const say = (q: string, options: Option[] = []): Read => ({ answer: { ask: q, options, amount }, unknown })
   if (!top.length) return say(WHICH)
-  const down = /\b(under|below|less than|fewer than)\b/.test(s), up = /\b(over|above|more than)\b/.test(s)
-  const asked = /\b(?:under|below|less than|over|above|more than) (\d+(?:\.\d+)?)/.exec(s)?.[1]
+  if (MURKY.test(s)) return say(YES_OR_NO)
+  const dateless = s.replace(whenIn(s, now)?.text ?? '\0', ' ').replace(/\s+/g, ' ')
+  if (/\bbetween \d/.test(s) || RANGE.test(dateless) || (s.match(/\b(under|below|over|above|(more|less|fewer) than|at (least|most))\b/g)?.length ?? 0) > 1) return say(ONE_PRICE)
+  if (IF.test(s)) return say(NO_IFS)
+  const down = /\b(under|below|less than|fewer than|at most)\b/.test(s), up = /\b(over|above|more than)\b/.test(s)
+  const asked = /\b(?:under|below|less than|over|above|more than|at least|at most|hits?|reach(?:es)?) (\d+(?:\.\d+)?)/.exec(s)?.[1]
   // "Bitcoin above 47000" when nobody opened 47,000: show the real ones instead of picking.
   const missing = !!asked && !level && top.some((x) => !Number.isNaN(levelOf(x.m)))
-  const yes = ((s.match(NO)?.length ?? 0) % 2 === 0) !== LOSE.test(s)
+  const nos = (s.match(NO)?.length ?? 0) + (/\bmiss(es|ing)?\b/.test(s) ? 1 : 0) + (opposed(s) ? 1 : 0) + (LOSE.test(s) ? 1 : 0)
+  if (nos > 1) return say(YES_OR_NO)
+  const yes = nos === 0
   const seen = new Set<string>()
   const options = top
     .filter((x) => !level || levelOf(x.m) === Number(level))

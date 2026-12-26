@@ -19,7 +19,7 @@ const NICKNAMES: Record<string, string> = {
   grizz: 'Memphis Grizzlies', clips: 'LA Clippers', blazers: 'Portland Trail Blazers', 'los angeles': 'LA Clippers', la: 'Los Angeles Lakers',
 }
 /** "City" and "United" alone are the Manchester clubs, but not in "Leicester City". */
-const ALONE = /(?<=^|\b(?:on|back|backing|and|or|v|vs|beat|beats|against|at|think|reckon|for|of|the|that|will|if|do|does) )(city|united)\b/g
+const ALONE = /(?<=^|\b(?:on|back|backing|and|or|v|vs|beat|beats|against|at|think|reckon|for|of|the|that|will|if|do|does|today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day) )(city|united)\b/g
 const SAME_PERSON: Record<string, string> = { sga: 'gilgeous', wemby: 'wembanyama', steph: 'stephen', kd: 'durant', vvd: 'dijk' }
 
 const aliases = (c: Club): string[] => {

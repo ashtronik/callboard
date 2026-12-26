@@ -3,6 +3,8 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import clsx from 'clsx'
+import { AskBar } from '../components/AskBar'
+import { AssistantSection } from '../components/Assistant'
 import { BetDialog, type BetPick } from '../components/BetCard'
 import { AccountStrip, TrendCard, seeAll } from '../components/HomeParts'
 import { IconArrowRight } from '../components/icons'
@@ -19,7 +21,7 @@ import { CATEGORIES } from '../lib/categories'
 import { compact } from '../lib/format'
 import { displayQuestion } from '../lib/groups'
 import { sharesOn } from '../lib/held'
-import { countsOf, listOf, matchesNamed, trendingOf, type Sort } from '../lib/home'
+import { countsOf, examplesFrom, listOf, matchesNamed, trendingOf, type Sort } from '../lib/home'
 import { useHeld, useMatch, useMatches, useNow, type Seed } from '../lib/useMatch'
 import { useRecords } from '../lib/useRecords'
 import { useApp } from '../state'
@@ -47,6 +49,7 @@ export function Home() {
   const found = useMemo(() => listOf(markets ?? [], { cat, q, sort }, now), [markets, cat, q, sort, now])
   const next = useMemo(() => inPhase(list.matches ?? [], 'upcoming', matchNow), [list.matches, matchNow])
   const named = useMemo(() => (cat === 'All' || cat === 'Sports' ? matchesNamed(list.matches ?? [], q, matchNow) : []), [list.matches, cat, q, matchNow])
+  const examples = useMemo(() => examplesFrom(list.matches ?? [], matchNow), [list.matches, matchNow])
   const sports = (cat === 'All' || cat === 'Sports') && !q.trim()
 
   const onBet = (p: BetPick) => {
@@ -69,7 +72,8 @@ export function Home() {
               <p className="mt-4 max-w-[46ch] text-[15px] text-text-2 md:text-[17px]">
                 Trade sports, crypto, politics and AI. Match and player prices come from real bookmakers and prediction markets, and NBA bets stay open during the game.
               </p>
-              <div className="mt-6 flex flex-col gap-2.5 min-[430px]:flex-row min-[430px]:flex-wrap min-[430px]:gap-3">
+              <div className="mt-6"><AskBar examples={examples.bets} /></div>
+              <div className="mt-4 flex flex-col gap-2.5 min-[430px]:flex-row min-[430px]:flex-wrap min-[430px]:gap-3">
                 <a href="#markets" className={clsx(buttonPrimary, 'gap-2 px-5 py-3')}>Explore markets <IconArrowRight size={16} /></a>
                 <Link to="/create" className={clsx(buttonSecondary, 'px-5 py-3')}>Open a market · earn 1%</Link>
               </div>
@@ -94,6 +98,7 @@ export function Home() {
         )}
 
         <AccountStrip records={records} down={down} />
+        <AssistantSection team={examples.team} />
       </Container>
 
       <div id="markets" aria-hidden className="h-0 scroll-mt-28 md:scroll-mt-16" />

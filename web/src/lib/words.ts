@@ -54,7 +54,7 @@ const OF = `(?: (?:(?:total|match|game|more|first half|1st half) )*(${THINGS})(?
 // "over 9.5 corners" and "corners over 9.5".
 const SAID = new RegExp(`(?:\\b(${THINGS}) )?\\b(no more than|not more than|at most|fewer than|less than|under|below|no fewer than|no less than|at least|more than|over|above) ${N}${OF}`)
 // Not "@0" or "#0": those are the marks who.ts leaves for teams and players.
-const COUNT = new RegExp(`(?<![\\w.$@#-])${N}(\\+| or more| plus| or fewer| or less)?${OF}`)
+const COUNT = new RegExp(`(?<![\\w.$@#-])${N}(\\+| or more| plus| or fewer| or less)?${OF}(\\+| or more| plus| or fewer| or less)?`)
 const AWAY = new RegExp(`\\b(over|under)\\b(.*?)(?<![\\w.$@#-])(\\d+\\.5)(?![\\w.])`)
 
 /** "under 3 goals", "at least 2.5" and "3+ corners" each name one side of one line. */
@@ -70,8 +70,9 @@ export function lineIn(text: string): Line | null {
     if (!m[2] && !m[3]) continue
     const n = Number(m[1])
     if (n % 1) continue
-    const fewer = / or (fewer|less)/.test(m[2] ?? '')
-    return { line: fewer ? n + 0.5 : n - 0.5, over: !fewer, unit: unitOf(m[3]), bare: !m[2], text: m[0].trim() }
+    // "3 or more goals" and "3 goals or more".
+    const said = m[2] ?? m[4], fewer = / or (fewer|less)/.test(said ?? '')
+    return { line: fewer ? n + 0.5 : n - 0.5, over: !fewer, unit: unitOf(m[3]), bare: !said, text: m[0].trim() }
   }
   // "the over in villa leeds 2.5"
   const away = AWAY.exec(text)

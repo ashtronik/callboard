@@ -1,5 +1,5 @@
 // What the front page picks out of everything there is.
-import { chanceOf, phaseOf, sidesOf, tabsOf, type Match } from './bets'
+import { chanceOf, inPhase, phaseOf, sidesOf, tabsOf, type Match } from './bets'
 import { categoryOf } from './categories'
 import { outcomeOf, type Market } from './chain'
 import { displayQuestion } from './groups'
@@ -75,4 +75,13 @@ export function extrasOf(m: Match, shown: string[], count = 2): string[] {
     if (even) kept.push(even.pick)
   }
   return kept.slice(0, count)
+}
+
+/** Things to type, about teams that really play soon. Arsenal as long as it does, because everybody knows it. */
+export function examplesFrom(matches: Match[], now: number): { team: string; bets: string[] } {
+  const next = inPhase(matches, 'upcoming', now)
+  const teams = next.flatMap((m) => [m.home.short, m.away.short])
+  const arsenal = next.find((m) => [m.home.short, m.away.short].includes('Arsenal'))
+  const team = arsenal || !teams.length ? 'Arsenal' : teams[0]
+  return { team, bets: [`10 on ${team} to win`, ...(arsenal ? ['5 on Saka to score'] : []), '15 on bitcoin'] }
 }

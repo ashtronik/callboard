@@ -155,6 +155,14 @@ export interface FreshList { matches: Match[] | null; at: number; ahead: number;
 /** The last list, so that going back to it shows it at once, in the same place. */
 let lastList: Answer<Match[]> | undefined
 const loadList = async () => (lastList = await loadMatches())
+/** The matches already loaded, without asking for them. */
+export const matchesSoFar = (): Match[] => lastList?.data ?? []
+
+/** The list for one question: the one on screen if it is new enough, else a new one. After a failure, the last one. */
+export async function freshList(): Promise<Answer<Match[]> | null> {
+  if (lastList && Date.now() + lastList.ahead - lastList.at < EVERY) return lastList
+  return loadList().catch(() => lastList ?? null)
+}
 /** Every match, with who can win it. */
 export function useMatches(): FreshList {
   const { read, problem, reload } = useAnswer(loadList, lastList)

@@ -13,6 +13,7 @@ import { useApp } from '../state'
 import { Dialog } from './Dialog'
 import { Crest } from './MatchCard'
 import { Shirt } from './PlayerCard'
+import { Typed } from './QuickTrade'
 
 export interface BetPick {
   match: string
@@ -47,7 +48,7 @@ export function BetDialog({ pick, seed, owned, onClose, onDone }: { pick: BetPic
     <Dialog title={titleOf(bet.question, match, bet.pick, yes).replace(/^No: /, '')} onClose={onClose}
       lead={bet.player ? <Shirt kit={kitOf(match.league, match[bet.player.team])} name={bet.player.name} size={48} /> : team && <Crest src={team.logo} name={team.name} size={40} />}
       sub={<Link to={`/match/${match.id}`} onClick={onClose} className="hover:text-text hover:underline">{match.home.short} v {match.away.short}</Link>}>
-      {pick.said && <p className="mb-4 break-words rounded-lg bg-bg px-3 py-2 text-[13.5px] text-text-2">You typed “{pick.said}”. Nothing is placed until you press the button.</p>}
+      {pick.said && <Typed said={pick.said} />}
       <BetForm match={match} bet={bet} fresh={fresh} yes={yes} onYes={setYes} owned={owned} startSelling={pick.sell} amount={pick.amount}
         onDone={() => { onDone?.(); onClose() }} />
     </Dialog>

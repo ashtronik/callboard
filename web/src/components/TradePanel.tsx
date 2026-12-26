@@ -7,11 +7,11 @@ import { cents, toUnits, tusdDown } from '../lib/format'
 type Position = { yes: bigint; no: bigint }
 
 /** `sellRequest` switches the panel to selling a held side (e.g. from the position card); `n` makes each request new. */
-export function TradePanel({ m, position, onDone, compact = false, initialYes = true, sellRequest }: { m: Market; position: Position; onDone: () => void; compact?: boolean; initialYes?: boolean; sellRequest?: { yes: boolean; n: number } | null }) {
+export function TradePanel({ m, position, onDone, compact = false, initialYes = true, initialAmount = '25', sellRequest }: { m: Market; position: Position; onDone: () => void; compact?: boolean; initialYes?: boolean; initialAmount?: string; sellRequest?: { yes: boolean; n: number } | null }) {
   const { run, busy, balance, now, faucet, tradingWith } = useApp()
   const [side, setSide] = useState<'buy' | 'sell'>('buy')
   const [yes, setYes] = useState(initialYes)
-  const [amount, setAmountRaw] = useState('25')
+  const [amount, setAmountRaw] = useState(initialAmount)
   // "Max" sells exactly what is held; the box shows it rounded down so it never claims more than you own.
   const [maxMode, setMaxMode] = useState(false)
   const setAmount = (v: string) => { setMaxMode(false); setAmountRaw(v) }

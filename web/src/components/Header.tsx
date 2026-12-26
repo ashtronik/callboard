@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import clsx from 'clsx'
 import { useApp } from '../state'
+import { useAssistant } from './Assistant'
 import { shortAddr, tusdDown } from '../lib/format'
 import { Logo } from './Logo'
 import { Container, buttonPrimary, inputBase } from './ui'
-import { IconBall, IconMarkets, IconPlus, IconTrophy, IconWallet } from './icons'
+import { IconBall, IconChat, IconMarkets, IconPlus, IconTrophy, IconWallet } from './icons'
 
 const nav = [
   { to: '/', label: 'Markets', Icon: IconMarkets },
@@ -60,6 +61,7 @@ function Search() {
 
 export function Header() {
   // A match belongs to Sports.
+  const assistant = useAssistant()
   const inSports = useLocation().pathname.startsWith('/match/')
   return (
     <header className="sticky top-0 z-40 border-b border-border/80 bg-surface">
@@ -74,6 +76,7 @@ export function Header() {
         </nav>
         <div className="ml-auto flex items-center gap-3">
           <Search />
+          <button type="button" onClick={() => assistant()} aria-label="Open the assistant" className="hidden h-9 cursor-pointer items-center gap-2 rounded-lg bg-brand-strong px-3.5 text-[13px] font-semibold text-white transition-colors hover:bg-brand-hover lg:inline-flex"><IconChat size={16} />Assistant</button>
           <AccountChip />
         </div>
       </Container>
