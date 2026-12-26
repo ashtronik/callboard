@@ -23,6 +23,11 @@ export class ApiError extends Error {
   }
 }
 
+/** Refuses before anything is sent, so nobody waits for an answer that can't come. */
+export function needOnline(): void {
+  if (navigator.onLine === false) throw new ApiError('You are offline, so nothing was sent.', 503, 'offline')
+}
+
 /** `patience` is how many milliseconds to wait for an answer. */
 export async function api<T>(path: string, body?: unknown, patience?: number): Promise<T> {
   const res = await fetch(path, {

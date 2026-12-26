@@ -56,8 +56,8 @@ export function TradePanel({ m, position, onDone, compact = false, initialYes = 
     if (!quote) return
     const minOut = (quote.out * 98n) / 100n // 2% slippage allowance
     const done = side === 'buy'
-      ? await run('Placing your order', `Bought ${tusdDown(quote.out)} ${yes ? 'Yes' : 'No'} shares.`, 'buy', { id: m.id, yes, amount: units, min_shares: minOut })
-      : await run('Selling your shares', `Sold for ${tusdDown(quote.out)} tUSD.`, 'sell', { id: m.id, yes, shares: units, min_out: minOut })
+      ? await run('Placing your order', (got) => `Bought ${tusdDown(BigInt(got as string | bigint))} ${yes ? 'Yes' : 'No'} shares.`, 'buy', { id: m.id, yes, amount: units, min_shares: minOut })
+      : await run('Selling your shares', (got) => `Sold for ${tusdDown(BigInt(got as string | bigint))} tUSD.`, 'sell', { id: m.id, yes, shares: units, min_out: minOut })
     // After a refusal the form stays as it was, to try again.
     if (done !== undefined) onDone()
   }
@@ -85,12 +85,12 @@ export function TradePanel({ m, position, onDone, compact = false, initialYes = 
       {side === 'buy' ? (
         <div className="mb-4 grid grid-cols-2 gap-2">
           <button onClick={() => setYes(true)} aria-pressed={yes}
-            className={clsx('cursor-pointer rounded-xl py-3 text-sm font-bold ring-2 ring-inset transition-[background-color,box-shadow,transform] active:scale-[.98]', yes ? 'bg-yes text-on-yes ring-transparent' : 'bg-yes/15 text-yes ring-yes hover:bg-yes/25')}>
-            Yes {cents(p)}¢ <span className="font-normal opacity-80">· {cents(p)}%</span>
+            className={clsx('cursor-pointer rounded-xl py-3 text-sm font-bold ring-2 ring-inset transition-[background-color,box-shadow,transform] active:scale-[.98]', yes ? 'bg-yes text-on-yes ring-transparent' : 'bg-yes-soft text-yes ring-yes hover:bg-yes/15')}>
+            Yes {cents(p)}¢ <span className="font-normal">· {cents(p)}%</span>
           </button>
           <button onClick={() => setYes(false)} aria-pressed={!yes}
-            className={clsx('cursor-pointer rounded-xl py-3 text-sm font-bold ring-2 ring-inset transition-[background-color,box-shadow,transform] active:scale-[.98]', !yes ? 'bg-no text-on-no ring-transparent' : 'bg-no/15 text-no ring-no hover:bg-no/25')}>
-            No {100 - cents(p)}¢ <span className="font-normal opacity-80">· {100 - cents(p)}%</span>
+            className={clsx('cursor-pointer rounded-xl py-3 text-sm font-bold ring-2 ring-inset transition-[background-color,box-shadow,transform] active:scale-[.98]', !yes ? 'bg-no text-on-no ring-transparent' : 'bg-no-soft text-no ring-no hover:bg-no/15')}>
+            No {100 - cents(p)}¢ <span className="font-normal">· {100 - cents(p)}%</span>
           </button>
         </div>
       ) : position.yes === 0n && position.no === 0n ? (

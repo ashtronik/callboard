@@ -69,7 +69,7 @@ function Resolution({ m, position, onDone }: { m: Market; position: Position; on
           <p className="text-sm">Proposed <strong>{prop.outcome.tag}</strong> by {prop.proposer === address ? 'you' : prop.proposer === deployment.admin ? 'Callboard' : shortAddr(prop.proposer)}. {now < windowEnds ? `It can be disputed until ${clockTime(windowEnds / 1000, now)}.` : 'The time to dispute it is over.'}</p>
           <div className="mt-3 flex gap-2">
             {now < windowEnds ? (
-              <button disabled={!!busy} onClick={() => act('Disputing', 'Dispute filed. The council will rule.', 'dispute', { id: m.id })} className={`${buttonSmall} text-no`}>Dispute with a {cfg ? tusd(cfg.bond, 0) : ''} tUSD bond</button>
+              <button disabled={!!busy} onClick={() => act('Disputing', 'Dispute filed. The council will rule.', 'dispute', { id: m.id })} className={`${buttonSmall} text-no`}>{cfg ? `Dispute with a ${tusd(cfg.bond, 0)} tUSD bond` : 'Dispute'}</button>
             ) : (
               <button disabled={!!busy} onClick={() => act('Finalizing', 'Result is final.', 'finalize', { id: m.id })} className={buttonPrimary}>Finalize result</button>
             )}

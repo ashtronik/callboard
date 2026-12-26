@@ -1,8 +1,10 @@
 // Everything the app reads from or writes to Stellar goes through here.
-import { Account, Contract, TransactionBuilder, rpc, scValToNative, nativeToScVal, xdr } from '@stellar/stellar-sdk'
+import { Buffer } from 'buffer'
+import { Account, Contract, contract, TransactionBuilder, rpc, scValToNative, nativeToScVal, xdr } from '@stellar/stellar-sdk'
 import deployment from '../../../deployments/testnet.json'
 import { Client as CallboardClient, type Market, type Kind, type Outcome } from '../contracts/callboard'
 import { Client as TusdClient } from '../contracts/tusd'
+import { ApiError } from './account'
 import { config } from './config'
 import { PatientServer } from './patient'
 import type { Wallet } from './wallet'
@@ -228,30 +230,55 @@ export async function fetchHistory(marketId?: bigint, sinceSec?: number): Promis
   return { trades: out, openingBps, settlement }
 }
 
+/** Said when money may or may not have moved. */
+export const UNSURE = "We can't tell if this went through. Check your portfolio before you try again."
+/** How long to ask Stellar what became of a transaction whose answer got lost. */
+const FOLLOW = 60_000
+
+/** The outcome of a signed transaction, or null when it can never land any more. */
+async function whatBecameOf(signed: NonNullable<contract.AssembledTransaction<unknown>['signed']>) {
+  const hash = Buffer.from(signed.hash()).toString('hex'), expires = Number(signed.timeBounds?.maxTime ?? Infinity)
+  for (const end = Date.now() + FOLLOW; Date.now() < end; await new Promise((r) => setTimeout(r, 2_000))) {
+    const found = await server.getTransaction(hash).catch(() => null)
+    if (found && found.status !== 'NOT_FOUND') return { hash, found }
+    if (found && Number(found.latestLedgerCloseTime) > expires) return null
+  }
+  throw new ApiError(UNSURE, 504, 'unconfirmed')
+}
+
 /**
- * Builds, signs and sends a contract call, rebuilding it if the network
- * rejects it because state changed after simulation (e.g. another market was
- * created first and took the next market id).
+ * Sends from a wallet in this browser. It starts again when things changed on
+ * the way (another market took the next number), but only when the last try
+ * certainly did nothing: a second one while the first can still land would
+ * spend the money twice.
  */
-export async function sendWithRetry<T>(
-  build: () => Promise<{ signAndSend: () => Promise<{ result: T; sendTransactionResponse?: { hash: string } }> }>,
-  tries = 3,
-): Promise<{ result: T; hash?: string }> {
-  let last: unknown
-  for (let i = 0; i < tries; i++) {
+export async function sendWithRetry<T>(build: () => Promise<contract.AssembledTransaction<T>>, tries = 3): Promise<{ result: T; hash?: string }> {
+  for (let i = 1; ; i++) {
+    let tx: contract.AssembledTransaction<T> | undefined
     try {
-      const sent = await (await build()).signAndSend()
+      tx = await build()
+      const sent = await tx.signAndSend()
+      // Reading the result throws when the transaction ran and failed.
       return { result: sent.result, hash: sent.sendTransactionResponse?.hash }
     } catch (e) {
-      last = e
-      const msg = String((e as Error)?.message ?? e)
-      // Contract errors are final; only retry failed submissions.
-      if (msg.includes('Error(Contract')) break
-      await new Promise((r) => setTimeout(r, 1500))
+      const message = String((e as Error)?.message ?? e)
+      // Contract errors are final.
+      if (message.includes('Error(Contract')) throw e
+      if (tx && !tx.signed) throw /reject|declin|cancel|denied|closed/i.test(message) ? new ApiError('You cancelled it in your wallet. Nothing was sent.', 409, 'cancelled') : e
+      if (tx?.signed && !didNothing(e)) {
+        const end = await whatBecameOf(tx.signed)
+        if (end?.found.status === 'SUCCESS') return { result: tx.options.parseResultXdr(end.found.returnValue!), hash: end.hash }
+      }
+      if (i >= tries) throw tx || !isLost(e) ? e : new ApiError("We can't reach Stellar right now, so nothing was sent.", 503, 'unreachable')
+      await new Promise((r) => setTimeout(r, 1_500))
     }
   }
-  throw last
 }
+
+/** Refused before it reached a block, or run by Stellar and failed: either way nothing changed. */
+const didNothing = (e: unknown) => e instanceof contract.SentTransaction.Errors.SendFailed || /^Transaction failed!/.test(String((e as Error)?.message))
+/** No answer came back at all. */
+const isLost = (e: unknown) => e instanceof TypeError || (e as { code?: number } | null)?.code === -32004
 
 // A simulation only needs something in the sender's place; it is never looked up.
 const NOBODY = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF'
@@ -296,5 +323,8 @@ export function explainError(e: unknown): string {
   for (const [code, msg] of Object.entries(known)) {
     if (s.includes(`Error(Contract, ${code})`)) return msg
   }
+  // Our server's own refusals are already in plain words. Without a code, a crash or a lost answer can still have moved money.
+  if (e instanceof ApiError && (e.status < 500 || e.code)) return e.message
+  if (e instanceof ApiError || isLost(e)) return UNSURE
   return 'The transaction failed. Check your balance and try again.'
 }

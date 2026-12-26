@@ -158,7 +158,7 @@ export function Create() {
               <span className="num flex gap-4 text-[18px] font-bold sm:text-[22px] leading-none"><span className="text-yes">Yes {odds}%</span><span className="text-no">No {100 - odds}%</span></span>
             </div>
             <div className="relative mt-4 h-3 rounded-full" aria-hidden
-              style={{ background: `linear-gradient(90deg,#0b8757 ${odds}%,#d63f38 ${odds}%)` }} />
+              style={{ background: `linear-gradient(90deg,var(--color-yes-bar) ${odds}%,var(--color-no-bar) ${odds}%)` }} />
             <input type="range" min={5} max={95} value={odds} onChange={(e) => set({ odds: Number(e.target.value) })} aria-label="Opening chance of Yes" aria-valuetext={`${odds}% Yes`}
               className="odds-range -mt-[24px] block w-full" />
             <span className={hint}>Yes opens at {odds}¢ a share, No at {100 - odds}¢. Pick what you honestly think; traders will move it.</span>

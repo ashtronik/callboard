@@ -110,7 +110,7 @@ export function MatchCard({ match: m, at, now, onPick }: { match: Match; at: num
 /** An outcome without a price: just its name, and how it ended. */
 function Plain({ name, won, lost }: { name: string; won: boolean; lost: boolean }) {
   return (
-    <div className={clsx('flex items-center justify-between gap-3 text-[14px] font-medium text-text-2', lost && 'opacity-60')}>
+    <div className={clsx('flex items-center justify-between gap-3 text-[14px] font-medium', lost ? 'text-muted' : 'text-text-2')}>
       <span className="min-w-0 break-words">{name}</span>
       {won ? <span className="shrink-0 rounded bg-yes px-1.5 text-[12px] font-bold text-on-yes">Won</span> : <span aria-hidden>–</span>}
     </div>

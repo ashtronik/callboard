@@ -113,17 +113,17 @@ export function OutcomeRow({ label, pct, price, tone = 'neutral', onBuy, won, lo
   const t = TONES[tone] ?? TONES.neutral
   const cost = price ?? p
   return (
-    <div className={clsx('grid grid-cols-[1fr_52px_80px] items-center gap-3 max-[359px]:grid-cols-[1fr_44px_74px] max-[359px]:gap-2', lost && 'opacity-55')}>
+    <div className={clsx('grid grid-cols-[1fr_52px_80px] items-center gap-3 max-[359px]:grid-cols-[1fr_44px_74px] max-[359px]:gap-2')}>
       <div className="min-w-0">
         <div className="flex items-center gap-2">
-          <span className={clsx('min-w-0 break-words text-[14px] leading-snug', lead ? 'font-semibold text-text' : 'font-medium text-text-2')}>{label}</span>
+          <span className={clsx('min-w-0 break-words text-[14px] leading-snug', lost ? 'font-medium text-muted' : lead ? 'font-semibold text-text' : 'font-medium text-text-2')}>{label}</span>
           {won && <span className="shrink-0 rounded bg-yes px-1.5 text-[12px] font-bold text-on-yes">Won</span>}
         </div>
-        <div className="prob-track mt-2 h-2 w-full overflow-hidden rounded-full" aria-hidden>
+        <div className={clsx('prob-track mt-2 h-2 w-full overflow-hidden rounded-full', lost && 'opacity-55')} aria-hidden>
           <div className={clsx('prob-fill bar-in h-full rounded-full', t.fill)} style={{ width: `${Math.max(p, 2)}%`, ['--glow' as string]: t.glow }} />
         </div>
       </div>
-      <span className={clsx('num text-right text-[19px] font-bold leading-none', t.num)}>{p}%</span>
+      <span className={clsx('num text-right text-[19px] font-bold leading-none', lost ? 'text-muted' : t.num)}>{p}%</span>
       {onBuy && !closed ? (
         <button type="button" onClick={onBuy} aria-label={`Buy ${typeof label === 'string' ? label : 'this outcome'} at ${cost} cents a share`}
           title="Price of one share in tUSD cents. A share pays 1 tUSD if this outcome happens."

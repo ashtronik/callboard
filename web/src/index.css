@@ -12,7 +12,7 @@
   --color-elevated: #e4eeff;
   --color-text: #14294f;
   --color-text-2: #4a5f8a;
-  --color-muted: #5d709a;
+  --color-muted: #56678e;
   --color-border: #d2dff6;
   --color-border-hover: #9bbaf0;
 
@@ -22,14 +22,14 @@
   --color-brand-soft: #e0ebff;
   --color-mint: #1f5fe0;
 
-  --color-yes: #0b8757;
-  --color-yes-strong: #0b8757;
-  --color-yes-bar: #0b8757;
+  --color-yes: #0a7a4e;
+  --color-yes-strong: #0a7a4e;
+  --color-yes-bar: #0a7a4e;
   --color-yes-soft: #e0f3ea;
   --color-on-yes: #ffffff;
-  --color-no: #d63f38;
-  --color-no-strong: #d63f38;
-  --color-no-bar: #d63f38;
+  --color-no: #be3832;
+  --color-no-strong: #be3832;
+  --color-no-bar: #be3832;
   --color-no-soft: #fdeae8;
   --color-on-no: #ffffff;
   --color-cyan: #1a86c7;

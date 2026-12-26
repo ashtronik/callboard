@@ -47,7 +47,7 @@ interface AppState {
   refreshMe: () => Promise<void>
   faucet: () => Promise<void>
   /** Runs an action as the current trading wallet with a busy label and a result toast. */
-  run: <N extends ActionName>(label: string, done: string, name: N, args: ActionArgs[N]) => Promise<unknown | undefined>
+  run: <N extends ActionName>(label: string, done: string | ((result: unknown) => string), name: N, args: ActionArgs[N]) => Promise<unknown | undefined>
   /**
    * Buys or sells one bet on a match. A refusal comes back instead of being
    * shown, so the card that asked can show it where the person is looking.
@@ -303,7 +303,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setBusy(label)
     try {
       const { result, hash } = await perform(signer, name, args)
-      toast({ kind: 'ok', text: done, href: hash ? txLink(hash) : undefined })
+      toast({ kind: 'ok', text: typeof done === 'string' ? done : done(result), href: hash ? txLink(hash) : undefined })
       // Read the traded market straight from the chain so every page shows the new price now.
       const id = (args as { id?: bigint }).id
       if (typeof id === 'bigint') fetchMarket(id).then(upsertMarket).catch(() => {})

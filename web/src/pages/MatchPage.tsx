@@ -207,9 +207,9 @@ function Outcomes({ match: m, bet, state }: { match: Match; bet: Bet; state: Bet
         {([true, false] as const).map((yes) => {
           const side = bet.price && (yes ? bet.price.yes : bet.price.no), won = decided && (state === 'Yes') === yes
           return (
-            <div key={String(yes)} className={clsx('rounded-xl px-3 py-3 ring-1 ring-inset min-[400px]:px-4', yes ? 'bg-yes-soft ring-yes/35' : 'bg-no-soft ring-no/35', decided && !won && 'opacity-55')}>
-              <p className={clsx('break-words text-[14px] font-semibold', yes ? 'text-yes' : 'text-no')}>{names[yes ? 0 : 1]}</p>
-              {decided ? <p className="mt-1 text-[20px] font-bold leading-tight">{won ? 'Won' : 'Lost'}</p> : (
+            <div key={String(yes)} className={clsx('rounded-xl px-3 py-3 ring-1 ring-inset min-[400px]:px-4', decided && !won ? 'bg-bg ring-border' : yes ? 'bg-yes-soft ring-yes/35' : 'bg-no-soft ring-no/35')}>
+              <p className={clsx('break-words text-[14px] font-semibold', decided && !won ? 'text-text-2' : yes ? 'text-yes' : 'text-no')}>{names[yes ? 0 : 1]}</p>
+              {decided ? <p className={clsx('mt-1 text-[20px] font-bold leading-tight', !won && 'text-text-2')}>{won ? 'Won' : 'Lost'}</p> : (
                 <>
                   <p className={clsx('num mt-1 text-[28px] font-bold leading-none md:text-[32px]', yes ? 'text-yes' : 'text-no')}>{chanceOf(bet, yes)}%</p>
                   {!OVER.includes(state) && <p className="num mt-2 text-[13px] text-text-2">{priceText(side!.buy)} to buy<br />{priceText(side!.sell)} to sell</p>}

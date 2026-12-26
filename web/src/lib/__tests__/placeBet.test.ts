@@ -45,6 +45,17 @@ describe('from a Google account', () => {
     expect(sent()).toEqual({ action: 'buy', match: 'EPL:1', pick: 'home', yes: true, qty: '100000000', seen: '5000', request: expect.stringMatching(/^[\w-]{36}$/), before: START + 50_000 })
     expect(stellar.used).not.toHaveBeenCalled()
   })
+  it('sends nothing and asks nobody when the device is offline', async () => {
+    vi.stubGlobal('navigator', { onLine: false })
+    for (const who of [app, own]) expect(await run(() => placeBet(who, order()))).toMatchObject({ code: 'offline', message: 'You are offline, so nothing was sent.' })
+    expect(http).not.toHaveBeenCalled()
+    expect(stellar.used).not.toHaveBeenCalled()
+    // Back online, the next press works: the refusal left no bet "on its way".
+    vi.stubGlobal('navigator', { onLine: true })
+    vi.setSystemTime(START)
+    http.mockImplementation(async () => answer({ price: '5000', received: '1', hash: 'a' }))
+    expect((await run(() => placeBet(app, order()))).value).toMatchObject({ received: 1n })
+  })
   it('sets the deadline by the server\'s clock when this device\'s is wrong', async () => {
     http.mockImplementation(async () => answer({ price: '1', received: '1', hash: '' }))
     await run(() => placeBet(app, order({ ahead: -120_000.4 })))

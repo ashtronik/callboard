@@ -5,7 +5,7 @@
 import { Buffer } from 'buffer'
 import { Contract, nativeToScVal, xdr } from '@stellar/stellar-sdk'
 import { Client as LiveClient, type Quote } from '../contracts/live'
-import { ApiError, api } from './account'
+import { ApiError, api, needOnline } from './account'
 import type { LocalSigner, Signer } from './actions'
 import { server } from './chain'
 import { config } from './config'
@@ -154,6 +154,7 @@ let placing = false
 /** Places one order. A second press while the first is on its way is refused. */
 export async function placeBet(signer: Signer, order: Order): Promise<Placed> {
   if (placing) throw new ApiError('Your last bet is still going through.', 409, 'busy')
+  needOnline()
   placing = true
   try {
     return await (signer.kind === 'app' ? fromAccount(signer.address, order) : fromWallet(signer.local, order))
