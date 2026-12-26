@@ -155,6 +155,7 @@ let placing = false
 export async function placeBet(signer: Signer, order: Order): Promise<Placed> {
   if (placing) throw new ApiError('Your last bet is still going through.', 409, 'busy')
   needOnline()
+  if (!order.buy && order.bet === undefined) throw new ApiError('Your shares are still loading, so nothing was sold. Try again in a few seconds.', 409, 'no_bet')
   placing = true
   try {
     return await (signer.kind === 'app' ? fromAccount(signer.address, order) : fromWallet(signer.local, order))

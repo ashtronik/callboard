@@ -25,7 +25,7 @@ export interface BetPick {
   /** What was typed to get here. */
   said?: string
 }
-export interface Owned { yes: bigint; no: bigint }
+export interface Owned { yes: bigint; no: bigint; id?: bigint }
 
 /** The pop-up. `seed` is what the page already knows, so the price is there at once. */
 export function BetDialog({ pick, seed, owned, onClose, onDone }: { pick: BetPick; seed?: Seed; owned?: Owned; onClose: () => void; onDone?: () => void }) {
@@ -130,7 +130,8 @@ export function BetForm({ match, bet, fresh, yes, onYes, owned = { yes: 0n, no: 
     setError(null)
     setNote(null)
     setPressedAt(Date.now())
-    const r = await place({ match: match.id, pick: bet.pick, bet: bet.id ?? undefined, buy, yes, qty: read.units, seen: price, ahead: fresh.ahead }, title)
+    // Right after a first purchase the match doesn't know the bet's number yet; the shares do.
+    const r = await place({ match: match.id, pick: bet.pick, bet: owned.id ?? bet.id ?? undefined, buy, yes, qty: read.units, seen: price, ahead: fresh.ahead }, title)
     pressed.current = false
     const failed = r instanceof ApiError
     if (!alive.current) {

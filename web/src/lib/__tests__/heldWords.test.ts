@@ -66,7 +66,9 @@ it('gives a time its day when that is not today', () => {
 })
 it('knows the shares on one bet, and none once it is paid', () => {
   const list = [held(ten), held({ ...ten, no: 3n }, { pick: 'draw' }), held({ ...ten, paid: true }, { pick: 'away' })]
-  expect(sharesOn(list, villa.id, 'draw')).toEqual({ yes: 10n * U, no: 3n })
+  // The number comes along: without it, a bet that was just opened could not be sold.
+  expect(sharesOn(list, villa.id, 'draw')).toEqual({ yes: 10n * U, no: 3n, id: list[1].id })
+  expect(typeof list[1].id).toBe('bigint')
   expect(sharesOn(list, villa.id, 'away')).toEqual({ yes: 0n, no: 0n })
   expect(sharesOn(list, 'EPL:1', 'home')).toEqual({ yes: 0n, no: 0n })
   expect(sharesOn(null, villa.id, 'home')).toEqual({ yes: 0n, no: 0n })

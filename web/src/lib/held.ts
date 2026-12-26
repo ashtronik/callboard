@@ -141,10 +141,10 @@ export const loadRows = async (held: Held[], now = Date.now()): Promise<HeldRow[
 export const titleOf = (question: string, match: Match | null, pick: string | null, yes: boolean): string =>
   match?.league === 'NBA' && pick === 'home' && !yes ? `${match.away.short} to beat ${match.home.short}` : `${yes ? '' : 'No: '}${question}`
 
-/** The shares somebody has on one bet of a match. */
-export function sharesOn(held: Held[] | null, match: string, pick: string): { yes: bigint; no: bigint } {
+/** The shares somebody has on one bet of a match, and the number to sell them by. */
+export function sharesOn(held: Held[] | null, match: string, pick: string): { yes: bigint; no: bigint; id?: bigint } {
   const h = held?.find((x) => x.match === match && x.pick === pick)
-  return !h || h.holding.paid ? { yes: 0n, no: 0n } : { yes: h.holding.yes, no: h.holding.no }
+  return !h || h.holding.paid ? { yes: 0n, no: 0n } : { yes: h.holding.yes, no: h.holding.no, id: h.id }
 }
 
 /** A bet somebody still has money in, from either contract. */
