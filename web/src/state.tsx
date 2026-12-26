@@ -10,11 +10,9 @@ import { mergeFresh, progress } from './lib/freshness'
 import { placeBet, type Order, type Placed } from './lib/placeBet'
 import { priceText } from './lib/betCard'
 import { tusdDown } from './lib/format'
+import { askAgainIn, TELL_AFTER, walletFor, type TradingWith } from './lib/tradingWallet'
 
 interface Toast { id: number; kind: 'ok' | 'err'; text: string; href?: string; hrefLabel?: string }
-
-/** Which wallet trades: the account's app wallet, a connected wallet, or the guest wallet. */
-export type TradingWith = 'app' | 'external' | 'guest'
 
 interface AppState {
   /** Signed-in Callboard account (Google), or null. */
@@ -71,6 +69,9 @@ const TRADING_KEY = 'callboard.tradingWith'
 export function AppProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null)
   const [meLoading, setMeLoading] = useState(true)
+  /** True until the server has said once whether somebody is signed in. */
+  const [meUnknown, setMeUnknown] = useState(true)
+  const [meFailures, setMeFailures] = useState(0)
   const [external, setExternal] = useState<ExternalWallet | null>(() => savedExternal())
   const [guest, setGuest] = useState<Wallet | null>(() => loadWallet())
   const [preferred, setPreferred] = useState<TradingWith | null>(() => localStorage.getItem(TRADING_KEY) as TradingWith | null)
@@ -89,15 +90,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setTimeout(() => setToasts((xs) => xs.filter((x) => x.id !== id)), 6500)
   }, [])
 
-  // The trading wallet: the user's choice if still available, else the best available.
-  const tradingWith: TradingWith | null = useMemo(() => {
-    const available = (t: TradingWith) => (t === 'app' ? !!me : t === 'external' ? !!external : !!guest)
-    if (preferred && available(preferred)) return preferred
-    if (me) return 'app'
-    if (external) return 'external'
-    if (guest) return 'guest'
-    return null
-  }, [preferred, me, external, guest])
+  const tradingWith = walletFor(preferred, { me: !!me, unknown: meUnknown, external: !!external, guest: !!guest })
 
   const signer: Signer | null = useMemo(() => {
     if (tradingWith === 'app' && me) return { kind: 'app', address: me.appWallet }
@@ -121,13 +114,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const refreshMe = useCallback(async () => {
     try {
       setMe(await accountApi.me())
-    } catch {
-      setMe(null)
-    } finally {
+      setMeUnknown(false)
       setMeLoading(false)
+      setMeFailures(0)
+    } catch {
+      // "Could not ask" is not "signed out": keep what we know and ask again.
+      setMeFailures((n) => n + 1)
     }
   }, [])
   useEffect(() => { refreshMe() }, [refreshMe])
+  useEffect(() => {
+    if (!meFailures) return
+    if (meFailures === TELL_AFTER) {
+      setMeLoading(false)
+      toast({ kind: 'err', text: "We can't check your account right now. Trying again." })
+    }
+    const t = setTimeout(refreshMe, askAgainIn(meFailures))
+    return () => clearTimeout(t)
+  }, [meFailures, refreshMe, toast])
 
   // Background refreshes skip if one ran in the last 10 s: /api/markets is edge-cached
   // for 10 s, so an earlier request would only return the same data.
@@ -158,9 +162,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  const shown = useRef(address)
   const refreshBalance = useCallback(async () => {
-    if (!address) { setBalance(null); return }
-    setBalance(await balanceOf(address).catch(() => null))
+    if (!address) return
+    const found = await balanceOf(address).catch(() => null)
+    // A slow answer must not land on the next wallet, and a failed one says nothing new.
+    if (found !== null && shown.current === address) setBalance(found)
   }, [address])
 
   // Refresh while the tab is visible; catch up as soon as it becomes visible.
@@ -172,11 +179,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVisible) }
   }, [refresh])
   useEffect(() => {
+    shown.current = address
     setBalance(null)
     refreshBalance()
     const t = setInterval(() => { if (!document.hidden) refreshBalance() }, 20_000)
     return () => clearInterval(t)
-  }, [refreshBalance])
+  }, [address, refreshBalance])
 
   const afterSignIn = useCallback(async (r: { newAccount: boolean; granted: boolean }) => {
     await refreshMe()
@@ -208,7 +216,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [afterSignIn, toast])
 
   const signOut = useCallback(async () => {
-    await accountApi.signOut().catch(() => {})
+    try {
+      await accountApi.signOut()
+    } catch {
+      toast({ kind: 'err', text: 'You are still signed in. Check your connection and sign out again.' })
+      return
+    }
     setMe(null)
     toast({ kind: 'ok', text: 'Signed out. Your balance and positions are kept with your account.' })
   }, [toast])

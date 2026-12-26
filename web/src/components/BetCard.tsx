@@ -75,6 +75,8 @@ export function BetForm({ match, bet, fresh, yes, onYes, owned = { yes: 0n, no: 
   // The server's own newer price after it refused an old one, until the page has caught up.
   const [told, setTold] = useState<{ price: bigint; at: number; yes: boolean; selling: boolean } | null>(null)
   const alive = useRef(true)
+  // Two presses can come before the page has drawn the first one.
+  const pressed = useRef(false)
   // The match page has this form in its side column and can open the pop-up over it.
   const field = useId()
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
@@ -123,11 +125,13 @@ export function BetForm({ match, bet, fresh, yes, onYes, owned = { yes: 0n, no: 
 
   const press = async () => {
     if (!address) { openSignIn(); return }
-    if (!read.ok || !price || placing) return
+    if (!read.ok || !price || pressed.current) return
+    pressed.current = true
     setError(null)
     setNote(null)
     setPressedAt(Date.now())
     const r = await place({ match: match.id, pick: bet.pick, bet: bet.id ?? undefined, buy, yes, qty: read.units, seen: price, ahead: fresh.ahead }, title)
+    pressed.current = false
     const failed = r instanceof ApiError
     if (!alive.current) {
       if (failed) toast({ kind: 'err', text: `${title}: ${r.message}` })

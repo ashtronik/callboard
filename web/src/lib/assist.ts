@@ -4,7 +4,7 @@
 import { ask, WHICH, type Choice, type Load } from './ask'
 import { chanceOf, ownPriced, phaseOf, type Match, type Names } from './bets'
 import { priceYesBps, type Market } from './chain'
-import { cents, toUnits, tusd } from './format'
+import { cents, toUnits, tusdDown } from './format'
 import type { Owned } from './held'
 import { clubKey, clubsOf, find, type Club } from './who'
 import { figures, has, plain } from './words'
@@ -46,7 +46,7 @@ const HOLDING = /\bmy\b.*\b(bets?|shares|position)\b|\b(what|which) (did|have) i
 const PLACING = /\b(put|place|set|make|bet|stake|use|double|add|my bet is)\b(?= )(?!s\b).*\b(on|to)\b|\bmy bet is\b/
 const TEST_MONEY = /\b(withdraw|deposit|top up|faucet|cash in|real money|free money)\b|\badd (some |more )?(money|funds|cash)\b|\b(get|need|want|more) (some |more )?(money|funds|tusd|test dollars?)\b|\bwhat (is|are|s) (a )?(tusd|test dollars?)\b|\bwhats (a )?tusd\b/
 const TEAM_PAGES = /\b(matches|fixtures|games|schedule)\b|\bwho (do|does|are|is)\b.*\bplay(ing|s)?\b|\bnext (match|game|opponent)\b/
-const MONEY = /\bbalance\b|\bfunds\b|\bmy (open )?(cash|money|bets|positions|shares|profits?|loss|losses|winnings)\b|\bhow much\b.*\b(have i|do i have|i have|i got|left|cash|money)\b|\bleft in my\b|\b(how much )?am i (up|down)\b|\bhow am i doing\b|\bwhat (do i have|have i got)\b|\b(what|which) bets (do i have|have i got|am i in)\b/
+const MONEY = /\b(what|which)( \w+)? (do|have) i (hold|own|have|got)\b|\bbalance\b|\bfunds\b|\bmy (open )?(cash|money|bets|positions|shares|profits?|loss|losses|winnings)\b|\bhow much\b.*\b(have i|do i have|i have|i got|left|cash|money)\b|\bleft in my\b|\b(how much )?am i (up|down)\b|\bhow am i doing\b|\bwhat (do i have|have i got)\b|\b(what|which) bets (do i have|have i got|am i in)\b/
 /** Words that make it a bet, not a question about the fixtures. */
 const BETTING = /\b(put|bet|buy|place|stake|win|wins|beat|beats|lose|loses|draw|score|scores|over|under)\b/
 const TIME = /\bwhat time\b|^when\b|\bwhen (is|are|do|does|will)\b|\bkick ?off\b|\bwhat day\b/
@@ -75,7 +75,7 @@ export function betReply(bet: Choice, amount: string | null): Reply {
     const why = much > MOST ? `The most you can bet at once is ${MOST} tUSD. How much?` : 'How much?'
     return { text: `${bet.title}. ${why}`, buttons: [5, 10, 25, 50].map((a) => ({ label: `${a} tUSD`, act: { kind: 'bet', bet, amount: String(a) } })) }
   }
-  return { text: `${bet.title}, for ${tusd(toUnits(amount!))} tUSD. Check it, then press Buy yourself.`, buttons: [{ label: 'Check and buy', act: { kind: 'bet', bet, amount }, main: true }] }
+  return { text: `${bet.title}, for ${tusdDown(toUnits(amount!))} tUSD. Check it, then press Buy yourself.`, buttons: [{ label: 'Check and buy', act: { kind: 'bet', bet, amount }, main: true }] }
 }
 
 /** Whether the answer needs what somebody holds, which takes a moment to read. */
@@ -120,7 +120,7 @@ export async function command(text: string, k: Known, load: Load): Promise<Reply
     if (!ready.length) return { text: hits.length === 1 ? `${hits[0].title}: this bet can’t be sold right now.` : 'Those bets can’t be sold right now.', buttons: [see] }
     if (ready.length === 1 && hits.length === 1) {
       const [o] = ready
-      return { text: `${first}${o.title}. ${o.worth === null ? '' : `Your shares are worth ${tusd(o.worth)} tUSD now. `}${/\bhalf\b|\d/.test(t) ? 'Set how many to sell in the form. ' : ''}Nothing is sold until you press Sell.`, buttons: [{ label: 'Open the sell form', act: { kind: 'go', to: o.sell! }, main: true }] }
+      return { text: `${first}${o.title}. ${o.worth === null ? '' : `Your shares are worth ${tusdDown(o.worth)} tUSD now. `}${/\bhalf\b|\d/.test(t) ? 'Set how many to sell in the form. ' : ''}Nothing is sold until you press Sell.`, buttons: [{ label: 'Open the sell form', act: { kind: 'go', to: o.sell! }, main: true }] }
     }
     return { text: `${first}Which bet?`, buttons: [...ready.slice(0, 6).map((o): Button => ({ label: o.title, act: { kind: 'go', to: o.sell! } })), ...(ready.length > 6 ? [see] : [])] }
   }
@@ -129,15 +129,15 @@ export async function command(text: string, k: Known, load: Load): Promise<Reply
     if (k.balance === null || !k.owned) return { text: 'Your balance can’t be read right now. Try again in a moment.' }
     // A bet without a price right now is counted, but not given a made-up value.
     const known = k.owned.filter((o) => o.worth !== null), rest = k.owned.length - known.length
-    const bets = `open bets ${tusd(known.reduce((sum, o) => sum + o.worth!, 0n))} tUSD`
-    return { text: `Cash ${tusd(k.balance)} tUSD, ${bets}${rest ? `, and ${rest} ${rest === 1 ? 'bet' : 'bets'} without a price right now` : ''}.`, buttons: [{ label: 'Open portfolio', act: { kind: 'go', to: '/portfolio' }, main: true }] }
+    const bets = `open bets ${tusdDown(known.reduce((sum, o) => sum + o.worth!, 0n))} tUSD`
+    return { text: `Cash ${tusdDown(k.balance)} tUSD, ${bets}${rest ? `, and ${rest} ${rest === 1 ? 'bet' : 'bets'} without a price right now` : ''}.`, buttons: [{ label: 'Open portfolio', act: { kind: 'go', to: '/portfolio' }, main: true }] }
   }
   if (HOLDING.test(t) && !PLACING.test(t) && !/\d/.test(t)) {
     if (!k.signedIn) return signIn
     if (!k.owned) return { text: BETS_DOWN }
     const [o, ...more] = heldIn(t, k.owned, clubs), open: Button = { label: 'Open portfolio', act: { kind: 'go', to: '/portfolio' }, main: true }
     if (!o) return { text: 'You don’t hold an open bet on that. Finished bets are in your portfolio.', buttons: [open] }
-    return { text: more.length ? 'Every bet, what it cost and how it ended is in your portfolio.' : `${o.title}. ${o.worth === null ? 'There’s no price for it right now.' : `Your shares are worth ${tusd(o.worth)} tUSD now.`} What it cost is in your portfolio.`, buttons: [open] }
+    return { text: more.length ? 'Every bet, what it cost and how it ended is in your portfolio.' : `${o.title}. ${o.worth === null ? 'There’s no price for it right now.' : `Your shares are worth ${tusdDown(o.worth)} tUSD now.`} What it cost is in your portfolio.`, buttons: [open] }
   }
   if ((TEAM_PAGES.test(t) || /^(open|go to|take me to) /.test(t)) && !/\bmarket\b/.test(t) && !BETTING.test(t) && clubs.length && !/\d/.test(t) && k.matches) {
     const plays = (m: Match, c: Club) => [m.home, m.away].some((x) => clubKey(m.league, x) === c.key)

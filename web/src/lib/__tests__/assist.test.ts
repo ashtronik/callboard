@@ -111,6 +111,8 @@ describe('money, pages and help', () => {
     expect((await say('my balance')).text).toBe('Cash 1,234.00 tUSD, open bets 9.80 tUSD, and 1 bet without a price right now.')
     expect((await say('how much do i have left', { owned: owned.slice(0, 1) })).text).toBe('Cash 1,234.00 tUSD, open bets 4.80 tUSD.')
     expect((await say('my balance', { balance: null })).text).toContain('can’t be read right now')
+    // The header rounds down too, and both are on screen at once.
+    expect((await say('my balance', { balance: 1234n * U + U - 1n })).text).toContain('Cash 1,234.99 tUSD')
     expect((await say('my balance', { signedIn: false })).text).toContain('Sign in first')
   })
   it('opens pages', async () => {
@@ -151,7 +153,7 @@ describe('things that could be read as something else', () => {
 })
 
 it('knows which commands need what somebody holds', () => {
-  for (const text of ['sell my saka bet', 'cancel my villa bet', 'cancel the villa bet', 'my balance', 'how is my saka bet doing', 'cash out', 'am i up']) expect(asksAboutHoldings(text), text).toBe(true)
+  for (const text of ['what do i hold', 'what bets do i have', 'which bets have i got', 'sell my saka bet', 'cancel my villa bet', 'cancel the villa bet', 'my balance', 'how is my saka bet doing', 'cash out', 'am i up']) expect(asksAboutHoldings(text), text).toBe(true)
   for (const text of ['10 on arsenal to win', 'price of saka to score', 'open sports', 'help']) expect(asksAboutHoldings(text), text).toBe(false)
 })
 it('splits an answer into a title and the rest', () => {

@@ -68,15 +68,14 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={(t) => { setOpen(true); if (t) say(t) }}>
       {children}
-      {!open && (
-        // Phones and tablets: a bar along the bottom. Laptops: the button in the top bar. Neither sits on top of text.
-        <div className="fixed inset-x-0 bottom-0 z-[35] border-t border-border bg-surface px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 md:px-6 lg:hidden">
-          <button type="button" onClick={() => setOpen(true)} aria-label="Open the assistant"
-            className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-brand-strong text-[14px] font-semibold text-white transition-colors hover:bg-brand-hover">
-            <IconChat size={20} />Assistant
-          </button>
-        </div>
-      )}
+      {/* Phones and tablets: a bar along the bottom. Laptops: the button in the top bar. Neither sits on top of text.
+          It stays under the open panel, so the keyboard can go back to it. */}
+      <div className="fixed inset-x-0 bottom-0 z-[35] border-t border-border bg-surface px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 md:px-6 lg:hidden">
+        <button type="button" onClick={() => setOpen(true)} aria-label="Open the assistant"
+          className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-brand-strong text-[14px] font-semibold text-white transition-colors hover:bg-brand-hover">
+          <IconChat size={20} />Assistant
+        </button>
+      </div>
       {open && <Panel lines={mine} busy={busy} text={text} onText={setText} onSay={say} onAct={act} onClose={() => setOpen(false)} />}
       {chosen && <ChosenBet key={`${chosen.said} ${chosen.amount} ${chosen.bet.title}`} chosen={chosen} onClose={() => setChosen(null)} />}
     </Ctx.Provider>

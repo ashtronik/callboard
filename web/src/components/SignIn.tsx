@@ -41,14 +41,15 @@ function GoogleButton({ clientId, onCredential }: { clientId: string; onCredenti
 export function SignInDialog() {
   const { signInOpen, closeSignIn, signInWithGoogle, devSignIn, connectWallet, startGuest, busy } = useApp()
   const [cfg, setCfg] = useState<{ googleClientId: string; devLogin: boolean } | null>(null)
+  const [cfgFailed, setCfgFailed] = useState(false)
   const [devName, setDevName] = useState('alice')
 
   // Fund a guest test account in the background so "Try as a guest" is quick.
   useEffect(() => { if (signInOpen) prepareGuest() }, [signInOpen])
 
   useEffect(() => {
-    if (signInOpen && !cfg) accountApi.config().then(setCfg).catch(() => setCfg({ googleClientId: '', devLogin: false }))
-  }, [signInOpen, cfg])
+    if (signInOpen && !cfg && !cfgFailed) accountApi.config().then(setCfg).catch(() => setCfgFailed(true))
+  }, [signInOpen, cfg, cfgFailed])
 
   const box = useRef<HTMLDivElement>(null)
   useDialog(box, signInOpen, closeSignIn)
@@ -74,7 +75,9 @@ export function SignInDialog() {
             <div className="p-6">
 
             <section className="space-y-2">
-              {cfg === null ? (
+              {cfgFailed ? (
+                <p role="status" className="rounded-lg border border-border px-3 py-2 text-sm text-text-2">Google sign-in could not load. <button type="button" onClick={() => setCfgFailed(false)} className="min-h-9 font-semibold text-brand underline">Try again</button></p>
+              ) : cfg === null ? (
                 <div className="h-11 animate-pulse rounded-full bg-elevated" />
               ) : cfg.googleClientId ? (
                 <GoogleButton clientId={cfg.googleClientId} onCredential={signInWithGoogle} />
