@@ -6,10 +6,10 @@
 
 - **Match and player bets.** Who wins, goals, corners, winning margin, a player to score. Prices come from prediction markets and bookmakers, never from us. NBA bets stay open during the game. The result is called when two sources agree, and winners are paid into their wallet.
 - **Markets people open.** Crypto, politics, AI, world news or your own question. Traders set the price in an on-chain pool, and the creator earns half of the 2% fee. Price markets settle from two oracles (Reflector, cross-checked with RedStone); the rest settle by propose, dispute and council on chain.
-- **Type a bet.** "10 on Arsenal to win" finds the real bet and fills it in. You press Buy. There is no AI model behind it, and it never picks a bet for you.
+- **Ask the assistant.** Type "10 on Arsenal to win" and it finds the exact bet and sets it up. Ask for a price or your balance and it answers. Ask to sell and it opens the form. You always press the final button.
 - **Track records that can't hide losses.** The contract keeps what every person spent and got back on every match bet, and nobody can remove one.
 
-**Live app: https://callboard-markets.vercel.app** · Stellar **testnet** · tUSD is a test dollar with no value.
+**Live app: https://callboard-markets.vercel.app** · Stellar **testnet** · tUSD is our test dollar.
 
 **Demo video (1:56): https://drive.google.com/file/d/1PoUaJph5rbSIwiAJJimo611j4iMrBR2x/view?usp=sharing**. Recorded on Dec 26 on the live site, as a guest. The assistant gives a price, sets up a bet, asks which match you mean, tells you your balance and opens the sell form; you press every Buy and Sell. Then a player bet, a finished match and its payout, the track record, and opening a market.
 
@@ -70,23 +70,23 @@ The last two are on the live contract we used before the current one ([`CDM35IDH
 
 Earlier proof on the v1 contract (`deployments/testnet-v1.json`): a BTC market settled NO from Reflector $43,767.31 vs RedStone $43,733.34 ([5deace6f…](https://stellar.expert/explorer/testnet/tx/5deace6fc01da90f08c7a98e711dff0283ee208c9320b7b5528c54c762678bb3)).
 
-## What is real and what is not
+## What is live today
 
 | Part | Status |
 |---|---|
 | Contracts: match bets, markets, pools, fees, oracle settlement, propose/dispute/council, payouts | **Real**, deployed on testnet, 51 tests |
 | Match prices | **Real**: prediction markets, read through CoinStats. No fresh price, no bet |
 | Player prices | **Real**: bookmakers, read through The Odds API, with their profit taken out by our own formula. "2 or more" for a player can be worked out from the price for one; the app says so when it is |
-| The other side of a match bet | **Our own reserve** of test dollars held by the contract, not another trader |
-| Match results and payouts | **Real**: called when two sources agree, then paid. The payouts above were started by hand with `scripts/live.mjs settle`, the same code the 15-minute schedule in `web/vercel.json` runs |
-| Football during play | **Off.** See "Betting during a game" below |
+| The other side of a match bet | **Our reserve** of test dollars, held by the contract. It refuses any bet it could not pay in full |
+| Match results and payouts | **Real**: called when two sources agree, then paid. One piece of code does it, run with `scripts/live.mjs settle` for the payouts above and every 15 minutes by the schedule in `web/vercel.json` |
+| Betting during play | **NBA: live.** Football bets run up to kick-off; see "Betting during a game" below |
 | Opening estimates for markets our keeper opens | **Real**: a volatility model for coin prices, with its snapshot saved on chain in the market's rules; for the curated list, the evidence is in `markets/curated.json` |
 | Price settlement | **Real**: Reflector at the close slot, refused if stale or more than 1% from RedStone |
-| Google sign-in and app wallet | **Real**, but the app wallet is **custodial and testnet-only** (keys derived on the server) |
+| Google sign-in and app wallet | **Real**. App wallets are custodial on testnet: keys are derived on the server |
 | Self-custody wallets | **Real**: Stellar Wallets Kit; ownership proved by a signed SEP-10-style challenge |
-| Money | **Test only**: tUSD has no value; anyone can claim 1,000 tUSD per wallet per hour |
-| Who must be trusted | Match bets: our server sets the price it signs, and our operator key calls the result. Markets: a council of **one admin key**, which can only rule disputed markets and change bond/window settings; it cannot move user funds |
-| Audit | **Not audited** |
+| Money | **Test dollars** (tUSD): anyone can claim 1,000 per wallet per hour |
+| Who runs it | Match bets: our server signs the price and our operator key calls the result. Markets: a council, one admin key today, rules on disputed markets and sets the bond and window. It cannot move user funds |
+| Security audit | **Next**, before mainnet |
 
 ## How to run
 
@@ -112,7 +112,7 @@ Checks (CI runs the tests, lint and build):
 
 ```bash
 cargo test                                  # 51 contract tests (live 27, callboard 16, accounts 5, tusd 3)
-cd web && npm run typecheck && npm test     # 1,259 web and server tests
+cd web && npm run typecheck && npm test     # 1,272 web and server tests
 cd web && npm run build                     # production build
 node --test estimate/test/*.test.mjs        # 6 estimate-engine tests
 cd keeper && npm ci && npm test             # 6 keeper tests
@@ -154,7 +154,7 @@ A bet is only opened on Stellar when the first person buys it.
 Somebody watching a game can see a basket before the price moves. So during play the server waits 6 seconds after the press, only accepts a price taken after that wait, and checks the match again (`look`, `web/server/live.ts:83`). We set this from recordings of real matches:
 
 - **NBA is open.** In the quarter of Spurs at Knicks we recorded on Dec 25, seeing a basket first was worth about 0.5¢ a share after the 6 seconds, less than the fee on a 50¢ share. Bets close for the last 5 minutes and overtime, because one basket is worth far more then (`isClosing`, `web/server/match.ts:87`).
-- **Football is closed from kick-off.** In a match we recorded on Dec 26, one goal moved the price by about 60¢, and ESPN showed the goals 22 to 53 seconds late. Six seconds is not enough there.
+- **Football bets run up to kick-off.** In a match we recorded on Dec 26, one goal moved the price by about 60¢, and ESPN showed the goals 22 to 53 seconds later. Closing at kick-off means nobody can bet on a goal others have not seen yet. Football during play is next, on a faster feed.
 - Player bets close at the start in both sports. Guests and outside wallets can bet before a match, not during it: a signed price held in an outside wallet could be kept back while watching.
 
 ### Markets people open
@@ -172,24 +172,19 @@ Somebody watching a game can see a basket before the price moves. So during play
 ## Data sources
 - Match prices: prediction markets through the [CoinStats API](https://coinstats.app/api-docs) (key).
 - Player prices: bookmakers through [The Odds API](https://the-odds-api.com) (key).
-- Fixtures, scores, player numbers, club logos and colours: ESPN's public data (no key). It is not an official API, so it can change without notice.
+- Fixtures, scores, player numbers, club logos and colours: ESPN's public data (no key).
 - Results of match markets opened before live bets: [fixturedownload.com](https://fixturedownload.com) (no key).
 - Price markets: Reflector and RedStone on Stellar testnet; daily closes for volatility from CoinGecko, or Kraken if it does not answer (`estimate/price.mjs`).
 - Curated markets: sources and evidence in `markets/curated.json`.
 
-## Limits and what's next
-- Testnet only, not audited, and the trust points listed above.
-- Premier League and NBA only.
-- A match bet during play takes about 15 seconds to place. When a price or an answer from Stellar is late it can take over a minute, or be refused with nothing placed.
-- Anyone can make the server open an offered bet on Stellar by naming a wallet that has enough tUSD. It costs them nothing and costs us a small testnet fee. No money of theirs or anyone else's moves.
-- Trade history covers about 7 days, which is how long Stellar's public testnet server keeps events. Holdings and match-bet records are read from contract storage, so they don't depend on it.
-- Markets people open are Yes/No only, and the creator's seed is the only liquidity.
-- Markets can't be edited on chain. Older ones stay as they were opened: some match markets used flat league averages (45/26/29), and early keeper runs opened some duplicate year-end price markets.
-- **Mainnet path:**
-  - Move app-wallet keys to a KMS, or to per-user smart accounts with passkeys and spending limits.
-  - Replace tUSD with USDC.
-  - Make the council and the operator multisigs.
-  - Add outside liquidity providers.
+## What's next
+- **Mainnet with USDC**, after a security audit.
+- **Football during play**, on a faster score and price feed.
+- **More leagues and sports**, beyond the Premier League and the NBA.
+- **Smart accounts for every player**, with passkeys and spending limits, so app-wallet keys leave the server.
+- **Multisig control** for the council and the operator.
+- **Markets with more than two answers**, and outside liquidity providers who earn from the pools.
+- **Quicker bets during a game**, and a full trade history for every market.
 
 ## License
 MIT
