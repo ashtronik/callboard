@@ -1,7 +1,7 @@
 // What somebody holds: the state of each bet, what it is worth, and where to
 // sell it. Portfolio and the assistant both use this, so they always agree.
 import { ApiError } from './account'
-import { isPlayerBet, loadMatch, loadPlayers, moneyFor, phaseOf, stateOf, withPlayers, type BetState, type BetStatus, type Match, type Sent } from './bets'
+import { isPlayerBet, loadMatch, loadPlayers, loadPrice, moneyFor, ownPriced, phaseOf, stateOf, withPlayers, withPrices, type BetState, type BetStatus, type Match, type OwnPrices, type PlayerBets, type Sent } from './bets'
 import { outcomeOf } from './chain'
 import { displayQuestion } from './groups'
 import { valueOf, type PositionRow } from './recent'
@@ -78,31 +78,64 @@ export function rowOf(held: Held, match: Match | null | undefined, at: number, n
   const bet = match.bets.find((b) => b.pick === held.pick)
   const now_ = bet ? stateOf(match, bet, at, now) : match.state === 'post' ? (match.finished ? 'waiting' : 'off') : 'unpriced'
   if (now_ === 'waiting' || now_ === 'off') return { ...row, state: 'waiting', why: now_ }
-  const worth = bet?.price ? moneyFor(h.yes, bet.price.yes.sell) + moneyFor(h.no, bet.price.no.sell) : null
+  // `at` is 0 while a bet in play waits for its own price: the listed one can be far off.
+  const worth = bet?.price && at ? moneyFor(h.yes, bet.price.yes.sell) + moneyFor(h.no, bet.price.no.sell) : null
   return now_ === 'open' || now_ === 'updating' ? { ...row, state: 'open', worth } : { ...row, state: 'stuck', why: now_, worth: now_ === 'closing' ? worth : null }
 }
 
 const running = (h: Held) => (h.status === 'open' || h.status === 'paused') && (h.holding.yes > 0n || h.holding.no > 0n)
 
-/** The matches of the bets still running, with every price: the match list itself only has the price of who wins. */
-export async function loadRows(held: Held[], now = Date.now()): Promise<HeldRow[]> {
+/** What was read about the match of a held bet. `match` as in rowOf. */
+export interface Found { match: Match | null | undefined; at: number; ahead: number; players: PlayerBets | null; own: OwnPrices; failed: boolean }
+
+/**
+ * The matches of the bets still running, with every price: the match list
+ * itself only has the price of who wins. `old` is the last answer, which stays
+ * when a new one can't be read.
+ */
+export async function loadFound(held: Held[], now = Date.now(), old?: Map<string, Found>): Promise<Map<string, Found>> {
   const ids = [...new Set(held.filter(running).flatMap((h) => h.match ?? []))]
-  const found = new Map(await Promise.all(ids.map(async (id): Promise<[string, { match: Match | null | undefined; at: number }]> => {
+  return new Map(await Promise.all(ids.map(async (id): Promise<[string, Found]> => {
+    const before = old?.get(id), picks = held.filter((h) => h.match === id && running(h)).flatMap((h) => h.pick ?? [])
     try {
-      const { data, at } = await loadMatch(id)
+      const { data, at, ahead } = await loadMatch(id)
+      const clock = now + ahead
       // Player prices cost credits to read, and those bets can't be sold after kick-off.
-      const wanted = phaseOf(data, now) === 'upcoming' && held.some((h) => h.match === id && running(h) && h.pick && isPlayerBet({ pick: h.pick }))
-      const players = wanted ? await loadPlayers(id).then((a) => a.data, () => null) : null
-      return [id, { match: withPlayers(data, players), at }]
+      const wanted = phaseOf(data, clock) === 'upcoming' && picks.some((pick) => isPlayerBet({ pick }))
+      const kept = before?.players && !before.players.pricesDown ? before.players : null
+      const players = wanted ? kept ?? await loadPlayers(id).then((a) => a.data, () => null) : null
+      // During play the match can carry prices that are minutes old, so each held bet is asked for on its own.
+      const own = await Promise.all(picks.filter((p) => ownPriced(data, p, clock) && data.bets.some((b) => b.pick === p && b.status === 'open')).map(async (pick): Promise<[string, OwnPrices[string]] | []> => {
+        try {
+          const a = await loadPrice(id, pick)
+          return [pick, { price: a.data, at: a.at }]
+        } catch (e) {
+          if (e instanceof ApiError && e.code === 'no_price') return [pick, { price: null, at: clock }]
+          return before?.own[pick] ? [pick, before.own[pick]] : []
+        }
+      }))
+      return [id, { match: data, at, ahead, players, own: Object.fromEntries(own.filter((o) => o.length)) as OwnPrices, failed: false }]
     } catch (e) {
-      return [id, { match: e instanceof ApiError && e.status === 404 ? null : undefined, at: 0 }]
+      if (e instanceof ApiError && e.status === 404) return [id, { match: null, at: 0, ahead: 0, players: null, own: {}, failed: false }]
+      return [id, before?.match ? { ...before, failed: true } : { match: undefined, at: 0, ahead: 0, players: null, own: {}, failed: true }]
     }
   })))
+}
+
+/** Each held bet with what is known about its match by now. */
+export function rowsFrom(held: Held[], found: Map<string, Found>, now: number): HeldRow[] {
   return held.map((h) => {
-    const m = h.match === null ? { match: null, at: 0 } : found.get(h.match)
-    return rowOf(h, m?.match, m?.at ?? 0, now)
+    if (h.match === null) return rowOf(h, null, 0, now)
+    const f = found.get(h.match)
+    // Not asked yet, which is not the same as "can't be read".
+    if (!f) return running(h) ? { ...rowOf(h, undefined, 0, now), state: 'open', why: null } : rowOf(h, null, 0, now)
+    if (!f.match) return rowOf(h, f.match, 0, now)
+    const own = h.pick !== null && ownPriced(f.match, h.pick, now)
+    return rowOf(h, withPrices(withPlayers(f.match, f.players), f.own), own ? f.own[h.pick!]?.at ?? 0 : f.at, now)
   })
 }
+
+export const loadRows = async (held: Held[], now = Date.now()): Promise<HeldRow[]> => rowsFrom(held, await loadFound(held, now), now)
 
 /** One basketball bet covers both teams, so its No is the other team winning. */
 export const titleOf = (question: string, match: Match | null, pick: string | null, yes: boolean): string =>

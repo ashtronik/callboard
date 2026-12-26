@@ -16,7 +16,8 @@ const say = (h: Held, m: Match | null | undefined = villa, now = NOW) => linesOf
 const called = BigInt(NOW / 1000)
 
 it('tells what a running bet is worth, and what it pays', () => {
-  expect(say(held(ten))).toEqual([{ yes: true, title: 'Aston Villa to beat Leeds', main: 'Worth 3.82 tUSD', change: -1_780_000n, sub: '10.00 shares. Pays 10.00 tUSD if right.', sell: true }])
+  expect(say(held(ten))).toEqual([{ yes: true, title: 'Aston Villa to beat Leeds', main: 'Worth 3.82 tUSD', change: -1_780_000n, sub: '10.00 shares. Pays 10.00 tUSD if right.', sell: true,
+    now: { shares: 10n * U, price: villa.bets.find((b) => b.pick === 'home')!.price!.yes.sell, cost: 4n * U, worth: 38_220_000n } }])
 })
 it('tells both sides apart when somebody has both', () => {
   const both = say(held({ ...ten, no: U, cost_no: U / 2n }))

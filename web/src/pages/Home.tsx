@@ -82,7 +82,7 @@ export function Home() {
   const creatorFees = (markets ?? []).reduce((s, m) => s + m.creator_fees, 0n)
   const onPickMarket = (m: Market, yes: boolean) => setPick({ m, yes, title: displayQuestion(m) })
   const recent = useRecentTrades(markets)
-  const rows = usePositions(address, markets, recent)
+  const { rows } = usePositions(address, markets, recent)
 
   return (
     <div className="page-in">

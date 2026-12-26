@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cents, shortAddr, timeLeft, toUnits, tusd } from '../format'
+import { cents, shortAddr, timeLeft, toUnits, tusd, tusdSigned } from '../format'
 
 describe('format', () => {
   it('parses tUSD amounts into 7-decimal units', () => {
@@ -21,4 +21,12 @@ describe('format', () => {
     expect(timeLeft(now / 1000 + 90 * 60, now)).toBe('1h 30m left')
     expect(timeLeft(now / 1000 + 2 * 86400 + 3600, now)).toBe('2d 1h left')
   })
+})
+
+it('shows a change that agrees with the two amounts around it', () => {
+  // 5.00 in and 4.3538 back, shown as 4.35.
+  expect(tusdSigned(-6_461_867n)).toBe('−0.65')
+  expect(tusdSigned(-80_000_000n)).toBe('−8.00')
+  expect(tusdSigned(6_399_999n)).toBe('+0.63')
+  expect(tusdSigned(0n)).toBe('+0.00')
 })

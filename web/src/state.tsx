@@ -294,7 +294,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // Read the traded market straight from the chain so every page shows the new price now.
       const id = (args as { id?: bigint }).id
       if (typeof id === 'bigint') fetchMarket(id).then(upsertMarket).catch(() => {})
-      tradesChanged(typeof id === 'bigint' ? id : undefined)
+      tradesChanged()
       refresh()
       refreshBalance()
       // The edge cache can serve the pre-trade list for up to 10 s; refresh again after it expires.

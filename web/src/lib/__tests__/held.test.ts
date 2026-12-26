@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Match } from '../bets'
-import { loadRows, ownedOf, readHeld, rowOf, titleOf, type Held } from '../held'
+import { loadFound, loadRows, ownedOf, readHeld, rowOf, rowsFrom, titleOf, type Held } from '../held'
 import { OPEN_IN_PLAY } from '../liveRules'
 import type { PositionRow } from '../recent'
 import { bet, markets, matches, NOW } from './real'
@@ -78,7 +78,7 @@ it('names the other team for No on a basketball winner', () => {
 
 it('lists only bets with money still in them, each with the right sell form', () => {
   const market = markets.find((m) => m.id === 236n)!
-  const position = (over: Partial<PositionRow>): PositionRow => ({ m: market, yes: 0n, no: 0n, paid: 0n, received: 0n, ...over })
+  const position = (over: Partial<PositionRow>): PositionRow => ({ m: market, yes: 0n, no: 0n, cost: null, paid: 0n, received: 0n, ...over })
   const owned = ownedOf([row(held(ten)), row(held({ no: U })), row(held(ten), null), row(held({ spent: U })), row(held({ ...ten, paid: true }, { status: 'No' }))],
     [position({ no: 10n * U }), position({}), position({ m: { ...market, close_time: 1n }, yes: U })], NOW)
   expect(owned.map((o) => [o.title, o.sell])).toEqual([
@@ -92,8 +92,9 @@ it('lists only bets with money still in them, each with the right sell form', ()
 })
 
 describe('reading the prices of what somebody holds', () => {
-  afterEach(() => { vi.unstubAllGlobals() })
-  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body, (_, v) => (typeof v === 'bigint' ? String(v) : v)), { status, headers: { date: new Date(NOW).toUTCString() } })
+  beforeEach(() => { vi.useFakeTimers({ now: NOW, toFake: ['Date'] }) })
+  afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body, (_, v) => (typeof v === 'bigint' ? String(v) : v)), { status, headers: { date: new Date().toUTCString() } })
   const serve = (answer: (url: string) => Response) => { const asked: string[] = []; vi.stubGlobal('fetch', async (url: string) => { asked.push(url); return answer(url) }); return asked }
   const player = bet('player-1-goals-0.5', 'Somebody to score'), goals = bet('goals-2.5', 'over 2.5')
 
@@ -104,7 +105,8 @@ describe('reading the prices of what somebody holds', () => {
     expect(asked).toEqual([`/api/live?match=${villa.id}`])
     expect((await loadRows([held(ten, { pick: player.pick })], NOW))[0].state).toBe('open')
     expect(asked.slice(1)).toEqual([`/api/live?match=${villa.id}`, `/api/live?players=${villa.id}`])
-    await loadRows([held(ten, { pick: player.pick })], villa.kickoff * 1000)
+    vi.setSystemTime(villa.kickoff * 1000)
+    await loadRows([held(ten, { pick: player.pick })])
     expect(asked).toHaveLength(4)
   })
   it('tells a match that is gone from one that could not be read', async () => {
@@ -112,6 +114,35 @@ describe('reading the prices of what somebody holds', () => {
     expect((await loadRows([held(ten)], NOW))[0]).toMatchObject({ state: 'waiting' })
     serve(() => json({ error: 'x' }, 503))
     expect((await loadRows([held(ten)], NOW))[0]).toMatchObject({ state: 'stuck', why: 'unreadable' })
+  })
+
+  const playing = { ...villa, state: 'in' as const }
+  it('prices a bet in play from its own market, not from the match', async () => {
+    const own = { yes: { buy: 7000n, sell: 6900n, max: '0' }, no: { buy: 3100n, sell: 3000n, max: '0' }, at: NOW }
+    const asked = serve((url) => (url.includes('pick') ? json(own) : json({ match: playing, at: NOW })))
+    const [r] = await loadRows([held(ten)])
+    expect(asked).toEqual([`/api/live?match=${villa.id}`, `/api/live?match=${villa.id}&pick=home`])
+    // 10 shares at 69 cents, less 2%. The match itself still says 39.
+    expect(r).toMatchObject({ state: 'open', worth: 67_620_000n })
+  })
+  it('says no worth in play until that price is there, and none when there is none', async () => {
+    serve((url) => (url.includes('pick') ? json({ error: 'x', code: 'slow' }, 503) : json({ match: playing, at: NOW })))
+    expect((await loadRows([held(ten)]))[0]).toMatchObject({ state: 'open', worth: null })
+    serve((url) => (url.includes('pick') ? json({ error: 'x', code: 'no_price' }, 503) : json({ match: playing, at: NOW })))
+    expect((await loadRows([held(ten)]))[0]).toMatchObject({ state: 'stuck', why: 'unpriced', worth: null })
+  })
+  it('keeps the last answer when a new one fails, and asks for player prices once', async () => {
+    const asked = serve((url) => (url.includes('players') ? json({ bets: [player], pricesDown: false, at: NOW }) : json({ match: villa, at: NOW })))
+    const mine = [held(ten, { pick: player.pick })], first = await loadFound(mine), again = await loadFound(mine, NOW, first)
+    expect(asked.filter((u) => u.includes('players'))).toHaveLength(1)
+    serve(() => json({ error: 'x' }, 503))
+    const later = await loadFound(mine, NOW, again)
+    expect(later.get(villa.id)).toMatchObject({ failed: true, at: NOW })
+    expect(rowsFrom(mine, later, NOW)[0]).toMatchObject({ state: 'open', worth: 38_220_000n })
+  })
+  it('does not say "can’t be read" before it has asked', () => {
+    expect(rowsFrom([held(ten)], new Map(), NOW)[0]).toMatchObject({ state: 'open', why: null, worth: null })
+    expect(rowsFrom([held({ ...ten, paid: true }, { status: 'No' })], new Map(), NOW)[0]).toMatchObject({ state: 'lost' })
   })
 })
 

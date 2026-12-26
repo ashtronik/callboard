@@ -15,6 +15,8 @@ export interface HeldLine {
   sub: string
   /** Can be sold now. */
   sell: boolean
+  /** While the bet runs: the shares of this side, what one sells for now, what they cost and what they are worth. */
+  now: { shares: bigint; price: bigint | null; cost: bigint; worth: bigint | null } | null
 }
 
 /** "2:19 AM", or with its day when that is not today. */
@@ -41,7 +43,7 @@ export function linesOf(row: HeldRow, now: number, timeZone?: string): HeldLine[
   // Someone with both sides reads one result, so it is named after the bet itself.
   const whole = sides.length === 1 ? sides[0] : true
   const decided = held.status === 'Yes' || held.status === 'No' ? `${decidedText(match, held.pick, held.status)}.` : ''
-  const one = (main: string, sub: string, change: bigint | null = profit): HeldLine[] => [{ yes: whole, title: name(whole), main, change, sub, sell: false }]
+  const one = (main: string, sub: string, change: bigint | null = profit): HeldLine[] => [{ yes: whole, title: name(whole), main, change, sub, sell: false, now: null }]
 
   if (state === 'open' || state === 'stuck' || state === 'waiting') {
     const price = match?.bets.find((b) => b.pick === held.pick)?.price
@@ -49,12 +51,13 @@ export function linesOf(row: HeldRow, now: number, timeZone?: string): HeldLine[
       const n = yes ? h.yes : h.no, cost = yes ? h.cost_yes : h.cost_no
       const value = worth !== null && price ? moneyFor(n, yes ? price.yes.sell : price.no.sell) : null
       const pays = `Pays ${money(n)} if right.`
-      const line = { yes, title: name(yes), change: value === null ? null : value - cost, sell: state === 'open' && value !== null }
+      const line = { yes, title: name(yes), change: value === null ? null : value - cost, sell: state === 'open' && value !== null,
+        now: { shares: n, price: value !== null && price ? (yes ? price.yes.sell : price.no.sell) : null, cost, worth: value } }
       if (state === 'waiting') {
         return why === 'off' && match ? { ...line, main: `${money(cost)} goes back`, sub: whyNot('off', match)! } : { ...line, main: 'Checking the result', sub: pays }
       }
       const main = value === null ? shares(n) : `Worth ${money(value)}`
-      return { ...line, main, sub: [value === null ? '' : `${shares(n)}.`, pays, state === 'stuck' && why ? WAITING[why] ?? '' : ''].filter(Boolean).join(' ') }
+      return { ...line, main, sub: [value === null ? '' : `${shares(n)}.`, pays, state === 'stuck' && why ? WAITING[why] ?? '' : value === null ? 'Getting the price.' : ''].filter(Boolean).join(' ') }
     })
   }
   if (state === 'called') {

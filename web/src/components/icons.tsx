@@ -123,7 +123,8 @@ export function Avatar({ address, size = 40, ring }: { address: string; size?: n
   const hue = 206 + (h % 12), hue2 = hue + 4
   const cells: [number, number][] = []
   for (let y = 0; y < 5; y++) for (let x = 0; x < 3; x++) {
-    if ((hashOf(address + x + ':' + y) & 1) === 1) { cells.push([x, y]); if (x < 2) cells.push([4 - x, y]) }
+    // The lowest bit of this hash is nearly the same for every address, so a higher one decides.
+    if (((hashOf(address + x + ':' + y) >>> 13) & 1) === 1) { cells.push([x, y]); if (x < 2) cells.push([4 - x, y]) }
   }
   return (
     <span className="avatar-ring grid shrink-0 place-items-center overflow-hidden rounded-full"

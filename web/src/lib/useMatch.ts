@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError } from './account'
 import { loadMatch, loadMatches, loadPlayers, loadPrice, MAX_AGE, ownPriced, withPlayers, withPrices, type Answer, type Match, type OwnPrices, type PlayerBets } from './bets'
-import { loadHeld, type Held } from './held'
+import { loadFound, loadHeld, rowsFrom, type Found, type Held, type HeldRow } from './held'
 
 const EVERY = 15_000
 /** A shared answer can be old while the server makes a new one, so it is asked for again this soon, then at the normal pace. */
@@ -185,4 +185,35 @@ export function useHeld(address: string | null): FreshHeld {
   const changed = useCallback(() => { for (const ms of AFTER_A_BET) setTimeout(read, ms) }, [read])
   const mine = got && got.who === address ? got : null
   return { held: mine?.held ?? null, down: mine?.down ?? false, changed }
+}
+
+export interface FreshRows {
+  /** Null until it is known what somebody holds. */
+  rows: HeldRow[] | null
+  /** Some prices could not be read. `at` is when the oldest one shown was made. */
+  problem: Problem
+  at: number
+  now: number
+  /** What the buy card starts from. */
+  seed: (match: string) => Seed | undefined
+  reload: () => void
+}
+/** Every held bet with its price, asked for again as long as it runs. */
+export function useRows(held: Held[] | null): FreshRows {
+  const [found, setFound] = useState<Map<string, Found>>(() => new Map())
+  const last = useRef(found), latest = useRef(0), asking = useRef<Held[] | null>(null)
+  const reload = useCallback(async () => {
+    // A slow answer is waited for, unless somebody's bets changed meanwhile.
+    if (!held || asking.current === held) return
+    asking.current = held
+    const mine = ++latest.current, got = await loadFound(held, Date.now(), last.current)
+    if (mine !== latest.current) return
+    asking.current = null
+    setFound(last.current = got)
+  }, [held])
+  useEffect(() => { reload(); return () => { latest.current++; asking.current = null } }, [reload])
+  useAgain(reload, PRICE_EVERY)
+  const all = [...found.values()], now = useNow() + Math.max(0, ...all.map((f) => f.ahead))
+  const seed = (id: string) => { const f = found.get(id); return f?.match ? { match: withPrices(withPlayers(f.match, f.players), f.own), at: f.at, ahead: f.ahead } : undefined }
+  return { rows: held && rowsFrom(held, found, now), problem: all.some((f) => f.failed) ? 'down' : null, at: Math.min(now, ...all.filter((f) => f.match).map((f) => f.at)), now, seed, reload }
 }

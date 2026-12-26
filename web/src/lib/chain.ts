@@ -114,6 +114,31 @@ export async function faucetWait(addr: string): Promise<number> {
 
 export const FRIENDBOT_HELP = 'https://lab.stellar.org/account/fund'
 
+/** Stellar answers at most this many entries at a time. */
+const MAX_ENTRIES = 200
+
+/**
+ * What somebody holds on each of these markets, straight from the contract's
+ * storage. Trade events are only kept for about a week, so they can't tell.
+ */
+export async function readPositions(ids: bigint[], who: string): Promise<Map<bigint, { yes: bigint; no: bigint }>> {
+  const contract = new Contract(config.callboardId).address().toScAddress()
+  const keys = ids.map((id) => xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({
+    contract,
+    key: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('Pos'), nativeToScVal(id, { type: 'u64' }), nativeToScVal(who, { type: 'address' })]),
+    durability: xdr.ContractDataDurability.persistent,
+  })))
+  const groups: xdr.LedgerKey[][] = []
+  for (let i = 0; i < keys.length; i += MAX_ENTRIES) groups.push(keys.slice(i, i + MAX_ENTRIES))
+  const found = new Map<bigint, { yes: bigint; no: bigint }>()
+  for (const { entries } of await Promise.all(groups.map((g) => server.getLedgerEntries(...g)))) for (const { val } of entries) {
+    if (val.type !== 'contractData') continue
+    const [, id] = scValToNative(val.contractData.key) as [string, bigint, string]
+    found.set(id, scValToNative(val.contractData.val) as { yes: bigint; no: bigint })
+  }
+  return found
+}
+
 // ---------- trade history from contract events ----------
 
 export interface TradeEvent {
@@ -132,6 +157,8 @@ export interface TradeEvent {
 const TRADE = xdr.ScVal.scvSymbol('trade')
 const CREATED = xdr.ScVal.scvSymbol('created')
 const RESOLVED = xdr.ScVal.scvSymbol('resolved')
+
+const CLEAR_OF_END = 20
 
 export interface Settlement { price: number; checkPrice: number; via: string }
 
@@ -169,8 +196,10 @@ export async function fetchHistory(marketId?: bigint, sinceSec?: number): Promis
         : await server.getEvents({ filters, startLedger, limit: 1000 })
     } catch (e) {
       // Start ledger is older than what RPC keeps: retry from the oldest kept ledger.
-      const m = /ledger range: (\d+)/.exec(String(e))
-      if (!cursor && m) { startLedger = Number(m[1]); continue }
+      // Stellar's refusals are plain objects, so String(e) would only say "[object Object]".
+      const m = /ledger range: (\d+)/.exec(String((e as { message?: unknown } | null)?.message ?? e))
+      // Ledgers fall off the old end all the time, so stay a little clear of it.
+      if (!cursor && m && startLedger < Number(m[1]) + CLEAR_OF_END) { startLedger = Number(m[1]) + CLEAR_OF_END; continue }
       throw e
     }
     for (const ev of res.events) {

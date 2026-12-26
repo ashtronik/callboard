@@ -31,7 +31,9 @@ function AccountChip() {
       </button>
     )
   }
-  const who = tradingWith === 'app' ? (me?.user.name.split(' ')[0] ?? 'Account') : tradingWith === 'external' ? shortAddr(address) : 'Guest'
+  // A very long name would push the header off the screen.
+  const first = me?.user.name.split(' ')[0] || 'Account'
+  const who = tradingWith === 'app' ? (first.length <= 16 ? first : 'Account') : tradingWith === 'external' ? shortAddr(address) : 'Guest'
   return (
     <Link to="/account" title={address}
       className="flex h-9 items-center gap-2.5 whitespace-nowrap rounded-lg border border-border bg-surface px-2.5 text-[13px] transition-colors hover:border-border-hover">

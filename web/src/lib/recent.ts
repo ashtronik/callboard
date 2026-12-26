@@ -2,18 +2,14 @@
 // Leaderboard show the same numbers from the same source: trade events on
 // chain (the RPC keeps about 7 days) and positions from the contract.
 import { useEffect, useMemo, useState } from 'react'
-import { callboard, fetchTrades, outcomeOf, priceYesBps, type Market, type TradeEvent } from './chain'
+import { fetchTrades, outcomeOf, priceYesBps, readPositions, type Market, type TradeEvent } from './chain'
 
 let cache: { at: number; since: number; p: Promise<TradeEvent[]> } | null = null
 const TTL = 30_000
 const CHANGED = 'callboard:trades-changed'
-// Markets this browser just traded on: their positions are read even before
-// the trade event shows up in the RPC (it can lag a few seconds).
-const touched = new Set<string>()
 
 /** Call after a successful trade: drops the cached trades and tells every page to reload now and again shortly. */
-export function tradesChanged(id?: bigint) {
-  if (id !== undefined) touched.add(String(id))
+export function tradesChanged() {
   const bump = () => { cache = null; window.dispatchEvent(new Event(CHANGED)) }
   bump()
   setTimeout(bump, 6_000)
@@ -45,7 +41,13 @@ export function useRecentTrades(markets: Market[] | null): TradeEvent[] | null {
   return data
 }
 
-export interface PositionRow { m: Market; yes: bigint; no: bigint; paid: bigint; received: bigint }
+export interface PositionRow {
+  m: Market; yes: bigint; no: bigint
+  /** What the shares still held cost. Null when part of the buying is older than the trades Stellar keeps. */
+  cost: bigint | null
+  /** Money in and out during the last week. */
+  paid: bigint; received: bigint
+}
 
 /** What a position is worth now: payout if resolved, otherwise shares × current price. */
 export function valueOf(r: PositionRow): bigint {
@@ -57,32 +59,43 @@ export function valueOf(r: PositionRow): bigint {
   return (r.yes * p + r.no * (10000n - p)) / 10000n
 }
 
-/**
- * The wallet's open positions: markets it traded (from trade events) or
- * created, with shares read from the contract and money in/out from trades.
- */
-export function usePositions(address: string | null, markets: Market[] | null, all: TradeEvent[] | null) {
-  const [rows, setRows] = useState<PositionRow[] | null>(null)
+/** Shares and their cost after these trades, oldest first. Selling takes its share of the cost with it. */
+export function costAfter(trades: Pick<TradeEvent, 'buy' | 'yes' | 'amount' | 'shares'>[]): { yes: bigint; no: bigint; cost: bigint } {
+  const side = { yes: { n: 0n, cost: 0n }, no: { n: 0n, cost: 0n } }
+  for (const t of trades) {
+    const s = t.yes ? side.yes : side.no
+    if (t.buy) { s.n += t.shares; s.cost += t.amount; continue }
+    s.cost -= s.n > 0n ? (s.cost * t.shares) / s.n : 0n
+    s.n -= t.shares
+  }
+  return { yes: side.yes.n, no: side.no.n, cost: side.yes.cost + side.no.cost }
+}
+
+/** One market somebody has shares in. `mine`: their trades on it that are still kept. */
+export function positionOf(m: Market, has: { yes: bigint; no: bigint }, mine: TradeEvent[]): PositionRow {
+  const sum = (buy: boolean) => mine.filter((t) => t.buy === buy).reduce((n, t) => n + t.amount, 0n)
+  const known = costAfter(mine)
+  return { m, yes: has.yes, no: has.no, cost: known.yes === has.yes && known.no === has.no ? known.cost : null, paid: sum(true), received: sum(false) }
+}
+
+/** Every market this wallet has shares in. `rows` is null until read; `down` when it could not be. */
+export function usePositions(address: string | null, markets: Market[] | null, all: TradeEvent[] | null): { rows: PositionRow[] | null; down: boolean } {
+  const [got, setGot] = useState<{ who: string; rows: PositionRow[] | null; down: boolean } | null>(null)
   useEffect(() => {
     if (!address || !markets || !all) return
     let alive = true
-    const flows = new Map<string, { paid: bigint; received: bigint }>()
-    for (const t of all) {
-      if (t.trader !== address) continue
-      const f = flows.get(String(t.id)) ?? { paid: 0n, received: 0n }
-      if (t.buy) f.paid += t.amount; else f.received += t.amount
-      flows.set(String(t.id), f)
-    }
-    const ids = new Set([...flows.keys(), ...touched])
-    for (const m of markets) if (m.creator === address) ids.add(String(m.id))
-    const cb = callboard()
-    Promise.all(markets.filter((m) => ids.has(String(m.id))).map(async (m) => {
-      const p = (await cb.position({ id: m.id, user: address })).result
-      const f = flows.get(String(m.id)) ?? { paid: 0n, received: 0n }
-      return { m, yes: p.yes, no: p.no, ...f }
-    })).then((r) => { if (alive) setRows(r.filter((x) => x.yes > 0n || x.no > 0n)) })
-      .catch(() => { if (alive) setRows([]) })
+    // A market nobody traded has no shares out, except those its maker took from the pool.
+    const maybe = markets.filter((m) => m.trades > 0 || m.creator === address)
+    const mine = all.filter((t) => t.trader === address)
+    // The market list can be a little behind somebody's own trade.
+    for (const t of mine) if (!maybe.some((m) => m.id === t.id)) maybe.push(...markets.filter((m) => m.id === t.id))
+    readPositions(maybe.map((m) => m.id), address).then((has) => {
+      if (!alive) return
+      const rows = maybe.flatMap((m) => { const h = has.get(m.id); return h && (h.yes > 0n || h.no > 0n) ? [positionOf(m, h, mine.filter((t) => t.id === m.id))] : [] })
+      setGot({ who: address, rows, down: false })
+    }, () => { if (alive) setGot((old) => ({ who: address, rows: old?.who === address ? old.rows : null, down: true })) })
     return () => { alive = false }
   }, [address, markets, all])
-  return address ? rows : null
+  // Nothing of the last account stays on screen after another one signs in.
+  return got && got.who === address ? got : { rows: null, down: false }
 }

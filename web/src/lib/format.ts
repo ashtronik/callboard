@@ -18,6 +18,11 @@ export function tusdDown(units: bigint): string {
   return `${(cents / 100n).toLocaleString('en-US')}.${String(cents % 100n).padStart(2, '0')}`
 }
 
+/** "+1.25" or "−0.65". Rounded down like tusdDown, so 5.00 in and 4.35 back reads as −0.65. */
+export function tusdSigned(units: bigint): string {
+  return units < 0n ? `−${tusdDown(-units + 99_999n)}` : `+${tusdDown(units)}`
+}
+
 export function compact(units: bigint | number): string {
   const v = Number(units) / Number(UNIT)
   return v.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 1 })

@@ -107,7 +107,7 @@ function MatchView({ id }: { id: string }) {
       )}
     </section>
   )
-  const holding = address && <HeldCard held={mine} down={down && !held} match={match} at={at} now={now} onSell={(p, y) => setPick({ match: match.id, pick: p, yes: y, sell: true })} />
+  const holding = address && <HeldCard held={mine} down={down && !held} match={match} atOf={fresh.atOf} now={now} onSell={(p, y) => setPick({ match: match.id, pick: p, yes: y, sell: true })} />
 
   return (
     <div className="page-in">

@@ -1,6 +1,6 @@
 // Real matches, squads and markets, saved on Dec 25, 2026, for testing typed commands.
 import type { Bet, League, Match, Names, Team } from '../bets'
-import type { Market } from '../chain'
+import type { Market } from '../../contracts/callboard'
 import { readBet } from '../bets'
 import data from './data/real.json'
 
