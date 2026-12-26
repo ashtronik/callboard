@@ -20,11 +20,19 @@ const http = vi.fn<(path: string, init: RequestInit) => Promise<Response>>()
 const sent = (n = 0) => JSON.parse(String(http.mock.calls[n][1].body))
 const found = { entries: [{}] }, nothing = { entries: [] }
 
+// Hashing happens outside the fake clock. On a slow machine the clock would run out before it is done.
+const digest = crypto.subtle.digest.bind(crypto.subtle)
+let hashing: Promise<unknown> = Promise.resolve()
+crypto.subtle.digest = (...a) => { const h = digest(...a); hashing = h; return h }
+
 /** Winds the clock forward until it settles; gives the result or the refusal, and how long it took. */
 async function run(work: () => Promise<unknown>) {
   let out: { value?: unknown; code?: string; message?: string } | null = null
   work().then((value) => { out = { value } }, (e) => { out = { code: e.code ?? String(e), message: e.message } })
-  for (let i = 0; i < 200 && !out; i++) await vi.advanceTimersByTimeAsync(1_000)
+  for (let i = 0; i < 200 && !out; i++) {
+    await hashing
+    await vi.advanceTimersByTimeAsync(1_000)
+  }
   return { ...(out ?? { code: 'never ended' }) as { value?: unknown; code?: string; message?: string }, took: Date.now() - START }
 }
 
