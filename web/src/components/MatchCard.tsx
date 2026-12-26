@@ -83,7 +83,7 @@ export function MatchCard({ match: m, at, now, onPick }: { match: Match; at: num
         )}
       </div>
       <div className="mt-auto space-y-2.5">
-        {sides.length > 0 && <OutcomeHead />}
+        {sides.some((s) => s.bet.price) && <OutcomeHead />}
         {sides.map(({ bet, yes, name }, i) => {
           const chance = chanceOf(bet, yes), state = stateOf(m, bet, at, now), done = state === 'Yes' || state === 'No'
           const won = done && (state === 'Yes') === yes
@@ -97,7 +97,7 @@ export function MatchCard({ match: m, at, now, onPick }: { match: Match; at: num
         {why && <p className="text-[13px] text-text-2">{why}</p>}
       </div>
       <footer className="flex items-center justify-between gap-3 border-t border-border pt-3 text-[12px] text-text-2">
-        <span>{m.state === 'post' ? 'Paid by itself after the result' : 'A share pays 1 tUSD if right'}</span>
+        <span>{m.state !== 'post' ? 'A share pays 1 tUSD if right' : m.finished ? 'Paid by itself after the result' : 'This match has no result'}</span>
         <Link to={to} className="-my-2 shrink-0 py-2 font-medium text-text hover:text-brand">{m.state === 'post' ? 'Match details' : 'More bets'}</Link>
       </footer>
     </article>

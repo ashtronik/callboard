@@ -79,7 +79,7 @@ export type Tone = 'yes' | 'no' | 'neutral'
 /** Column labels above a list of outcomes, so the % and the ¢ price are never ambiguous. */
 export function OutcomeHead() {
   return (
-    <div className="grid grid-cols-[1fr_52px_80px] items-end gap-3 text-[12px] font-medium text-muted">
+    <div className="grid grid-cols-[1fr_52px_80px] items-end gap-3 max-[359px]:grid-cols-[1fr_44px_74px] max-[359px]:gap-2 text-[12px] font-medium text-muted">
       <span>Outcome</span>
       <span className="text-right">Chance</span>
       <span className="text-right">Price / share</span>
@@ -113,7 +113,7 @@ export function OutcomeRow({ label, pct, price, tone = 'neutral', onBuy, won, lo
   const t = TONES[tone] ?? TONES.neutral
   const cost = price ?? p
   return (
-    <div className={clsx('grid grid-cols-[1fr_52px_80px] items-center gap-3', lost && 'opacity-55')}>
+    <div className={clsx('grid grid-cols-[1fr_52px_80px] items-center gap-3 max-[359px]:grid-cols-[1fr_44px_74px] max-[359px]:gap-2', lost && 'opacity-55')}>
       <div className="min-w-0">
         <div className="flex items-center gap-2">
           <span className={clsx('min-w-0 break-words text-[14px] leading-snug', lead ? 'font-semibold text-text' : 'font-medium text-text-2')}>{label}</span>
