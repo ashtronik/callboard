@@ -3,6 +3,7 @@
 // right now. Everything is worked out from the server's time, not the clock of
 // the person's device, which can be wrong.
 import { ApiError } from './account'
+import { OPEN_IN_PLAY } from './liveRules'
 
 export type League = 'NBA' | 'EPL'
 export const LEAGUE_NAMES: Record<League, string> = { EPL: 'Premier League', NBA: 'NBA' }
@@ -139,7 +140,7 @@ export type BetState =
   | 'unpriced'
   /** The price source didn't answer. */
   | 'unreadable'
-  /** Player bets close at kick-off. */
+  /** Player bets close at kick-off, and so does everything in a league that is not bet on during play. */
   | 'closed'
   /** The last minutes of a basketball game. */
   | 'closing'
@@ -153,7 +154,7 @@ export function stateOf(m: Match, b: Bet, at: number, now: number): BetState {
   if (b.status === 'Yes' || b.status === 'No' || b.status === 'Void') return b.status
   if (m.state === 'post') return m.finished ? 'waiting' : 'off'
   const player = isPlayerBet(b)
-  if (player && phaseOf(m, now) === 'live') return 'closed'
+  if ((player || !OPEN_IN_PLAY[m.league]) && phaseOf(m, now) === 'live') return 'closed'
   if (m.closing) return 'closing'
   if (b.status === 'paused') return 'paused'
   if (!b.price) return m.pricesDown && !player ? 'unreadable' : 'unpriced'

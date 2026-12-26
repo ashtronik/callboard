@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LiveBet } from '../../src/contracts/live'
+import { OPEN_IN_PLAY } from '../../src/lib/liveRules'
 import { readMatch } from '../match'
 import { readOffers } from '../offers'
 import recorded from './fixtures/markets.json'
@@ -33,6 +34,9 @@ const opened = (over: Partial<LiveBet> = {}): LiveBet => ({
 
 const SAKA = 'player-4240-goals-0.5'
 const saka = { pick: SAKA, group: 'To score', label: 'Bukayo Saka to score', question: 'Bukayo Saka to score v Leeds', player: { id: '4240', name: 'Bukayo Saka' }, books: 13, yes: { buy: 3200n, sell: 2700n }, no: { buy: 7300n, sell: 6800n } }
+
+// The code for football during play is kept working for the day it is switched on.
+OPEN_IN_PLAY.EPL = true
 
 describe('a match with its bets', () => {
   it('shows what people already hold beside the real price', () => {

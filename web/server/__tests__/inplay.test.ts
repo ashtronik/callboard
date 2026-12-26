@@ -4,6 +4,7 @@ import { Keypair } from '@stellar/stellar-sdk'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readPick, type Bet } from '../bets'
 import type { League, Match } from '../match'
+import { OPEN_IN_PLAY } from '../../src/lib/liveRules'
 
 const source = vi.hoisted(() => ({ fetchMatch: vi.fn(), fetchPrice: vi.fn(), fetchPriceAfter: vi.fn(), fetchPlayerOffer: vi.fn(), bet: vi.fn() }))
 vi.mock('../match', async (original) => ({ ...(await original<typeof import('../match')>()), fetchMatch: source.fetchMatch }))
@@ -31,7 +32,9 @@ async function run<T>(work: () => Promise<T>) {
   return settled
 }
 
+// The code for football during play is kept working for the day it is switched on.
 beforeEach(() => {
+  OPEN_IN_PLAY.EPL = true
   vi.resetAllMocks()
   vi.useFakeTimers({ now: START })
   source.fetchMatch.mockResolvedValue(playing())
@@ -106,6 +109,24 @@ describe('looking at a match during play', () => {
     const at = async (before: number) => { vi.setSystemTime(START); return (await run(() => quoteFor(Keypair.random().publicKey(), { ...t, before }, true))).code }
     expect(await at(START + LIVE_WAIT)).toBe('ok')
     expect(await at(START + LIVE_WAIT - 1)).toBe('slow')
+  })
+})
+
+describe('a league that is not bet on during play', () => {
+  beforeEach(() => { OPEN_IN_PLAY.EPL = false })
+  it.each([['in play', playing()], ['past kick-off, before the score source says so', playing({ state: 'pre', kickoff: START / 1000 }, 0)]])('closes when a match is %s, and no price is even read', async (_n, match) => {
+    source.fetchMatch.mockResolvedValue(match)
+    for (const pick of ['home', 'draw', 'goals-2.5']) expect((await run(() => look(ref(pick), true))).code).toBe('started')
+    expect(source.fetchPrice).not.toHaveBeenCalled()
+    expect(source.fetchPriceAfter).not.toHaveBeenCalled()
+  })
+  it('is open until the second before kick-off', async () => {
+    source.fetchMatch.mockResolvedValue(playing({ state: 'pre', kickoff: START / 1000 + 1 }, 0))
+    expect((await run(() => look(ref(), true))).code).toBe('ok')
+  })
+  it('leaves basketball open', async () => {
+    source.fetchMatch.mockResolvedValue(playing({ league: 'NBA' }))
+    expect((await run(() => look({ ...ref(), league: 'NBA', bet: bet('home', 'NBA') }, true))).code).toBe('ok')
   })
 })
 

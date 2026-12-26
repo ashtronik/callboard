@@ -1,5 +1,11 @@
 // Rules for live bets that the page and the server must agree on.
 
+/**
+ * Which leagues can be bet on while a match is played. Football stays off until
+ * we have measured, in real matches, how fast prices follow a goal.
+ */
+export const OPEN_IN_PLAY = { EPL: false, NBA: true }
+
 /** Before kick-off a price may move this much against somebody: 1¢ a share. */
 const MOST_BEFORE = 100n
 /** During play prices move all the time, so a little more: 3¢ a share. */

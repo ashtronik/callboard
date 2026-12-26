@@ -2,7 +2,7 @@
 // case can be tested: the amount, the price, and why a bet can't be placed.
 import { isPlayerBet, moneyFor, phaseOf, sharesFor, type Bet, type BetState, type Match } from './bets'
 import { tusdDown, UNIT } from './format'
-import { worstPrice } from './liveRules'
+import { OPEN_IN_PLAY, worstPrice } from './liveRules'
 
 /** The contract refuses more than this in one bet. */
 export const MOST = 100n * UNIT
@@ -52,7 +52,7 @@ export function whyNot(state: BetState, m: Match): string | null {
     case 'paused': return 'This bet is paused for a moment.'
     case 'unpriced': return "There is no real price for this bet right now, so we don't offer it."
     case 'unreadable': return "Prices can't be read right now. We keep trying."
-    case 'closed': return `Player bets close when the ${m.league === 'NBA' ? 'game' : 'match'} starts.`
+    case 'closed': return OPEN_IN_PLAY[m.league] ? `Player bets close when the ${m.league === 'NBA' ? 'game' : 'match'} starts.` : 'Football bets close at kick-off. The result is paid by itself.'
     case 'closing': return 'Bets close for the last 5 minutes of a basketball game. The result is paid by itself.'
     case 'waiting': return `The ${m.league === 'NBA' ? 'game' : 'match'} is over. The result is being checked and is paid by itself.`
     case 'off': return `This ${m.league === 'NBA' ? 'game' : 'match'} was called off. The money goes back by itself.`

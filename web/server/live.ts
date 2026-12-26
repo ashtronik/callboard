@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto'
 import { Keypair, StrKey } from '@stellar/stellar-sdk'
 import type { LiveBet } from '../src/contracts/live.js'
-import { APP_LIFE, LIVE_ERRORS, worstPrice } from '../src/lib/liveRules.js'
+import { APP_LIFE, LIVE_ERRORS, OPEN_IN_PLAY, worstPrice } from '../src/lib/liveRules.js'
 import { marketFor, pickOf, readPick, yesOutcome, type Bet } from './bets.js'
 import { fetchPlayerOffer } from './bookmakers.js'
 import { contractError, liveAs, liveReader } from './chain.js'
@@ -56,9 +56,10 @@ export const priceOf = ({ bet, slug }: BetRef, match: Match): Promise<BetPrice> 
 /** Closed for good: over, called off, or a bet that is not offered during play. */
 const started = () => new HttpError(409, 'This match has started, so this bet is closed.', 'started')
 
-/** Nobody can buy or sell a bet that is over, is on a player once play starts, or is near the end of a game. */
+/** Nobody can buy or sell a bet that is over, is near the end of a game, or is not offered once play starts. */
 export function mustBeOpen(bet: Bet, match: Match): void {
   if (match.state === 'post' || (bet.kind === 'player' && inPlay(match))) throw started()
+  if (!OPEN_IN_PLAY[match.league] && inPlay(match)) throw new HttpError(409, 'Football bets close at kick-off. The result is paid by itself.', 'started')
   if (match.closing) throw new HttpError(409, 'Bets close for the last 5 minutes of a basketball game. The result is paid by itself.', 'closing')
 }
 

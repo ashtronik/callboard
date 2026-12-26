@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { sharesFor, moneyFor } from '../bets'
-import { worstPrice } from '../liveRules'
+import { worstPrice, OPEN_IN_PLAY } from '../liveRules'
 
 const TEN = 100_000_000n
 
@@ -28,4 +28,8 @@ it('is as generous as that allows: one step further would be over 5% or over the
     expect(next - seen > 300n || (next - seen) * 20n > next).toBe(true)
     expect(seen - below > 300n || (seen - below) * 20n > seen).toBe(true)
   }
+})
+
+it('keeps football off during play until a real goal has been measured', () => {
+  expect(OPEN_IN_PLAY).toEqual({ EPL: false, NBA: true })
 })

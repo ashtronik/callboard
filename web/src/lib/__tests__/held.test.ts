@@ -1,8 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Match } from '../bets'
 import { loadRows, ownedOf, readHeld, rowOf, titleOf, type Held } from '../held'
+import { OPEN_IN_PLAY } from '../liveRules'
 import type { PositionRow } from '../recent'
 import { bet, markets, matches, NOW } from './real'
+
+// The code for football during play is kept working for the day it is switched on.
+OPEN_IN_PLAY.EPL = true
 
 const U = 10_000_000n
 const villa = matches.find((m) => m.home.short === 'Aston Villa' && m.away.short === 'Leeds')!

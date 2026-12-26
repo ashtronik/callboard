@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   byDay, chanceOf, clockGap, inPhase, kindsOf, loadMatch, loadMatches, loadNames, moneyFor, phaseOf, sharesFor, sidesOf, stateOf, tabsOf, withPlayers,
   type Bet, type Match, type Team,
 } from '../bets'
+import { OPEN_IN_PLAY } from '../liveRules'
 
 const KICKOFF = 1_798_300_800 // Sat Dec 26, 2026, 16:00 UTC
 const BEFORE = (KICKOFF - 3600) * 1000
@@ -31,6 +32,15 @@ describe('when a match is on', () => {
 })
 
 describe('what can be done with a bet', () => {
+  beforeEach(() => { OPEN_IN_PLAY.EPL = true })
+  it('closes every football bet at kick-off while football is not bet on during play, and leaves basketball open', () => {
+    OPEN_IN_PLAY.EPL = false
+    expect(stateOf(match(), home, at(BEFORE), BEFORE)).toBe('open')
+    expect(stateOf(match(), home, KICKOFF * 1000 - 1, KICKOFF * 1000 - 1)).toBe('open')
+    expect(stateOf(match(), home, KICKOFF * 1000, KICKOFF * 1000)).toBe('closed')
+    expect(stateOf(match({ state: 'in' }), home, at(DURING), DURING)).toBe('closed')
+    expect(stateOf(match({ state: 'in', league: 'NBA' }), home, at(DURING), DURING)).toBe('open')
+  })
   const home = bet('home', 'Result'), scorer = bet('player-7-goals-0.5', 'To score')
   const at = (now: number) => now - 1_000
 

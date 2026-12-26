@@ -1,8 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { ask, type Known, type Load } from '../ask'
 import type { Match } from '../bets'
+import { OPEN_IN_PLAY } from '../liveRules'
 import { whenIn } from '../words'
 import { allBets, markets, matches, names, NOW, playerBets } from './real'
+
+// The code for football during play is kept working for the day it is switched on.
+OPEN_IN_PLAY.EPL = true
 
 // "Tonight" and "tomorrow" are read in the person's own time zone.
 beforeAll(() => { vi.stubEnv('TZ', 'Africa/Lagos') })
@@ -226,7 +230,7 @@ describe('when a bet can’t be placed', () => {
   it('says why instead of offering it', async () => {
     const villa = matches.find((m) => m.home.short === 'Aston Villa')!
     const live = { state: 'in' as const, kickoff: NOW / 1000 - 600 }
-    await check('nicolas jackson to score against leeds 10', 'ask|bets on players are closed', changed('Aston Villa', live))
+    await check('nicolas jackson to score against leeds 10', 'ask|so this bet is closed', changed('Aston Villa', live))
     await check('villa to beat leeds 10', 'bet|Aston Villa to beat Leeds|10', changed('Aston Villa', live))
     await check('villa to beat leeds 10', 'ask|no price for that bet', changed('Aston Villa', { bets: villa.bets.map((b) => ({ ...b, price: null })) }))
     await check('villa to beat leeds 10', 'ask|can’t be read', changed('Aston Villa', { pricesDown: true, bets: villa.bets.map((b) => ({ ...b, price: null })) }))
