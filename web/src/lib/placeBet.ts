@@ -143,6 +143,7 @@ async function fromWallet(wallet: LocalSigner, o: Order): Promise<Placed> {
 }
 
 function notSigned(e: unknown): ApiError {
+  if (e instanceof ApiError) return e
   const why = String((e as Error)?.message ?? e)
   if (/account not found/i.test(why)) return new ApiError('This wallet has no test XLM yet. Fund it on testnet first, then try again.', 409, 'no_account')
   if (/reject|declin|cancel|denied|closed/i.test(why)) return new ApiError('You cancelled it in your wallet. Nothing was spent.', 409, 'cancelled')

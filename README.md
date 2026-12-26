@@ -66,6 +66,7 @@ The last two are on the live contract we used before the current one ([`CDM35IDH
 | Creator claims fees | Creator claim on the current contract | [5b15ec8e…](https://stellar.expert/explorer/testnet/tx/5b15ec8e42de145c42801ef46cc919eca85b90375c9304c800b7dc2ff4300132) |
 | Self-custody wallet: claim test dollars | Freighter (Varial) wallet `GAGP…ERYG` on testnet signs the tUSD `faucet` call → 1,000 tUSD | [7e55fdc8…](https://stellar.expert/explorer/testnet/tx/7e55fdc826c29231314dc91b8fe10946066b8d3a0f30bda4b3afc2ae6279296a) |
 | Self-custody wallet: trade | Same wallet buys YES on market #41 "Will Brentford beat Newcastle?" for 10 tUSD, approved in Freighter | [2a3ff730…](https://stellar.expert/explorer/testnet/tx/2a3ff730abd2fa90d450394c1153d3e6ce5502fbd331a378e3a14bc5b258a149) |
+| Self-custody wallet: match bet | Same wallet bets 5 tUSD on Man Utd to beat Nottingham Forest, then sells half before kick-off, both approved in Varial | [27756d4b…](https://stellar.expert/explorer/testnet/tx/27756d4b93395d8b8dee1df5b98861c6b88fc468acc3f109482a27f66cdf2739), [e2b0761a…](https://stellar.expert/explorer/testnet/tx/e2b0761a595f8b3330db937314f3287e208fcda0b3d904d7247a1fae6cd9c5c6) |
 
 Earlier proof on the v1 contract (`deployments/testnet-v1.json`): a BTC market settled NO from Reflector $43,767.31 vs RedStone $43,733.34 ([5deace6f…](https://stellar.expert/explorer/testnet/tx/5deace6fc01da90f08c7a98e711dff0283ee208c9320b7b5528c54c762678bb3)).
 

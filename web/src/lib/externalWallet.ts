@@ -1,6 +1,7 @@
 // External Stellar wallets (Varial/Freighter, xBull, Albedo, Lobstr, Hana,
 // Rabet, …) through Stellar Wallets Kit. The kit is loaded only when someone
 // connects, so it doesn't slow down the first page load.
+import { ApiError } from './account'
 import { config } from './config'
 
 const KEY = 'callboard.external.wallet'
@@ -50,9 +51,12 @@ export async function disconnectExternal() {
   if (kitPromise) await (await kit()).disconnect().catch(() => {})
 }
 
-/** Signs a transaction XDR with the external wallet. */
+/** Signs a transaction XDR with the external wallet, unless we know it is set to another network. */
 export async function signWithExternal(xdr: string, address: string): Promise<string> {
   const k = await kit()
+  // Some wallets can't tell their network, and one that never answers must not block the bet.
+  const network = await Promise.race([externalNetwork(), new Promise<null>((r) => setTimeout(() => r(null), 3_000))])
+  if (network && network !== config.networkPassphrase) throw new ApiError('Your wallet is not on Testnet, so nothing was sent. Switch it to Testnet, then try again.', 409, 'wrong_network')
   const { signedTxXdr } = await k.signTransaction(xdr, { networkPassphrase: config.networkPassphrase, address })
   return signedTxXdr
 }
