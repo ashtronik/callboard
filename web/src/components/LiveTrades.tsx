@@ -8,7 +8,7 @@ import { displayQuestion } from '../lib/groups'
 import { useNow } from '../lib/useMatch'
 import { SectionHeader } from './ui'
 
-const EVERY = 30_000, SHOWN = 10
+const EVERY = 30_000
 
 function ago(ms: number, now: number) {
   const s = Math.max(0, Math.round((now - ms) / 1000))
@@ -21,18 +21,18 @@ function ago(ms: number, now: number) {
 const COLUMNS = 'md:grid-cols-[96px_1fr_130px_100px_80px] md:gap-4'
 
 /** The latest trades of both kinds of bet; loads after the page and refreshes while visible. */
-export function LiveTrades({ markets }: { markets: Market[] | null }) {
+export function LiveTrades({ markets, count = 10 }: { markets: Market[] | null; count?: number }) {
   const [trades, setTrades] = useState<Did[] | null>(null)
   const [down, setDown] = useState(false)
   const now = useNow(15_000)
   useEffect(() => {
     let alive = true
-    const load = () => loadLatest().then((all) => { if (alive) { setTrades(all.filter((d) => d.kind === 'trade').slice(0, SHOWN)); setDown(false) } }, () => { if (alive) setDown(true) })
+    const load = () => loadLatest().then((all) => { if (alive) { setTrades(all.filter((d) => d.kind === 'trade').slice(0, count)); setDown(false) } }, () => { if (alive) setDown(true) })
     const first = setTimeout(load, 300) // after first paint
     const t = setInterval(() => { if (!document.hidden) load() }, EVERY)
     window.addEventListener('online', load)
     return () => { alive = false; clearTimeout(first); clearInterval(t); window.removeEventListener('online', load) }
-  }, [])
+  }, [count])
   const about = (d: Did) => {
     if (d.of === 'bet') return d.question ?? `Bet ${d.id}`
     const m = markets?.find((x) => x.id === d.id)

@@ -22,6 +22,7 @@ import { shortAddr } from '../lib/format'
 import { kitOf } from '../lib/shirt'
 import { useHeld, useMatch, useNow } from '../lib/useMatch'
 import { useWide } from '../lib/useWide'
+import { leagueAt } from '../lib/sections'
 import { useApp } from '../state'
 
 /** Nothing can be bought or sold on this bet any more, so there is no form to fill in. */
@@ -152,7 +153,7 @@ function MatchHeader({ match: m, at, now, chosen, onChoose }: { match: Match; at
   return (
     <section aria-label="Match" className="overflow-hidden rounded-xl border border-border bg-surface">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-5 pt-4 text-[12px] text-text-2">
-        <Link to={`/sports?league=${m.league}`} className="-my-2 py-2 font-medium hover:text-text hover:underline">{LEAGUE_NAMES[m.league]}</Link>
+        <Link to={leagueAt(m.league)} className="-my-2 py-2 font-medium hover:text-text hover:underline">{LEAGUE_NAMES[m.league]}</Link>
         <MatchStatus match={m} now={now} />
       </div>
       <div className="grid gap-3 px-5 py-5 md:grid-cols-[1fr_auto_1fr] md:items-center">
