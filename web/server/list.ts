@@ -2,7 +2,7 @@
 // one match, one live price, and the bets a person holds.
 import { StrKey } from '@stellar/stellar-sdk'
 import type { Holding, LiveBet } from '../src/contracts/live.js'
-import { group, label, readPick, type Group } from './bets.js'
+import { group, label, readPick, STATS, type Group } from './bets.js'
 import { fetchPlayerOffers } from './bookmakers.js'
 import { liveReader, readHoldings } from './chain.js'
 import { HttpError } from './http.js'
@@ -13,7 +13,7 @@ import { fetchSquad, type Player } from './players.js'
 import { KEPT_FOR, type BetPrice, type SidePrice } from './price.js'
 import { inGroups, remember } from './remember.js'
 
-const DAYS_AHEAD = 5
+const DAYS_AHEAD = 7
 /** Finished matches stay on the list for a day. */
 const KEEP = 24 * 3600
 const AT_ONCE = 20
@@ -137,7 +137,7 @@ async function withBets(m: Match, load: (m: Match) => Promise<Offer[]>, opened: 
   return { ...m, id: matchId(m), pricesDown, bets: await freshWinner(m, joinBets(m, offers, await opened)) }
 }
 
-/** Every match from the last day to five days ahead, with its winner bets. */
+/** Every match from the last day to a week ahead, with its winner bets. */
 export async function listMatches(): Promise<ListedMatch[]> {
   const leagues = Object.keys(LEAGUE_PATH) as League[]
   const opened = chainBets()
@@ -154,9 +154,9 @@ export interface Names {
   missing: boolean
 }
 
-/** Everyone who plays in the coming matches, so a typed name can find its match. */
+/** Everyone who plays in the coming matches of leagues with player bets, so a typed name can find its match. */
 export async function listNames(): Promise<Names> {
-  const leagues = Object.keys(LEAGUE_PATH) as League[]
+  const leagues = (Object.keys(LEAGUE_PATH) as League[]).filter((l) => STATS[l].length)
   const matches = (await Promise.all(leagues.map((l) => fetchMatches(l, DAYS_AHEAD)))).flat().filter(isOpen)
   const teams = new Map(matches.flatMap((m) => [m.home, m.away].map((t) => [`${m.league}:${t.id}`, [m.league, t.id] as const])))
   const read = await inGroups([...teams], AT_ONCE, async ([key, [league, id]]) => {
@@ -172,7 +172,7 @@ export async function listNames(): Promise<Names> {
 }
 
 export function readMatchId(id: string): [League, string] {
-  const m = /^([A-Z]+):([1-9]\d{0,11})$/.exec(id)
+  const m = /^([A-Z][A-Z0-9]*):([1-9]\d{0,11})$/.exec(id)
   if (!m || !isLeague(m[1])) throw new HttpError(404, 'No such match.')
   return [m[1], m[2]]
 }

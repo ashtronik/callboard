@@ -31,5 +31,5 @@ it('is as generous as that allows: one step further would be over 5% or over the
 })
 
 it('keeps football off during play until a real goal has been measured', () => {
-  expect(OPEN_IN_PLAY).toEqual({ EPL: false, NBA: true })
+  expect(Object.entries(OPEN_IN_PLAY).filter(([, open]) => open)).toEqual([['NBA', true]])
 })

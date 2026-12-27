@@ -1,5 +1,6 @@
 // Finds the teams and players somebody named. It only finds them: what the
 // person wants with them is worked out in ask.ts.
+import { isTwoWay } from './liveRules'
 import type { League, Match, Names, Team } from './bets'
 import { has, plain } from './words'
 
@@ -24,7 +25,7 @@ const SAME_PERSON: Record<string, string> = { sga: 'gilgeous', wemby: 'wembanyam
 
 const aliases = (c: Club): string[] => {
   const full = plain(c.team.name), short = plain(c.team.short)
-  const place = c.league === 'NBA' && full.endsWith(` ${short}`) ? full.slice(0, -short.length - 1) : ''
+  const place = isTwoWay(c.league) && full.endsWith(` ${short}`) ? full.slice(0, -short.length - 1) : ''
   const bare = full.replace(/^afc | (united|city|town|hotspur|hove albion)$/g, '')
   // "Manchester" alone could be either club.
   return [full, short, place, bare, ...Object.keys(NICKNAMES).filter((n) => NICKNAMES[n] === c.team.name)].filter(Boolean)

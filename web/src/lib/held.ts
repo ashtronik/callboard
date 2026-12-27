@@ -1,5 +1,6 @@
 // What somebody holds: the state of each bet, what it is worth, and where to
 // sell it. Portfolio and the assistant both use this, so they always agree.
+import { isTwoWay } from './liveRules'
 import { ApiError } from './account'
 import { isPlayerBet, loadMatch, loadPlayers, loadPrice, moneyFor, ownPriced, phaseOf, stateOf, withPlayers, withPrices, type BetState, type BetStatus, type Match, type OwnPrices, type PlayerBets, type Sent } from './bets'
 import { outcomeOf } from './chain'
@@ -137,9 +138,9 @@ export function rowsFrom(held: Held[], found: Map<string, Found>, now: number): 
 
 export const loadRows = async (held: Held[], now = Date.now()): Promise<HeldRow[]> => rowsFrom(held, await loadFound(held, now), now)
 
-/** One basketball bet covers both teams, so its No is the other team winning. */
+/** One basketball or NFL bet covers both teams, so its No is the other team winning. */
 export const titleOf = (question: string, match: Match | null, pick: string | null, yes: boolean): string =>
-  match?.league === 'NBA' && pick === 'home' && !yes ? `${match.away.short} to beat ${match.home.short}` : `${yes ? '' : 'No: '}${question}`
+  match && isTwoWay(match.league) && pick === 'home' && !yes ? `${match.away.short} to beat ${match.home.short}` : `${yes ? '' : 'No: '}${question}`
 
 /** The shares somebody has on one bet of a match, and the number to sell them by. */
 export function sharesOn(held: Held[] | null, match: string, pick: string): { yes: bigint; no: bigint; id?: bigint } {

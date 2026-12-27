@@ -1,6 +1,7 @@
 // What a bet on a match counts, when it is paid, and where its price comes
 // from, in plain words. The numbers must be the ones the server uses: the
 // tests compare them.
+import { isTwoWay } from './liveRules'
 import { isPlayerBet, type Bet, type League } from './bets'
 
 /** Minutes between calling a result and paying it. Longer for numbers that get corrected afterwards. */
@@ -22,7 +23,7 @@ const STATS: Record<string, string> = {
 
 /** What is counted, and over which part of the match. */
 function counts(pick: string, league: League): string {
-  const time = league === 'NBA' ? 'Overtime counts.' : 'Stoppage time counts.'
+  const time = isTwoWay(league) ? 'Overtime counts.' : 'Stoppage time counts.'
   const stat = /^player-\d+-([a-z]+)-/.exec(pick)?.[1]
   if (stat) return `${STATS[stat] ?? ''} ${time}`.trim()
   if (pick.includes('half')) return 'Only the first half counts, with its stoppage time.'
@@ -31,11 +32,12 @@ function counts(pick: string, league: League): string {
 }
 
 export function rulesOf(bet: Pick<Bet, 'pick'>, league: League): string[] {
-  const player = isPlayerBet(bet), what = league === 'NBA' ? 'game' : 'match'
+  const player = isPlayerBet(bet), what = isTwoWay(league) ? 'game' : 'match'
   return [
     counts(bet.pick, league),
     player ? 'The result is called when two of ESPN’s records of the match agree.' : 'The result is called when ESPN’s final numbers and the prediction market the price comes from agree.',
     `Winners are paid by themselves ${wait(paidAfter(bet.pick))} after that. There is nothing to claim.`,
+    ...(league === 'NFL' && bet.pick === 'home' ? ['If the game ends level, everyone gets back what they paid.'] : []),
     ...(player ? ['If the player doesn’t play, everyone gets back what they paid.'] : []),
     `If there is no result 48 hours after the ${what} was due to start, everyone gets back what they paid.`,
   ]

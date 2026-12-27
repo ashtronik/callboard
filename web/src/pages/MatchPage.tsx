@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import clsx from 'clsx'
+import { isTwoWay } from '../lib/liveRules'
 import { BetDialog, BetForm, type BetPick } from '../components/BetCard'
 import { CantRead, StaleNote } from '../components/Fresh'
 import { HeldCard } from '../components/HeldCard'
@@ -228,7 +229,7 @@ function Outcomes({ match: m, bet, state }: { match: Match; bet: Bet; state: Bet
 }
 
 function NoBets({ match: m }: { match: Match }) {
-  const what = m.league === 'NBA' ? 'game' : 'match'
+  const what = isTwoWay(m.league) ? 'game' : 'match'
   return (
     <>
       <h1 className="display mb-4 break-words text-[24px] min-[400px]:text-[26px] md:text-[32px]">{m.home.short} v {m.away.short}</h1>

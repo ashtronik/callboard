@@ -3,11 +3,16 @@ import { byDay, inPhase, LEAGUE_NAMES, sidesOf, type League, type Match, type Ph
 import { CATEGORIES } from './categories'
 
 export const LEAGUES = Object.keys(LEAGUE_NAMES) as League[]
-export const SPORTS = ['Football', 'Basketball'] as const
+export const SPORTS = ['Football', 'Basketball', 'American football'] as const
 export type Sport = (typeof SPORTS)[number]
 const PLACE: Record<League, { slug: string; sport: Sport }> = {
   EPL: { slug: 'premier-league', sport: 'Football' },
+  LAL: { slug: 'la-liga', sport: 'Football' },
+  SEA: { slug: 'serie-a', sport: 'Football' },
+  ELC: { slug: 'championship', sport: 'Football' },
+  FL1: { slug: 'ligue-1', sport: 'Football' },
   NBA: { slug: 'nba', sport: 'Basketball' },
+  NFL: { slug: 'nfl', sport: 'American football' },
 }
 export const leagueAt = (l: League) => `/sports/${PLACE[l].slug}`
 export const leagueOf = (slug: string | undefined) => LEAGUES.find((l) => PLACE[l].slug === slug) ?? null

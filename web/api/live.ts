@@ -1,5 +1,5 @@
 // GET /api/live: matches with their real prices.
-//   (nothing)            every match from the last day to five days ahead
+//   (nothing)            every match from the last day to a week ahead
 //   ?match=ID            one match with everything offered on it
 //   ?players=ID          the player bets on one match
 //   ?names               everyone who plays in the coming matches

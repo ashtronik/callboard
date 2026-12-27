@@ -3,7 +3,8 @@
 // match, it is still trading, and its price is tight.
 import { group, GROUPS, label, marketFor, marketMatch, pickOf, question, readQuestion, yesOutcome, type Bet, type Group } from './bets.js'
 import type { Match } from './match.js'
-import { coinstats, pairUp, type SidePrice } from './price.js'
+import { isFootball } from '../src/lib/liveRules.js'
+import { coinstats, notThere, pairUp, type SidePrice } from './price.js'
 import { remember } from './remember.js'
 
 export interface Offer {
@@ -68,24 +69,30 @@ const RESULT_ORDER = ['home', 'draw', 'away']
 /** Prices of matches days away hardly move, so they are read less often. */
 const keepFor = (m: Match) => (m.kickoff - Date.now() / 1000 < 24 * 3600 ? 30_000 : 180_000)
 
-const list = (event: string, ms: number) => remember(`event:${event}`, ms, async () =>
-  (await coinstats<{ data?: { markets?: Market[] } }>(`events/${event}`, true)).data?.markets ?? [])
+const none = (e: unknown): [] => {
+  if (notThere(e)) return []
+  throw e
+}
+
+/** Empty when a match has no markets yet; an error only when they could not be read. */
+const list = (event: string, ms: number) => remember(`event:${event}`, ms, () =>
+  coinstats<{ data?: { markets?: Market[] } }>(`events/${event}`, true).then((a) => a.data?.markets ?? [], none))
 
 /** Winner bets only, for the list of matches. */
 export async function fetchMainOffers(match: Match): Promise<Offer[]> {
   const at = marketMatch(match)
   if (!at) return []
-  if (match.league === 'EPL') return readOffers(await list(at, keepFor(match)), match)
+  if (isFootball(match.league)) return readOffers(await list(at, keepFor(match)), match)
   // A basketball match has hundreds of markets; its winner is one small answer.
-  const one = await remember(`market:${at}`, keepFor(match), () => coinstats<{ data?: Market }>(`markets/${at}`, true))
-  return readOffers(one.data ? [one.data] : [], match)
+  return readOffers(await remember(`market:${at}`, keepFor(match), () =>
+    coinstats<{ data?: Market }>(`markets/${at}`, true).then((a) => (a.data ? [a.data] : []), none)), match)
 }
 
 /** Everything offered on one match. */
 export async function fetchOffers(match: Match): Promise<Offer[]> {
   const at = marketMatch(match)
   if (!at) return []
-  const events = match.league === 'EPL' ? [at, `${at}-more-markets`, `${at}-total-corners`, `${at}-halftime-result`] : [at]
+  const events = isFootball(match.league) ? [at, `${at}-more-markets`, `${at}-total-corners`, `${at}-halftime-result`] : [at]
   const found = await Promise.allSettled(events.map((e) => list(e, 30_000)))
   if (found[0].status === 'rejected') throw found[0].reason
   for (const f of found) if (f.status === 'rejected') console.error('some bets missing', at, f.reason)

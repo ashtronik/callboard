@@ -2,7 +2,7 @@
 // case can be tested: the amount, the price, and why a bet can't be placed.
 import { isPlayerBet, moneyFor, phaseOf, sharesFor, type Bet, type BetState, type Match } from './bets'
 import { tusdDown, UNIT } from './format'
-import { MAX_BET, OPEN_IN_PLAY, worstPrice } from './liveRules'
+import { isTwoWay, MAX_BET, OPEN_IN_PLAY, worstPrice } from './liveRules'
 
 /** One hundredth, the smallest amount the page can show. */
 const LEAST = UNIT / 100n
@@ -44,7 +44,7 @@ export function dealOf(units: bigint, buy: boolean, price: bigint, live: boolean
 
 /** "Decided: Yes", or the team when one bet covers both. */
 export const decidedText = (m: Match | null, pick: string | null, result: 'Yes' | 'No') =>
-  m?.league === 'NBA' && pick === 'home' ? `${result === 'Yes' ? m.home.short : m.away.short} won` : `Decided: ${result}`
+  m && isTwoWay(m.league) && pick === 'home' ? `${result === 'Yes' ? m.home.short : m.away.short} won` : `Decided: ${result}`
 
 /** Why a bet can't be bought or sold right now. Null means it can. */
 export function whyNot(state: BetState, m: Match, pick: string | null = null): string | null {
@@ -54,10 +54,10 @@ export function whyNot(state: BetState, m: Match, pick: string | null = null): s
     case 'paused': return 'This bet is paused for a moment.'
     case 'unpriced': return "There is no real price for this bet right now, so we don't offer it."
     case 'unreadable': return "Prices can't be read right now. We keep trying."
-    case 'closed': return OPEN_IN_PLAY[m.league] ? `Player bets close when the ${m.league === 'NBA' ? 'game' : 'match'} starts.` : 'Football bets close at kick-off. The result is paid by itself.'
+    case 'closed': return OPEN_IN_PLAY[m.league] ? `Player bets close when the ${isTwoWay(m.league) ? 'game' : 'match'} starts.` : `${m.league === 'NFL' ? 'NFL' : 'Football'} bets close at kick-off. The result is paid by itself.`
     case 'closing': return 'Bets close for the last 5 minutes of a basketball game. The result is paid by itself.'
-    case 'waiting': return `The ${m.league === 'NBA' ? 'game' : 'match'} is over. The result is being checked and is paid by itself.`
-    case 'off': return `This ${m.league === 'NBA' ? 'game' : 'match'} was called off. The money goes back by itself.`
+    case 'waiting': return `The ${isTwoWay(m.league) ? 'game' : 'match'} is over. The result is being checked and is paid by itself.`
+    case 'off': return `This ${isTwoWay(m.league) ? 'game' : 'match'} was called off. The money goes back by itself.`
     case 'Void': return 'Called off. The money goes back by itself.'
     default: return `${decidedText(m, pick, state)}.`
   }
@@ -69,9 +69,9 @@ export const SHORT_STATE: Record<BetState, string> = {
   waiting: 'Checking result', off: 'Called off', Yes: 'Decided: Yes', No: 'Decided: No', Void: 'Refunded',
 }
 
-/** The names of the two sides. One basketball bet covers both teams. */
+/** The names of the two sides. One basketball or NFL bet covers both teams. */
 export const sideNames = (m: Match, b: Pick<Bet, 'pick'>): [yes: string, no: string] =>
-  m.league === 'NBA' && b.pick === 'home' ? [m.home.short, m.away.short] : ['Yes', 'No']
+  isTwoWay(m.league) && b.pick === 'home' ? [m.home.short, m.away.short] : ['Yes', 'No']
 
 /** During a match a price could be held back while watching, so only our own accounts can bet. */
 export const accountOnly = (m: Match, b: Pick<Bet, 'pick'>, now: number) => phaseOf(m, now) === 'live' && !isPlayerBet(b)
