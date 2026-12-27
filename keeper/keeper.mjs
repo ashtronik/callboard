@@ -17,7 +17,7 @@ import { readFileSync } from 'node:fs'
 import { Keypair, contract } from '@stellar/stellar-sdk'
 import { LEAGUES, fixtures, matchGroup, outcomeOf, resultFor } from './sports.mjs'
 import { annualVol, dailyCloses, embedEstimate, priceEstimate } from '../estimate/index.mjs'
-import { roundStrike } from './strikes.mjs'
+import { hasDaily, hasLadder, LADDERS, roundStrike } from './strikes.mjs'
 
 const dep = JSON.parse(readFileSync(new URL('../deployments/testnet.json', import.meta.url)))
 const curated = JSON.parse(readFileSync(new URL('../markets/curated.json', import.meta.url)))
@@ -122,9 +122,7 @@ async function publishCurated(markets) {
 
 async function dailyPriceMarkets(markets) {
   for (const feed of DAILY_FEEDS) {
-    const open = markets.some((m) => m.kind.tag === 'Price' && m.kind.values[0].asset === feed &&
-      m.resolution.tag === 'Pending' && Number(m.close_time) > now() + 3 * 3600)
-    if (open) continue
+    if (hasDaily(markets, feed, now())) continue
     const px = await latestPrice(feed)
     if (!px) { log('no price for', feed); continue }
     const strike = roundStrike(px)
@@ -150,46 +148,41 @@ async function dailyPriceMarkets(markets) {
   }
 }
 
-/**
- * Year-end ladders: several strikes for the same close time, so the board
- * shows a spread of probabilities. All settle from Reflector + RedStone.
- */
-async function yearEndLadders(markets) {
-  const close = Math.floor(Date.UTC(2026, 11, 31, 20, 0, 0) / 1000)
-  if (close < now() + 6 * 3600) return
+/** Opens the ladders in strikes.mjs. All settle from Reflector + RedStone. */
+async function ladders(markets) {
   const existing = new Set(markets.map((m) => m.question))
-  const specs = [
-    { feed: 'BTC', category: 'Crypto', steps: [-0.15, -0.05, 0.05, 0.15] },
-    { feed: 'ETH', category: 'Crypto', steps: [-0.15, -0.05, 0.05, 0.15] },
-    { feed: 'XLM', category: 'Stellar', steps: [-0.2, -0.1, 0.1, 0.2] },
-  ]
-  for (const sp of specs) {
-    // One ladder per feed: strikes come from the price when it was first
-    // opened, so later runs must not open another set at today's prices.
-    const hasLadder = markets.some((m) => m.kind.tag === 'Price' && m.kind.values[0].asset === sp.feed &&
-      Number(m.close_time) === close)
-    if (hasLadder) continue
-    const px = await latestPrice(sp.feed)
-    if (!px) continue
-    for (const st of sp.steps) {
-      const strike = roundStrike(px * (1 + st))
-      const question = `${sp.feed} above $${fmtUsd(strike)} on Dec 31 at 20:00 UTC?`
-      if (existing.has(question)) continue
-      existing.add(question)
-      // Opening odds: probability of finishing above the strike, from volatility.
-      const est = await priceEst(sp.feed, px, strike, close)
-      if (!est) continue
-      const yes = est.bps.yes
-      await ensureSeedBalance(PRICE_SEED * UNIT)
-      await send(`create ladder ${question} at ${yes} bps`, () => cb.create_market({
-        creator: kp.publicKey(), question, category: sp.category,
-        rules: embedEstimate(`Resolves YES if the Reflector ${sp.feed}/USD price for Dec 31, 2026 20:00 UTC is above $${fmtUsd(strike)}, cross-checked with RedStone (refused if they differ by more than 1%). If no fresh price exists within 12 hours of close, the market resolves Invalid.`, est, 'yes'),
-        source: 'https://reflector.network', group: '', image: '', close_time: BigInt(close),
-        kind: { tag: 'Price', values: [{ asset: sp.feed, strike: BigInt(Math.round(strike * 1e6)) * (DEC14 / 1_000_000n), above: true }] },
-        seed: PRICE_SEED * UNIT, yes_bps: BigInt(yes),
-      }))
+  for (const { close, day, year, steps } of LADDERS) {
+    if (close < now() + 6 * 3600) continue
+    for (const [feed, distances] of Object.entries(steps)) {
+      if (hasLadder(markets, feed, close, kp.publicKey())) continue
+      const px = await latestPrice(feed)
+      if (!px) continue
+      for (const st of distances) {
+        const strike = roundStrike(px * (1 + st))
+        const question = `${feed} above $${fmtUsd(strike)} on ${day} at 20:00 UTC?`
+        if (existing.has(question)) continue
+        existing.add(question)
+        // Opening odds: probability of finishing above the strike, from volatility.
+        const est = await priceEst(feed, px, strike, close)
+        if (!est) continue
+        const yes = est.bps.yes
+        await ensureSeedBalance(PRICE_SEED * UNIT)
+        await send(`create ladder ${question} at ${yes} bps`, () => cb.create_market({
+          creator: kp.publicKey(), question, category: feed === 'XLM' ? 'Stellar' : 'Crypto',
+          rules: embedEstimate(`Resolves YES if the Reflector ${feed}/USD price for ${day}, ${year} 20:00 UTC is above $${fmtUsd(strike)}, cross-checked with RedStone (refused if they differ by more than 1%). If no fresh price exists within 12 hours of close, the market resolves Invalid.`, est, 'yes'),
+          source: 'https://reflector.network', group: '', image: '', close_time: BigInt(close),
+          kind: { tag: 'Price', values: [{ asset: feed, strike: BigInt(Math.round(strike * 1e6)) * (DEC14 / 1_000_000n), above: true }] },
+          seed: PRICE_SEED * UNIT, yes_bps: BigInt(yes),
+        }))
+      }
     }
   }
+}
+
+/** One market on USDC keeping its dollar value to the end of the year. */
+async function depegMarket(markets) {
+  const { close } = LADDERS[0], existing = new Set(markets.map((m) => m.question))
+  if (close < now() + 6 * 3600) return
   const depeg = 'USDC below $0.995 on Dec 31 at 20:00 UTC?'
   if (!existing.has(depeg)) {
     await ensureSeedBalance(PRICE_SEED * UNIT)
@@ -245,5 +238,6 @@ await settleAndFinalize(markets)
 await proposeSportsResults(markets)
 await publishCurated(markets)
 await dailyPriceMarkets(markets)
-await yearEndLadders(markets)
+await ladders(markets)
+await depegMarket(markets)
 log('done')
