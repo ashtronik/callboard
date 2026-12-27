@@ -93,7 +93,7 @@ function Mine({ address }: { address: string }) {
             {!noBets && !noMarkets && !ready && <div className="h-28 animate-pulse rounded-xl border border-border bg-card" role="status" aria-label="Loading your bets" />}
             {ready && !open && (
               <div className="rounded-xl border border-dashed border-border-hover p-6 text-[14px] text-text-2">
-                No open bets. <Link className="font-semibold text-brand hover:underline" to="/sports">Call a match</Link> or <Link className="font-semibold text-brand hover:underline" to="/">browse markets</Link>.
+                No open bets. <Link className="font-semibold text-brand hover:underline" to="/sports">Call a match</Link> or <Link className="font-semibold text-brand hover:underline" to="/markets">browse markets</Link>.
               </div>
             )}
           </div>

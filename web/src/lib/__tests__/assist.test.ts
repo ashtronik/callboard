@@ -116,7 +116,7 @@ describe('money, pages and help', () => {
     expect((await say('my balance', { signedIn: false })).text).toContain('Sign in first')
   })
   it('opens pages', async () => {
-    for (const [text, to] of [['open sports', '/sports'], ['go to my portfolio', '/portfolio'], ['show the leaderboard', '/leaderboard'], ['open my account', '/account']]) expect((await say(text)).buttons![0].act, text).toEqual({ kind: 'go', to })
+    for (const [text, to] of [['open sports', '/sports'], ['show me the markets', '/markets'], ['go to my portfolio', '/portfolio'], ['show the leaderboard', '/leaderboard'], ['open my account', '/account']]) expect((await say(text)).buttons![0].act, text).toEqual({ kind: 'go', to })
   })
   it('tells when a team plays next', async () => {
     const r = await say('what time do arsenal play')

@@ -9,7 +9,7 @@ import { Container, buttonPrimary, inputBase } from './ui'
 import { IconBall, IconChat, IconMarkets, IconPlus, IconTrophy, IconWallet } from './icons'
 
 const nav = [
-  { to: '/', label: 'Markets', Icon: IconMarkets },
+  { to: '/markets', label: 'Markets', Icon: IconMarkets },
   { to: '/sports', label: 'Sports', Icon: IconBall },
   { to: '/create', label: 'Create', Icon: IconPlus },
   { to: '/portfolio', label: 'Portfolio', Icon: IconWallet },
@@ -52,7 +52,7 @@ function Search() {
   const [params] = useSearchParams()
   const [q, setQ] = useState(params.get('q') ?? '')
   return (
-    <form role="search" className="hidden min-w-0 xl:block" onSubmit={(e) => { e.preventDefault(); nav(q.trim() ? `/?q=${encodeURIComponent(q.trim())}` : '/') }}>
+    <form role="search" className="hidden min-w-0 xl:block" onSubmit={(e) => { e.preventDefault(); nav(q.trim() ? `/markets?q=${encodeURIComponent(q.trim())}` : '/markets') }}>
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search markets" aria-label="Search markets"
         className={clsx(inputBase, 'h-9 py-0 text-[13px]')} />
     </form>

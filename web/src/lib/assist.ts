@@ -32,7 +32,7 @@ export const MAX_COMMAND = 200
 const PAGES: [RegExp, string, string][] = [
   [/\bsports?\b|\bmatches\b|\bfixtures\b/, '/sports', 'Sports'], [/\bportfolio\b/, '/portfolio', 'Portfolio'],
   [/\bleaderboard\b|\brankings?\b|\bwho (is|s) (top|first|winning|best|leading)\b|\btop (traders?|players?|callers?)\b/, '/leaderboard', 'Leaderboard'], [/\baccount\b|\bwallets?\b|\bprofile\b/, '/account', 'Account'],
-  [/\bcreate\b|\bopen a market\b|\bmake a market\b/, '/create', 'Create'], [/\bmarkets\b|\bhome\b/, '/', 'Markets'],
+  [/\bcreate\b|\bopen a market\b|\bmake a market\b/, '/create', 'Create'], [/\bmarkets\b|\bhome\b/, '/markets', 'Markets'],
 ]
 const ADVICE = /\bshould i\b|\bbest (bet|pick|one|odds)\b|\brecommend|\bsuggest|\badvice\b|\bwho (will|is going to) win\b|\bwho wins\b|\b(pick|choose|bet|decide) (one |something |anything )?for me\b|\bpick (one|a bet|a winner)\b|\bsure (bet|win)\b|\bguarantee|\byou (think|fancy|reckon|like|prefer)\b|\bwhatever\b|\bsurprise me\b|\bup to you\b|\byour (pick|choice|favou?rite)\b|\b(looks|something|anything) good\b|\brandom\b|\bworth (it|a bet|betting|backing)\b|\b(favou?rite|underdog)s?\b|\b(who|which)ever\b|\bcopy\b|\bauto(matic(ally)?|bet)?\b/
 /** A bet for later, or only if something else happens. "When they play Leeds" only names the match. */
