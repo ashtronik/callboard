@@ -2,9 +2,9 @@
 
 [![CI](https://github.com/ashtronik/callboard/actions/workflows/ci.yml/badge.svg)](https://github.com/ashtronik/callboard/actions/workflows/ci.yml)
 
-**A prediction market on Stellar. Bet on real Premier League and NBA matches at real market prices and get paid without claiming, or open a market on anything else and earn 1% of every trade on it.**
+**A prediction market on Stellar. Bet on real football, NBA and NFL games at real market prices and get paid without claiming, or open a market on anything else and earn 1% of every trade on it.**
 
-- **Match and player bets.** Who wins, goals, corners, winning margin, a player to score. Prices come from prediction markets and bookmakers, never from us. NBA bets stay open during the game. The result is called when two sources agree, and winners are paid into their wallet.
+- **Match and player bets.** Premier League, La Liga, Serie A, Ligue 1, Championship, NBA and NFL. Who wins, goals, corners, winning margin, a player to score. Prices come from prediction markets and bookmakers, never from us. NBA bets stay open during the game. The result is called when two sources agree, and winners are paid into their wallet.
 - **Markets people open.** Crypto, politics, AI, world news or your own question. Traders set the price in an on-chain pool, and the creator earns half of the 2% fee. Price markets settle from two oracles (Reflector, cross-checked with RedStone); the rest settle by propose, dispute and council on chain.
 - **Ask the assistant.** Type "10 on Arsenal to win" and it finds the exact bet and sets it up. Ask for a price or your balance and it answers. Ask to sell and it opens the form. You always press the final button.
 - **Track records that can't hide losses.** The contract keeps what every person spent and got back on every match bet, and nobody can remove one.
@@ -79,7 +79,7 @@ Earlier proof on the v1 contract (`deployments/testnet-v1.json`): a BTC market s
 | Player prices | **Real**: bookmakers, read through The Odds API, with their profit taken out by our own formula. "2 or more" for a player can be worked out from the price for one; the app says so when it is |
 | The other side of a match bet | **Our reserve** of test dollars, held by the contract. It refuses any bet it could not pay in full |
 | Match results and payouts | **Real**: called when two sources agree, then paid. One piece of code does it, run with `scripts/live.mjs settle` for the payouts above and every 15 minutes by the schedule in `web/vercel.json` |
-| Betting during play | **NBA: live.** Football bets run up to kick-off; see "Betting during a game" below |
+| Betting during play | **NBA: live.** Football and NFL bets run up to kick-off; see "Betting during a game" below |
 | Opening estimates for markets our keeper opens | **Real**: a volatility model for coin prices, with its snapshot saved on chain in the market's rules; for the curated list, the evidence is in `markets/curated.json` |
 | Price settlement | **Real**: Reflector at the close slot, refused if stale or more than 1% from RedStone |
 | Google sign-in and app wallet | **Real**. App wallets are custodial on testnet: keys are derived on the server |
@@ -112,10 +112,10 @@ Checks (CI runs the tests, lint and build):
 
 ```bash
 cargo test                                  # 51 contract tests (live 27, callboard 16, accounts 5, tusd 3)
-cd web && npm run typecheck && npm test     # 1,272 web and server tests
+cd web && npm run typecheck && npm test     # 1,337 web and server tests
 cd web && npm run build                     # production build
 node --test estimate/test/*.test.mjs        # 6 estimate-engine tests
-cd keeper && npm ci && npm test             # 6 keeper tests
+cd keeper && npm ci && npm test             # 10 keeper tests
 ```
 
 Operator commands:
@@ -180,7 +180,7 @@ Somebody watching a game can see a basket before the price moves. So during play
 ## What's next
 - **Mainnet with USDC**, after a security audit.
 - **Football during play**, on a faster score and price feed.
-- **More leagues and sports**, beyond the Premier League and the NBA.
+- **More leagues and sports**, and player bets in every league.
 - **Smart accounts for every player**, with passkeys and spending limits, so app-wallet keys leave the server.
 - **Multisig control** for the council and the operator.
 - **Markets with more than two answers**, and outside liquidity providers who earn from the pools.
