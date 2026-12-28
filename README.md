@@ -11,7 +11,7 @@
 
 **Live app: https://callboard-markets.vercel.app** · Stellar **testnet** · tUSD is our test dollar.
 
-**Demo video (1:56): https://drive.google.com/file/d/1PoUaJph5rbSIwiAJJimo611j4iMrBR2x/view?usp=sharing**. Recorded on Dec 26 on the live site, as a guest. The assistant gives a price, sets up a bet, asks which match you mean, tells you your balance and opens the sell form; you press every Buy and Sell. Then a player bet, a finished match and its payout, the track record, and opening a market.
+**Demo video (2:15): https://drive.google.com/file/d/1PoUaJph5rbSIwiAJJimo611j4iMrBR2x/view?usp=sharing**. Recorded on Dec 28 on the live site, as a guest. Seven leagues on the Sports page, then the assistant: it gives a price, sets up a bet, asks which match you mean, tells you your balance and opens the sell form; you press every Buy and Sell. Then a player bet, a finished match and its automatic payout, the track record, the Markets page, and opening a market.
 
 Built for Stellar Hacks: Full Orbit (DoraHacks, Dec 2026). All code was written during the hackathon (first commit after Dec 14, 2026 16:00 UTC).
 
