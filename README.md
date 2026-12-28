@@ -4,9 +4,9 @@
 
 **A prediction market on Stellar. Bet on real football, NBA and NFL games at real market prices and get paid without claiming, or open a market on anything else and earn 1% of every trade on it.**
 
+- **Ask the assistant.** Type "10 on Arsenal to win" and it finds the exact bet and sets it up. Ask for a price or your balance and it answers. Ask to sell and it opens the form. You always press the final button.
 - **Match and player bets.** Premier League, La Liga, Serie A, Ligue 1, Championship, NBA and NFL. Who wins, goals, corners, winning margin, a player to score. Prices come from prediction markets and bookmakers, never from us. NBA bets stay open during the game. The result is called when two sources agree, and winners are paid into their wallet.
 - **Markets people open.** Crypto, politics, AI, world news or your own question. Traders set the price in an on-chain pool, and the creator earns half of the 2% fee. Price markets settle from two oracles (Reflector, cross-checked with RedStone); the rest settle by propose, dispute and council on chain.
-- **Ask the assistant.** Type "10 on Arsenal to win" and it finds the exact bet and sets it up. Ask for a price or your balance and it answers. Ask to sell and it opens the form. You always press the final button.
 - **Track records that can't hide losses.** The contract keeps what every person spent and got back on every match bet, and nobody can remove one.
 
 **Live app: https://callboard-markets.vercel.app** · Stellar **testnet** · tUSD is our test dollar.
