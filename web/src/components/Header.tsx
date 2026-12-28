@@ -53,7 +53,7 @@ function Search() {
   const [q, setQ] = useState(params.get('q') ?? '')
   return (
     <form role="search" className="hidden min-w-0 xl:block" onSubmit={(e) => { e.preventDefault(); nav(q.trim() ? `/markets?q=${encodeURIComponent(q.trim())}` : '/markets') }}>
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search markets" aria-label="Search markets"
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search markets"
         className={clsx(inputBase, 'h-9 py-0 text-[13px]')} />
     </form>
   )
