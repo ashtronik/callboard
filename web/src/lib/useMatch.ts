@@ -43,8 +43,10 @@ function useAgain(again: () => void, ms: number) {
 /** `missing`: there is no such thing. `down`: it could not be read, and we keep asking. */
 export type Problem = 'missing' | 'down' | null
 
+/** Written once here: a function written as a default is a new one on every draw, and the page then asks without a pause. */
+const always = () => true
 /** `load` and `isWhole` must stay the same functions for as long as the same thing is wanted. An answer with a part missing is asked for again soon. */
-function useAnswer<T>(load: () => Promise<Answer<T>>, seed?: Answer<T>, isWhole: (data: T) => boolean = () => true): { read: Answer<T> | null; problem: Problem; reload: () => void } {
+function useAnswer<T>(load: () => Promise<Answer<T>>, seed?: Answer<T>, isWhole: (data: T) => boolean = always): { read: Answer<T> | null; problem: Problem; reload: () => void } {
   const [read, setRead] = useState<Answer<T> | null>(seed ?? null)
   const [problem, setProblem] = useState<Problem>(null)
   const asking = useRef(false), alive = useRef(true), tries = useRef(0), soon = useRef(0)
