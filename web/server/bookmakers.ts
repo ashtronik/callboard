@@ -21,7 +21,7 @@ export interface PlayerOffer {
 }
 
 /** What The Odds API calls each kind of bet. One credit buys one per match. */
-const MARKET: Record<League, Partial<Record<Stat, string>>> = {
+const MARKET: Partial<Record<League, Partial<Record<Stat, string>>>> = {
   EPL: { goals: 'player_goal_scorer_anytime', assists: 'player_assists', shots: 'player_shots_on_target', cards: 'player_to_receive_card' },
   NBA: { points: 'player_points', rebounds: 'player_rebounds', assists: 'player_assists', threes: 'player_threes' },
 }
@@ -35,7 +35,7 @@ const EXCHANGE = /_ex_|^(matchbook|smarkets)/
  */
 const POWER: Partial<Record<Stat, number>> = { goals: 1.35, cards: 1.21, assists: 1.39, shots: 1.61 }
 /** Bookmakers needed. Only one of them prices assists and shots on target. */
-const NEED: Record<League, Partial<Record<Stat, number>>> = {
+const NEED: Partial<Record<League, Partial<Record<Stat, number>>>> = {
   EPL: { goals: 3, cards: 2, assists: 1, shots: 1 },
   NBA: { points: 3, rebounds: 3, assists: 3, threes: 3 },
 }
@@ -80,7 +80,7 @@ function readFair(league: League, stat: Stat, event: OddsEvent, players: Player[
   const seen = new Map<string, { player: Player; line: number; books: Map<string, number | null> }>()
   for (const book of event.bookmakers ?? []) {
     if (!book.key || EXCHANGE.test(book.key)) continue
-    const market = book.markets?.find((m) => m.key === MARKET[league][stat])
+    const market = book.markets?.find((m) => m.key === MARKET[league]?.[stat])
     if (!market || !(at - Date.parse(market.last_update ?? '') <= BOOK_AGE)) continue
     const quotes = (market.outcomes ?? []).filter((q) => q.description && typeof q.price === 'number' && q.price > 1)
     for (const q of quotes) {
@@ -105,7 +105,7 @@ function readFair(league: League, stat: Stat, event: OddsEvent, players: Player[
   const out: Fair = new Map()
   for (const [key, { player, line, books }] of seen) {
     const chances = [...books.values()].filter((c) => c !== null)
-    if (chances.length < NEED[league][stat]!) continue
+    if (chances.length < (NEED[league]?.[stat] ?? Infinity)) continue
     out.set(key, { player, line: String(line), chance: median(chances) ** (league === 'NBA' ? 1 : POWER[stat]!), books: chances.length })
   }
   return out
@@ -176,7 +176,7 @@ const creditsLeft = () => remember('odds:left', 60_000, async () => (await odds(
 /** The Odds API's id of a match. Asking is free. */
 async function eventId(match: Match): Promise<string> {
   const events = await remember(`odds:events:${match.league}`, 3_600_000, async () =>
-    (await odds(`/${ODDS_SPORT[match.league]}/events`)).body as OddsEvent[])
+    (await odds(`/${ODDS_SPORT[match.league as 'EPL' | 'NBA']}/events`)).body as OddsEvent[])
   const found = events.filter((e) => e.id && sameTeam(e.home_team ?? '', match.home.name) && sameTeam(e.away_team ?? '', match.away.name)
     && Math.abs(Date.parse(e.commence_time ?? '') / 1000 - match.kickoff) <= 3 * 3600)
   if (found.length !== 1) throw noPrice()
@@ -184,8 +184,9 @@ async function eventId(match: Match): Promise<string> {
 }
 
 const HOUR = 3_600_000
-/** Bookmakers have player prices from about this long before the start. */
-const OPENS: Record<League, number> = { EPL: 48 * HOUR, NBA: 24 * HOUR }
+/** Bookmakers have player prices from about this long before the start. A league that is not here has no player bets and never costs a credit. */
+const OPENS: Partial<Record<League, number>> = { EPL: 48 * HOUR, NBA: 24 * HOUR }
+const opens = (m: Match) => OPENS[m.league] ?? 0
 /** A price to look at may be this old, and one to buy at this old. */
 export const maxAge = (toStart: number, buying: boolean) =>
   buying ? (toStart > 3 * HOUR ? HOUR : 10 * 60_000) : toStart > 12 * HOUR ? 6 * HOUR : toStart > 3 * HOUR ? 3 * HOUR : HOUR
@@ -196,14 +197,14 @@ interface Answer { event: OddsEvent; at: number }
 async function market(match: Match, stat: Stat, buying: boolean): Promise<Answer> {
   const toStart = match.kickoff * 1000 - Date.now()
   if (match.state !== 'pre' || toStart <= 0) throw new HttpError(409, 'This match has started, so this bet is closed.', 'started')
-  if (toStart > OPENS[match.league]) throw noPrice()
+  if (toStart > opens(match)) throw noPrice()
   const key = `odds:${match.league}:${match.eventId}:${stat}`
   const load = () => remember(key, 6 * HOUR, async (): Promise<Answer> => {
     const id = await eventId(match)
     const left = await creditsLeft()
     if (!(left > keepBack(Date.now()))) throw new Error(`odds: saving credits, ${left} left`)
     const region = match.league === 'NBA' ? 'us' : 'uk'
-    const { body } = await odds(`/${ODDS_SPORT[match.league]}/events/${id}/odds?regions=${region}&markets=${MARKET[match.league][stat]}&oddsFormat=decimal`)
+    const { body } = await odds(`/${ODDS_SPORT[match.league as 'EPL' | 'NBA']}/events/${id}/odds?regions=${region}&markets=${MARKET[match.league]?.[stat]}&oddsFormat=decimal`)
     return { event: body as OddsEvent, at: Date.now() }
   })
   const kept = await load()
@@ -230,7 +231,7 @@ export interface PlayerOffers {
 export async function fetchPlayerOffers(match: Match): Promise<PlayerOffers> {
   const now = Date.now(), start = match.kickoff * 1000
   if (match.state !== 'pre' || start <= now) return { offers: [], missing: false, at: now, until: now }
-  if (start - now > OPENS[match.league]) return { offers: [], missing: false, at: now, until: start - OPENS[match.league] }
+  if (start - now > opens(match)) return { offers: [], missing: false, at: now, until: start - opens(match) }
   const found = await Promise.allSettled(STATS[match.league].map((s) => offers(match, s, false)))
   for (const f of found) if (f.status === 'rejected') console.error('player bets missing', match.league, match.eventId, f.reason)
   const read = found.flatMap((f) => (f.status === 'fulfilled' ? [f.value] : []))

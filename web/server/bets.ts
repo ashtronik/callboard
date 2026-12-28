@@ -11,13 +11,16 @@
 //   player-4240-goals-0.5               by one player (ESPN's number for them)
 import { sameTeam } from '../../estimate/index.mjs'
 import type { League, Match, Team } from './match.js'
+import { isFootball, isTwoWay } from '../src/lib/liveRules.js'
 
 export type Side = 'home' | 'away'
 export type Stat = 'goals' | 'assists' | 'shots' | 'cards' | 'points' | 'rebounds' | 'threes'
-/** What can be bet on a player, in the order it is shown. */
+/** What can be bet on a player, in the order it is shown. Nothing in a league whose player prices we don't buy. */
 export const STATS: Record<League, readonly Stat[]> = {
   EPL: ['goals', 'assists', 'shots', 'cards'],
+  LAL: [], SEA: [], ELC: [], FL1: [],
   NBA: ['points', 'rebounds', 'assists', 'threes'],
+  NFL: [],
 }
 
 /** A bet on the match or a team, priced by a prediction market. */
@@ -49,8 +52,8 @@ export function readPick(pick: string, league: League): Bet | null {
     const stat = STATS[league].find((s) => s === player[2])
     return stat ? { kind: 'player', id: player[1], stat, line: player[3] } : null
   }
-  const football = league === 'EPL'
-  // One basketball market covers both teams: "No" on the home team is the away team.
+  const football = isFootball(league)
+  // One basketball or NFL market covers both teams: "No" on the home team is the away team.
   if (pick === 'home' || (football && (pick === 'away' || pick === 'draw'))) return { kind: 'win', side: pick }
   let m = /^(home|away)-by-(\d{1,2}\.5)$/.exec(pick)
   if (m) return { kind: 'by', side: m[1] as Side, line: m[2] }
@@ -140,8 +143,68 @@ const EPL_LETTERS: Record<string, string> = {
 /** Only the teams whose ESPN letters differ. */
 const NBA_LETTERS: Record<string, string> = { GS: 'gsw', NO: 'nop', NY: 'nyk', SA: 'sas', UTAH: 'uta', WSH: 'was' }
 
-const letters = (league: League, t: Team) =>
-  league === 'EPL' ? EPL_LETTERS[t.name] : (NBA_LETTERS[t.letters] ?? t.letters.toLowerCase())
+/**
+ * Letters and full name used on the markets, by ESPN's team name. Every one was
+ * read from a real match (Dec 27, 2026). Names must be exactly these, because
+ * clubs share words: "RCD Espanyol de Barcelona", "FC Internazionale Milano".
+ */
+const CLUBS: Partial<Record<League, Record<string, readonly [letters: string, name: string]>>> = {
+  LAL: {
+    Alavés: ['ala', 'Deportivo Alavés'], 'Athletic Club': ['bil', 'Athletic Club'], 'Atlético Madrid': ['mad', 'Club Atlético de Madrid'],
+    Barcelona: ['bar', 'FC Barcelona'], 'Celta Vigo': ['cel', 'RC Celta de Vigo'], Deportivo: ['dep', 'RC Deportivo A Coruña'],
+    Elche: ['elc', 'Elche CF'], Espanyol: ['esp', 'RCD Espanyol de Barcelona'], Getafe: ['get', 'Getafe CF'],
+    Levante: ['lev', 'Levante UD'], Málaga: ['mala', 'Málaga CF'], Osasuna: ['osa', 'CA Osasuna'],
+    'Racing Santander': ['rrc', 'Real Racing Club'], 'Rayo Vallecano': ['ray', 'Rayo Vallecano de Madrid'], 'Real Betis': ['bet', 'Real Betis Balompié'],
+    'Real Madrid': ['rea', 'Real Madrid CF'], 'Real Sociedad': ['rso', 'Real Sociedad de Fútbol'], Sevilla: ['sev', 'Sevilla FC'],
+    Valencia: ['val', 'Valencia CF'], Villarreal: ['vil', 'Villarreal CF'],
+  },
+  SEA: {
+    'AC Milan': ['mil', 'AC Milan'], 'AS Roma': ['rom', 'AS Roma'], Atalanta: ['ata', 'Atalanta BC'],
+    Bologna: ['bol', 'Bologna FC 1909'], Cagliari: ['cag', 'Cagliari Calcio'], Como: ['com', 'Como 1907'],
+    Fiorentina: ['fio', 'ACF Fiorentina'], Frosinone: ['fro', 'Frosinone Calcio'], Genoa: ['gen', 'Genoa CFC'],
+    Internazionale: ['int', 'FC Internazionale Milano'], Juventus: ['juv', 'Juventus FC'], Lazio: ['laz', 'SS Lazio'],
+    Lecce: ['lec', 'US Lecce'], Monza: ['mon', 'AC Monza'], Napoli: ['nap', 'SSC Napoli'],
+    Parma: ['par', 'Parma Calcio 1913'], Sassuolo: ['sas', 'US Sassuolo Calcio'], Torino: ['tor', 'Torino FC'],
+    Udinese: ['udi', 'Udinese Calcio'], Venezia: ['ven', 'Venezia FC'],
+  },
+  ELC: {
+    'Birmingham City': ['bir', 'Birmingham City FC'], 'Blackburn Rovers': ['bbr', 'Blackburn Rovers FC'], 'Bolton Wanderers': ['bol', 'Bolton Wanderers FC'],
+    'Bristol City': ['bri', 'Bristol City FC'], Burnley: ['bur', 'Burnley FC'], 'Cardiff City': ['car', 'Cardiff City FC'],
+    'Charlton Athletic': ['cha', 'Charlton Athletic FC'], 'Derby County': ['der', 'Derby County FC'], 'Lincoln City': ['lin', 'Lincoln City FC'],
+    Middlesbrough: ['mid', 'Middlesbrough FC'], Millwall: ['mil', 'Millwall FC'], 'Norwich City': ['nor', 'Norwich City FC'],
+    Portsmouth: ['por', 'Portsmouth FC'], 'Preston North End': ['pne', 'Preston North End FC'], 'Queens Park Rangers': ['qpr', 'Queens Park Rangers FC'],
+    'Sheffield United': ['she', 'Sheffield United FC'], Southampton: ['sot', 'Southampton FC'], 'Stoke City': ['sto', 'Stoke City FC'],
+    'Swansea City': ['swa', 'Swansea City AFC'], Watford: ['wat', 'Watford FC'], 'West Bromwich Albion': ['wba', 'West Bromwich Albion FC'],
+    'West Ham United': ['whu', 'West Ham United FC'], 'Wolverhampton Wanderers': ['wol', 'Wolverhampton Wanderers FC'], Wrexham: ['wre', 'Wrexham AFC'],
+  },
+  FL1: {
+    'AJ Auxerre': ['aja', 'AJ Auxerre'], 'AS Monaco': ['asm', 'AS Monaco FC'], Angers: ['ang', 'Angers SCO'],
+    Brest: ['sbr', 'Stade Brestois 29'], 'Le Havre AC': ['hac', 'Le Havre AC'], 'Le Mans': ['lmf', 'Le Mans FC'],
+    Lens: ['rcl', 'Racing Club de Lens'], Lille: ['lil', 'Lille OSC'], Lorient: ['lor', 'FC Lorient'],
+    Lyon: ['lyo', 'Olympique Lyonnais'], Marseille: ['olm', 'Olympique de Marseille'], Nice: ['ogc', 'OGC Nice'],
+    'Paris FC': ['pfc', 'Paris FC'], 'Paris Saint-Germain': ['psg', 'Paris Saint-Germain FC'], 'Stade Rennais': ['ren', 'Stade Rennais FC 1901'],
+    Strasbourg: ['str', 'RC Strasbourg Alsace'], Toulouse: ['tou', 'Toulouse FC'], Troyes: ['tro', 'ES Troyes AC'],
+  },
+  NFL: {
+    'Arizona Cardinals': ['ari', 'Cardinals'], 'Atlanta Falcons': ['atl', 'Falcons'], 'Baltimore Ravens': ['bal', 'Ravens'],
+    'Buffalo Bills': ['buf', 'Bills'], 'Carolina Panthers': ['car', 'Panthers'], 'Chicago Bears': ['chi', 'Bears'],
+    'Cincinnati Bengals': ['cin', 'Bengals'], 'Cleveland Browns': ['cle', 'Browns'], 'Dallas Cowboys': ['dal', 'Cowboys'],
+    'Denver Broncos': ['den', 'Broncos'], 'Detroit Lions': ['det', 'Lions'], 'Green Bay Packers': ['gb', 'Packers'],
+    'Houston Texans': ['hou', 'Texans'], 'Indianapolis Colts': ['ind', 'Colts'], 'Jacksonville Jaguars': ['jax', 'Jaguars'],
+    'Kansas City Chiefs': ['kc', 'Chiefs'], 'Las Vegas Raiders': ['lv', 'Raiders'], 'Los Angeles Chargers': ['lac', 'Chargers'],
+    'Los Angeles Rams': ['la', 'Rams'], 'Miami Dolphins': ['mia', 'Dolphins'], 'Minnesota Vikings': ['min', 'Vikings'],
+    'New England Patriots': ['ne', 'Patriots'], 'New Orleans Saints': ['no', 'Saints'], 'New York Giants': ['nyg', 'Giants'],
+    'New York Jets': ['nyj', 'Jets'], 'Philadelphia Eagles': ['phi', 'Eagles'], 'Pittsburgh Steelers': ['pit', 'Steelers'],
+    'San Francisco 49ers': ['sf', '49ers'], 'Seattle Seahawks': ['sea', 'Seahawks'], 'Tampa Bay Buccaneers': ['tb', 'Buccaneers'],
+    'Tennessee Titans': ['ten', 'Titans'], 'Washington Commanders': ['was', 'Commanders'],
+  },
+}
+
+const letters = (league: League, t: Team): string | undefined =>
+  league === 'EPL' ? EPL_LETTERS[t.name] : league === 'NBA' ? (NBA_LETTERS[t.letters] ?? t.letters.toLowerCase()) : CLUBS[league]?.[t.name]?.[0]
+
+/** The team's name on the markets. */
+const marketName = (league: League, t: Team) => CLUBS[league]?.[t.name]?.[1] ?? t.name
 
 const localDay = (kickoff: number, timeZone: string) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(kickoff * 1000)
 
@@ -149,9 +212,9 @@ const localDay = (kickoff: number, timeZone: string) => new Intl.DateTimeFormat(
 export function marketMatch(m: Match): string | null {
   const home = letters(m.league, m.home), away = letters(m.league, m.away)
   if (!home || !away) return null
-  return m.league === 'EPL'
-    ? `epl-${home}-${away}-${localDay(m.kickoff, 'Europe/London')}`
-    : `nba-${away}-${home}-${localDay(m.kickoff, 'America/New_York')}`
+  return isFootball(m.league)
+    ? `${m.league.toLowerCase()}-${home}-${away}-${localDay(m.kickoff, 'Europe/London')}`
+    : `${m.league.toLowerCase()}-${away}-${home}-${localDay(m.kickoff, 'America/New_York')}`
 }
 
 /** The address of the market that prices this bet. */
@@ -161,7 +224,7 @@ export function marketFor(b: MatchBet, m: Match): string | null {
   const line = 'line' in b ? b.line.replace('.', 'pt') : ''
   switch (b.kind) {
     case 'win':
-      if (m.league === 'NBA') return match
+      if (isTwoWay(m.league)) return match
       return `${match}-${b.side === 'draw' ? 'draw' : letters(m.league, m[b.side])}`
     case 'half': return `${match}-halftime-result-${b.side}`
     case 'by': return `${match}-spread-${b.side}-${line}`
@@ -176,14 +239,15 @@ export function marketFor(b: MatchBet, m: Match): string | null {
 /** The outcome of that market that means "Yes" for this bet. */
 export function yesOutcome(b: MatchBet, m: Match): string {
   if (b.kind === 'over') return 'Over'
-  if (b.kind === 'by' || (b.kind === 'win' && m.league === 'NBA')) return m[b.side as Side].name
+  if (b.kind === 'by' || (b.kind === 'win' && isTwoWay(m.league))) return marketName(m.league, m[b.side as Side])
   return 'Yes'
 }
 
 /** Works out from a market's own question which bet it is about, if any. */
 export function readQuestion(q: string, m: Match): MatchBet | null {
   const side = (name: string): Side | null => {
-    const home = sameTeam(name, m.home.name), away = sameTeam(name, m.away.name)
+    const same = (t: Team) => (CLUBS[m.league] ? name === marketName(m.league, t) : sameTeam(name, t.name))
+    const home = same(m.home), away = same(m.away)
     return home === away ? null : home ? 'home' : 'away'
   }
   const about = (title: string) => {
@@ -198,9 +262,9 @@ export function readQuestion(q: string, m: Match): MatchBet | null {
   if ((x = /^Spread: (.+) \(-(\d+\.5)\)$/.exec(q))) return one(x[1], (s) => ({ kind: 'by', side: s, line: x![2] }))
   const [title, rest] = q.split(': ')
   if (!about(title)) return null
-  if (rest === undefined) return m.league === 'NBA' ? { kind: 'win', side: 'home' } : null
+  if (rest === undefined) return isTwoWay(m.league) ? { kind: 'win', side: 'home' } : null
   if (rest === 'Both Teams to Score') return { kind: 'both' }
-  const what = m.league === 'NBA' ? 'points' : 'goals'
+  const what = isTwoWay(m.league) ? 'points' : 'goals'
   if ((x = /^O\/U (\d+\.5)$/.exec(rest))) return { kind: 'over', what, of: 'match', line: x[1] }
   if ((x = /^1st Half O\/U (\d+\.5)$/.exec(rest))) return { kind: 'over', what, of: 'half', line: x[1] }
   if ((x = /^O\/U (\d+\.5) Total Corners$/.exec(rest))) return { kind: 'over', what: 'corners', of: 'match', line: x[1] }

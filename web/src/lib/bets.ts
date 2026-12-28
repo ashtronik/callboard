@@ -3,10 +3,10 @@
 // right now. Everything is worked out from the server's time, not the clock of
 // the person's device, which can be wrong.
 import { ApiError } from './account'
-import { OPEN_IN_PLAY } from './liveRules'
+import { isTwoWay, OPEN_IN_PLAY, type League } from './liveRules'
 
-export type League = 'NBA' | 'EPL'
-export const LEAGUE_NAMES: Record<League, string> = { EPL: 'Premier League', NBA: 'NBA' }
+export type { League }
+export const LEAGUE_NAMES: Record<League, string> = { EPL: 'Premier League', LAL: 'La Liga', SEA: 'Serie A', ELC: 'Championship', FL1: 'Ligue 1', NBA: 'NBA', NFL: 'NFL' }
 
 export interface Team { id: string; name: string; short: string; letters: string; logo: string; color: string; score: number }
 export interface Player { id: string; name: string; team: 'home' | 'away'; shirt: string; photo: string }
@@ -203,10 +203,10 @@ export function moneyFor(shares: bigint, price: bigint): bigint {
 // ---------- arranging ----------
 
 export interface Side { bet: Bet; yes: boolean; name: string; team: Team | null }
-/** Who can win. One basketball bet covers both teams: "No" on the home team is the away team. */
+/** Who can win. One basketball or NFL bet covers both teams: "No" on the home team is the away team. */
 export function sidesOf(m: Match): Side[] {
   const bet = (pick: string) => m.bets.find((b) => b.pick === pick)
-  const home = bet('home'), draw = bet('draw'), away = m.league === 'NBA' ? home : bet('away')
+  const home = bet('home'), draw = bet('draw'), away = isTwoWay(m.league) ? home : bet('away')
   return [
     ...(home ? [{ bet: home, yes: true, name: m.home.short, team: m.home }] : []),
     ...(draw ? [{ bet: draw, yes: true, name: 'Draw', team: null }] : []),

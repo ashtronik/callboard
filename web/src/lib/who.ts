@@ -1,5 +1,6 @@
 // Finds the teams and players somebody named. It only finds them: what the
 // person wants with them is worked out in ask.ts.
+import { isTwoWay } from './liveRules'
 import type { League, Match, Names, Team } from './bets'
 import { has, plain } from './words'
 
@@ -17,6 +18,9 @@ const NICKNAMES: Record<string, string> = {
   okc: 'Oklahoma City Thunder', gsw: 'Golden State Warriors', dubs: 'Golden State Warriors', wolves: 'Minnesota Timberwolves', twolves: 'Minnesota Timberwolves',
   sixers: 'Philadelphia 76ers', philly: 'Philadelphia 76ers', cavs: 'Cleveland Cavaliers', mavs: 'Dallas Mavericks', pels: 'New Orleans Pelicans',
   grizz: 'Memphis Grizzlies', clips: 'LA Clippers', blazers: 'Portland Trail Blazers', 'los angeles': 'LA Clippers', la: 'Los Angeles Lakers',
+  barca: 'Barcelona', atleti: 'Atlético Madrid', bilbao: 'Athletic Club', 'athletic bilbao': 'Athletic Club', betis: 'Real Betis', celta: 'Celta Vigo', sociedad: 'Real Sociedad', depor: 'Deportivo',
+  inter: 'Internazionale', juve: 'Juventus', boro: 'Middlesbrough', 'sheff utd': 'Sheffield United', 'sheff united': 'Sheffield United', hammers: 'West Ham United',
+  niners: 'San Francisco 49ers', pats: 'New England Patriots', bucs: 'Tampa Bay Buccaneers', jags: 'Jacksonville Jaguars',
 }
 /** "City" and "United" alone are the Manchester clubs, but not in "Leicester City". */
 const ALONE = /(?<=^|\b(?:on|back|backing|and|or|v|vs|beat|beats|against|at|think|reckon|for|of|the|that|will|if|do|does|today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day) )(city|united)\b/g
@@ -24,10 +28,12 @@ const SAME_PERSON: Record<string, string> = { sga: 'gilgeous', wemby: 'wembanyam
 
 const aliases = (c: Club): string[] => {
   const full = plain(c.team.name), short = plain(c.team.short)
-  const place = c.league === 'NBA' && full.endsWith(` ${short}`) ? full.slice(0, -short.length - 1) : ''
+  const place = isTwoWay(c.league) && full.endsWith(` ${short}`) ? full.slice(0, -short.length - 1) : ''
   const bare = full.replace(/^afc | (united|city|town|hotspur|hove albion)$/g, '')
+  // Two clubs each, so the answer asks which one.
+  const shared = /^(?:real|atletico) (madrid)$|^(paris) /.exec(full)
   // "Manchester" alone could be either club.
-  return [full, short, place, bare, ...Object.keys(NICKNAMES).filter((n) => NICKNAMES[n] === c.team.name)].filter(Boolean)
+  return [full, short, place, bare, shared?.[1] ?? shared?.[2] ?? '', ...Object.keys(NICKNAMES).filter((n) => NICKNAMES[n] === c.team.name)].filter(Boolean)
 }
 
 export const clubsOf = (matches: Match[]): Club[] => [

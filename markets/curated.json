@@ -718,5 +718,632 @@
         }
       ]
     }
+  },
+  {
+    "question": "Will the Fed raise interest rates by 0.25 points in January 2027?",
+    "category": "Business",
+    "rules": "Resolves YES if the upper end of the federal funds target range is raised by exactly 0.25 percentage points at the FOMC meeting of January 26-27, 2027. Resolves NO for any other decision, including no change. If the meeting is not held by February 28, 2027, the market resolves Invalid.",
+    "source": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+    "close_time": 1801072800,
+    "seed": 2000,
+    "yes_bps": 9050,
+    "evidence": {
+      "estimate": 0.905,
+      "checked": "2026-12-27",
+      "signals": [
+        {
+          "label": "Prediction market",
+          "value": "Polymarket: 90 to 91% on Dec 27, 2026"
+        },
+        {
+          "label": "Traded there",
+          "value": "About $7.3 million on this question"
+        }
+      ],
+      "sources": [
+        {
+          "name": "Polymarket: Fed Decision in January?",
+          "url": "https://polymarket.com/event/fed-decision-in-january-20260729233815502"
+        },
+        {
+          "name": "Federal Reserve: meeting calendar",
+          "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Will US annual inflation for December 2026 be 3.3%?",
+    "category": "Business",
+    "rules": "Resolves YES if the US Bureau of Labor Statistics reports that the Consumer Price Index rose 3.3% over the 12 months to December 2026 (all items, before seasonal adjustment, one decimal place). The release is scheduled for January 13, 2027. Any other figure resolves NO. If nothing is published by February 28, 2027, the market resolves Invalid.",
+    "source": "https://www.bls.gov/bls/news-release/cpi.htm",
+    "close_time": 1799841600,
+    "seed": 2000,
+    "yes_bps": 4450,
+    "evidence": {
+      "estimate": 0.445,
+      "checked": "2026-12-27",
+      "signals": [
+        {
+          "label": "Prediction market",
+          "value": "Polymarket: 44 to 45% on Dec 27, 2026"
+        },
+        {
+          "label": "Traded there",
+          "value": "About $7,000 on this question"
+        }
+      ],
+      "sources": [
+        {
+          "name": "Polymarket: December Inflation US - Annual",
+          "url": "https://polymarket.com/event/december-inflation-us-annual-20270113"
+        },
+        {
+          "name": "US Bureau of Labor Statistics: CPI",
+          "url": "https://www.bls.gov/bls/news-release/cpi.htm"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Will the Bank of England raise its rate by 0.25 points in February 2027?",
+    "category": "Business",
+    "rules": "Resolves YES if the Bank of England raises Bank Rate by exactly 0.25 percentage points at the Monetary Policy Committee decision scheduled for February 4, 2027. Resolves NO for any other decision, including no change. If no decision is published by February 28, 2027, the market resolves Invalid.",
+    "source": "https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates",
+    "close_time": 1801738800,
+    "seed": 2000,
+    "yes_bps": 7150,
+    "evidence": {
+      "estimate": 0.715,
+      "checked": "2026-12-27",
+      "signals": [
+        {
+          "label": "Prediction market",
+          "value": "Polymarket: 71 to 72% on Dec 27, 2026"
+        },
+        {
+          "label": "Traded there",
+          "value": "About $44,000 on this question"
+        }
+      ],
+      "sources": [
+        {
+          "name": "Polymarket: Bank of England Decision in February?",
+          "url": "https://polymarket.com/event/bank-of-england-decision-in-february-2027"
+        },
+        {
+          "name": "Bank of England: MPC dates",
+          "url": "https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Will Google be ranked the best AI lab at the end of January 2027?",
+    "category": "AI",
+    "rules": "Resolves YES if Google is first in the Labs view of the arena.ai text leaderboard (category Overall, style control off) on January 31, 2027 at 17:00 UTC. Resolves NO if another lab is first. If the leaderboard cannot be reached by February 7, 2027, the market resolves Invalid.",
+    "source": "https://arena.ai/leaderboard/chat/text?rankBy=labs&scoring=raw",
+    "close_time": 1801411200,
+    "seed": 2000,
+    "yes_bps": 4050,
+    "evidence": {
+      "estimate": 0.405,
+      "checked": "2026-12-27",
+      "signals": [
+        {
+          "label": "Prediction market",
+          "value": "Polymarket: 39 to 42% on Dec 27, 2026"
+        },
+        {
+          "label": "Traded there",
+          "value": "About $21,000 on this question"
+        }
+      ],
+      "sources": [
+        {
+          "name": "Polymarket: Best AI Lab end of January?",
+          "url": "https://polymarket.com/event/best-ai-lab-end-of-january-2027"
+        },
+        {
+          "name": "arena.ai: text leaderboard, labs",
+          "url": "https://arena.ai/leaderboard/chat/text?rankBy=labs&scoring=raw"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Will OpenAI be ranked the best AI lab at the end of January 2027?",
+    "category": "AI",
+    "rules": "Resolves YES if OpenAI is first in the Labs view of the arena.ai text leaderboard (category Overall, style control off) on January 31, 2027 at 17:00 UTC. Resolves NO if another lab is first. If the leaderboard cannot be reached by February 7, 2027, the market resolves Invalid.",
+    "source": "https://arena.ai/leaderboard/chat/text?rankBy=labs&scoring=raw",
+    "close_time": 1801411200,
+    "seed": 2000,
+    "yes_bps": 3580,
+    "evidence": {
+      "estimate": 0.358,
+      "checked": "2026-12-27",
+      "signals": [
+        {
+          "label": "Prediction market",
+          "value": "Polymarket: 30.1 to 41.6% on Dec 27, 2026"
+        },
+        {
+          "label": "Traded there",
+          "value": "About $17,000 on this question"
+        }
+      ],
+      "sources": [
+        {
+          "name": "Polymarket: Best AI Lab end of January?",
+          "url": "https://polymarket.com/event/best-ai-lab-end-of-january-2027"
+        },
+        {
+          "name": "arena.ai: text leaderboard, labs",
+          "url": "https://arena.ai/leaderboard/chat/text?rankBy=labs&scoring=raw"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Will Anthropic be ranked the best AI lab at the end of January 2027?",
+    "category": "AI",
+    "rules": "Resolves YES if Anthropic is first in the Labs view of the arena.ai text leaderboard (category Overall, style control off) on January 31, 2027 at 17:00 UTC. Resolves NO if another lab is first. If the leaderboard cannot be reached by February 7, 2027, the market resolves Invalid.",
+    "source": "https://arena.ai/leaderboard/chat/text?rankBy=labs&scoring=raw",
+    "close_time": 1801411200,
+    "seed": 2000,
+    "yes_bps": 1900,
+    "evidence": {
+      "estimate": 0.19,
+      "checked": "2026-12-27",
+      "signals": [
+        {
+          "label": "Prediction market",
+          "value": "Polymarket: 16 to 22% on Dec 27, 2026"
+        },
+        {
+          "label": "Traded there",
+          "value": "About $17,000 on this question"
+        }
+      ],
+      "sources": [
+        {
+          "name": "Polymarket: Best AI Lab end of January?",
+          "url": "https://polymarket.com/event/best-ai-lab-end-of-january-2027"
+        },
+        {
+          "name": "arena.ai: text leaderboard, labs",
+          "url": "https://arena.ai/leaderboard/chat/text?rankBy=labs&scoring=raw"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Will Grok 5 be released by March 31, 2027?",
+    "category": "AI",
+    "rules": "Resolves YES if xAI makes a model named Grok 5 available to the general public by March 31, 2027, 23:59 UTC. An open beta counts; a private or invited test does not. Models of the Grok 4 generation do not count. Otherwise NO.",
+    "source": "https://x.ai/news",
+    "close_time": 1806530400,
+    "seed": 2000,
+    "yes_bps": 3400,
+    "evidence": {
+      "estimate": 0.34,
+      "checked": "2026-12-27",
+      "signals": [
+        {
+          "label": "Prediction market",
+          "value": "Polymarket: 31 to 37% on Dec 27, 2026"
+        },
+        {
+          "label": "Traded there",
+          "value": "About $3,000 on this question"
+        }
+      ],
+      "sources": [
+        {
+          "name": "Polymarket: Grok 5 released by...?",
+          "url": "https://polymarket.com/event/grok-5-released-byptptpt-20260710195520919"
+        },
+        {
+          "name": "xAI: news",
+          "url": "https://x.ai/news"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Will Google release Gemini \"Krypton\" by January 31, 2027?",
+    "category": "AI",
+    "rules": "Resolves YES if Google makes the Gemini model known as \"Krypton\" available to the general public by January 31, 2027, 23:59 UTC, under that name or under another name that Google or major media confirm is the same model. A private test does not count. Otherwise NO.",
+    "source": "https://blog.google/products/gemini/",
+    "close_time": 1801432800,
+    "seed": 2000,
+    "yes_bps": 5200,
+    "evidence": {
+      "estimate": 0.52,
+      "checked": "2026-12-27",
+      "signals": [
+        {
+          "label": "Prediction market",
+          "value": "Polymarket: 51 to 53% on Dec 27, 2026"
+        },
+        {
+          "label": "Traded there",
+          "value": "About $23,000 on this question"
+        }
+      ],
+      "sources": [
+        {
+          "name": "Polymarket: Gemini Krypton released by...?",
+          "url": "https://polymarket.com/event/gemini-krypton-released-byptptpt-20261110"
+        },
+        {
+          "name": "Google: Gemini news",
+          "url": "https://blog.google/products/gemini/"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Will Trump veto the chip export bill (S. 6088)?",
+    "category": "Politics",
+    "rules": "Resolves YES if President Trump vetoes the Export Controls Modernization Act of 2026 (S. 6088) by March 31, 2027, by returning it to Congress without his signature or by a pocket veto. A veto counts even if Congress overrides it. Resolves NO if the bill becomes law or no veto has happened by then.",
+    "source": "https://www.congress.gov/bill/119th-congress/senate-bill/6088",
+    "close_time": 1806530400,
+    "seed": 2000,
+    "yes_bps": 1130,
+    "evidence": {
+      "estimate": 0.113,
+      "checked": "2026-12-27",
+      "signals": [
+        {
+          "label": "Prediction market",
+          "value": "Polymarket: 10.8 to 11.9% on Dec 27, 2026"
+        },
+        {
+          "label": "Traded there",
+          "value": "About $167,000 on this question"
+        },
+        {
+          "label": "Status",
+          "value": "Passed by the Senate on Dec 20 and the House on Dec 21, 2026"
+        }
+      ],
+      "sources": [
+        {
+          "name": "Polymarket: Will Trump veto the chip export bill?",
+          "url": "https://polymarket.com/event/will-trump-veto-the-chip-export-bill"
+        },
+        {
+          "name": "Congress.gov: S. 6088",
+          "url": "https://www.congress.gov/bill/119th-congress/senate-bill/6088"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Will Marco Rubio leave as US Secretary of State by March 31, 2027?",
+    "category": "Politics",
+    "rules": "Resolves YES if Marco Rubio stops being US Secretary of State, or his departure is officially announced, by March 31, 2027, 23:59 UTC. Decided by the US government or a consensus of major media. Otherwise NO.",
+    "source": "https://www.state.gov/secretary/",
+    "close_time": 1806530400,
+    "seed": 2000,
+    "yes_bps": 2150,
+    "evidence": {
+      "estimate": 0.215,
+      "checked": "2026-12-27",
+      "signals": [
+        {
+          "label": "Prediction market",
+          "value": "Polymarket: 21 to 22% on Dec 27, 2026"
+        },
+        {
+          "label": "Traded there",
+          "value": "About $518,000 on this question"
+        }
+      ],
+      "sources": [
+        {
+          "name": "Polymarket: Marco Rubio out as Secretary of State by...?",
+          "url": "https://polymarket.com/event/marco-rubio-out-as-secretary-of-state-byptptpt"
+        },
+        {
+          "name": "US Department of State",
+          "url": "https://www.state.gov/secretary/"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Will Pedro Sánchez leave as Prime Minister of Spain by January 15, 2027?",
+    "category": "Politics",
+    "rules": "Resolves YES if Pedro Sánchez stops being Prime Minister of Spain, or his departure is officially announced, by January 15, 2027, 23:59 UTC. Staying on as acting or caretaker prime minister does not count as leaving. Decided by the government of Spain or a consensus of major media. Otherwise NO.",
+    "source": "https://www.lamoncloa.gob.es/lang/en/",
+    "close_time": 1800050400,
+    "seed": 2000,
+    "yes_bps": 6350,
+    "evidence": {
+      "estimate": 0.635,
+      "checked": "2026-12-27",
+      "signals": [
+        {
+          "label": "Prediction market",
+          "value": "Polymarket: 62 to 65% on Dec 27, 2026"
+        },
+        {
+          "label": "Traded there",
+          "value": "About $122,000 on this question"
+        }
+      ],
+      "sources": [
+        {
+          "name": "Polymarket: Pedro Sánchez out as PM of Spain by...?",
+          "url": "https://polymarket.com/event/pedro-snchez-out-as-pm-of-spain-by"
+        },
+        {
+          "name": "La Moncloa: government of Spain",
+          "url": "https://www.lamoncloa.gob.es/lang/en/"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Will Marine Le Pen win the 2027 French presidential election?",
+    "category": "Politics",
+    "rules": "Resolves YES if Marine Le Pen is declared the winner of the 2027 French presidential election, in the first round or the run-off, by France's Ministry of the Interior. Resolves NO if another candidate wins. If no winner is declared by July 31, 2027, the market resolves Invalid.",
+    "source": "https://www.interieur.gouv.fr/",
+    "close_time": 1806609600,
+    "seed": 2000,
+    "yes_bps": 4980,
+    "evidence": {
+      "estimate": 0.498,
+      "checked": "2026-12-27",
+      "signals": [
+        {
+          "label": "Prediction market",
+          "value": "Polymarket: 49.8 to 49.9% on Dec 27, 2026"
+        },
+        {
+          "label": "Traded there",
+          "value": "About $8.7 million on this question"
+        }
+      ],
+      "sources": [
+        {
+          "name": "Polymarket: French Presidential Election Winner",
+          "url": "https://polymarket.com/event/next-french-presidential-election"
+        },
+        {
+          "name": "France's Ministry of the Interior",
+          "url": "https://www.interieur.gouv.fr/"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Will David Lisnard win the 2027 French presidential election?",
+    "category": "Politics",
+    "rules": "Resolves YES if David Lisnard is declared the winner of the 2027 French presidential election, in the first round or the run-off, by France's Ministry of the Interior. Resolves NO if another candidate wins. If no winner is declared by July 31, 2027, the market resolves Invalid.",
+    "source": "https://www.interieur.gouv.fr/",
+    "close_time": 1806609600,
+    "seed": 2000,
+    "yes_bps": 2940,
+    "evidence": {
+      "estimate": 0.293,
+      "checked": "2026-12-27",
+      "signals": [
+        {
+          "label": "Prediction market",
+          "value": "Polymarket: 29.3 to 29.4% on Dec 27, 2026"
+        },
+        {
+          "label": "Traded there",
+          "value": "About $13.0 million on this question"
+        }
+      ],
+      "sources": [
+        {
+          "name": "Polymarket: French Presidential Election Winner",
+          "url": "https://polymarket.com/event/next-french-presidential-election"
+        },
+        {
+          "name": "France's Ministry of the Interior",
+          "url": "https://www.interieur.gouv.fr/"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Will Russia and Ukraine exchange prisoners again by January 31, 2027?",
+    "category": "World",
+    "rules": "Resolves YES if a new exchange in which Russia and Ukraine each release at least one living prisoner takes place between December 28, 2026 and January 31, 2027, 23:59 UTC, as confirmed by either government or major media. The return of remains or a one-sided release does not count. Otherwise NO.",
+    "source": "https://polymarket.com/event/russia-x-ukraine-prisoner-exchange-by-20261216",
+    "close_time": 1801432800,
+    "seed": 2000,
+    "yes_bps": 9160,
+    "evidence": {
+      "estimate": 0.916,
+      "checked": "2026-12-27",
+      "signals": [
+        {
+          "label": "Prediction market",
+          "value": "Polymarket: 90.2 to 93% on Dec 27, 2026"
+        },
+        {
+          "label": "Traded there",
+          "value": "About $17,000 on this question"
+        },
+        {
+          "label": "Last exchange",
+          "value": "Dec 15 and 16, 2026, in Belarus"
+        }
+      ],
+      "sources": [
+        {
+          "name": "Polymarket: Russia x Ukraine prisoner exchange by...?",
+          "url": "https://polymarket.com/event/russia-x-ukraine-prisoner-exchange-by-20261216"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Will Sheikh Hasina return to Bangladesh by March 31, 2027?",
+    "category": "World",
+    "rules": "Resolves YES if Sheikh Hasina is physically in Bangladesh at any time between December 28, 2026 and March 31, 2027, 23:59 Dhaka time, as reported by a consensus of major media. Otherwise NO.",
+    "source": "https://polymarket.com/event/will-sheikh-hasina-return-to-bangladesh-by-december-17",
+    "close_time": 1806508800,
+    "seed": 2000,
+    "yes_bps": 3900,
+    "evidence": {
+      "estimate": 0.39,
+      "checked": "2026-12-27",
+      "signals": [
+        {
+          "label": "Prediction market",
+          "value": "Polymarket: 37 to 41% on Dec 27, 2026"
+        },
+        {
+          "label": "Traded there",
+          "value": "About $40,000 on this question"
+        }
+      ],
+      "sources": [
+        {
+          "name": "Polymarket: Will Sheikh Hasina return to Bangladesh by...?",
+          "url": "https://polymarket.com/event/will-sheikh-hasina-return-to-bangladesh-by-december-17"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Will \"Dune: Part Three\" be nominated for Best Picture at the 2027 Oscars?",
+    "category": "Culture",
+    "rules": "Resolves YES if \"Dune: Part Three\" is among the nominees for Best Picture at the 99th Academy Awards when the nominations are announced, scheduled for January 21, 2027. Resolves NO if it is not. If no nominations are announced by March 14, 2027, the market resolves Invalid.",
+    "source": "https://www.oscars.org/",
+    "close_time": 1800532800,
+    "seed": 2000,
+    "yes_bps": 2500,
+    "evidence": {
+      "estimate": 0.25,
+      "checked": "2026-12-27",
+      "signals": [
+        {
+          "label": "Prediction market",
+          "value": "Polymarket: 24 to 26% on Dec 27, 2026"
+        },
+        {
+          "label": "Traded there",
+          "value": "About $69,000 on this question"
+        }
+      ],
+      "sources": [
+        {
+          "name": "Polymarket: Oscars 2027: Best Picture Nominations",
+          "url": "https://polymarket.com/event/oscars-2026-best-picture-nominations-167"
+        },
+        {
+          "name": "The Academy: oscars.org",
+          "url": "https://www.oscars.org/"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Will \"The Debut\" be nominated for Best Picture at the 2027 Oscars?",
+    "category": "Culture",
+    "rules": "Resolves YES if \"The Debut\" is among the nominees for Best Picture at the 99th Academy Awards when the nominations are announced, scheduled for January 21, 2027. Resolves NO if it is not. If no nominations are announced by March 14, 2027, the market resolves Invalid.",
+    "source": "https://www.oscars.org/",
+    "close_time": 1800532800,
+    "seed": 2000,
+    "yes_bps": 6100,
+    "evidence": {
+      "estimate": 0.61,
+      "checked": "2026-12-27",
+      "signals": [
+        {
+          "label": "Prediction market",
+          "value": "Polymarket: 60 to 62% on Dec 27, 2026"
+        },
+        {
+          "label": "Traded there",
+          "value": "About $26,000 on this question"
+        }
+      ],
+      "sources": [
+        {
+          "name": "Polymarket: Oscars 2027: Best Picture Nominations",
+          "url": "https://polymarket.com/event/oscars-2026-best-picture-nominations-167"
+        },
+        {
+          "name": "The Academy: oscars.org",
+          "url": "https://www.oscars.org/"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Will SpaceX launch another Starship before February 15, 2027?",
+    "category": "Tech",
+    "rules": "Resolves YES if a SpaceX Starship lifts off on a flight test or mission between December 28, 2026 and February 14, 2027, 23:59 UTC, as shown by SpaceX or major media. Ground tests do not count. Otherwise NO.",
+    "source": "https://www.spacex.com/launches/",
+    "close_time": 1802642400,
+    "seed": 2000,
+    "yes_bps": 5450,
+    "evidence": {
+      "estimate": 0.545,
+      "checked": "2026-12-27",
+      "signals": [
+        {
+          "label": "Prediction market",
+          "value": "Kalshi: 54 to 55% on Dec 27, 2026"
+        },
+        {
+          "label": "Traded there",
+          "value": "About $8,000 on this question"
+        }
+      ],
+      "sources": [
+        {
+          "name": "Kalshi: SpaceX Starship 17th launch?",
+          "url": "https://kalshi.com/markets/kxspacexstarship"
+        },
+        {
+          "name": "SpaceX: launches",
+          "url": "https://www.spacex.com/launches/"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Will GTA VI be out on PC by March 31, 2027?",
+    "category": "Tech",
+    "rules": "Resolves YES if the full Windows PC version of Grand Theft Auto VI can be bought or downloaded by March 31, 2027, 23:59 UTC, as confirmed by Rockstar Games. Betas, tests, leaks and announcements do not count. Otherwise NO.",
+    "source": "https://www.rockstargames.com/VI",
+    "close_time": 1806530400,
+    "seed": 2000,
+    "yes_bps": 2500,
+    "evidence": {
+      "estimate": 0.25,
+      "checked": "2026-12-27",
+      "signals": [
+        {
+          "label": "Prediction market",
+          "value": "Polymarket: 24 to 26% on Dec 27, 2026"
+        },
+        {
+          "label": "Traded there",
+          "value": "About $129,000 on this question"
+        }
+      ],
+      "sources": [
+        {
+          "name": "Polymarket: GTA VI on PC in what month?",
+          "url": "https://polymarket.com/event/gta-vi-on-pc-in-what-month-20261021185317733"
+        },
+        {
+          "name": "Rockstar Games: GTA VI",
+          "url": "https://www.rockstargames.com/VI"
+        }
+      ]
+    }
   }
 ]

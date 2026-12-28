@@ -91,6 +91,9 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
  */
 const listTurn = pacer(18)
 
+/** The market is not there (yet), which is an answer, not a failure. */
+export const notThere = (e: unknown) => e instanceof Error && e.message === 'coinstats 404'
+
 export async function coinstats<T>(path: string, list = false): Promise<T> {
   for (let tries = 0; ; tries++) {
     if (list) await listTurn()

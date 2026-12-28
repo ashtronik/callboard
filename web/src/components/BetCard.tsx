@@ -2,6 +2,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import clsx from 'clsx'
 import { Link } from 'react-router-dom'
+import { isTwoWay } from '../lib/liveRules'
 import { ApiError } from '../lib/account'
 import { accountOnly, dealOf, moved, priceShort, priceText, readAmount, sideNames, waitingText, whyNot } from '../lib/betCard'
 import { isPlayerBet, stateOf, type Bet, type Match } from '../lib/bets'
@@ -43,7 +44,7 @@ export function BetDialog({ pick, seed, owned, onClose, onDone }: { pick: BetPic
       </Dialog>
     )
   }
-  const team = bet.pick === 'home' ? (match.league === 'NBA' && !yes ? match.away : match.home) : bet.pick === 'away' ? match.away : null
+  const team = bet.pick === 'home' ? (isTwoWay(match.league) && !yes ? match.away : match.home) : bet.pick === 'away' ? match.away : null
   return (
     <Dialog title={titleOf(bet.question, match, bet.pick, yes).replace(/^No: /, '')} onClose={onClose}
       lead={bet.player ? <Shirt kit={kitOf(match.league, match[bet.player.team])} name={bet.player.name} size={48} /> : team && <Crest src={team.logo} name={team.name} size={40} />}

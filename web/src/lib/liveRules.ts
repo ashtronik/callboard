@@ -1,10 +1,17 @@
 // Rules for live bets that the page and the server must agree on.
 
+/** Every league with bets, and its sport. */
+export const SPORT = { EPL: 'football', LAL: 'football', SEA: 'football', ELC: 'football', FL1: 'football', NBA: 'basketball', NFL: 'American football' } as const
+export type League = keyof typeof SPORT
+export const isFootball = (l: League) => SPORT[l] === 'football'
+/** One bet covers both teams: "No" on the home team is the away team. There is no draw to bet on. */
+export const isTwoWay = (l: League) => !isFootball(l)
+
 /**
  * Which leagues can be bet on while a match is played. Football stays off until
  * we have measured, in real matches, how fast prices follow a goal.
  */
-export const OPEN_IN_PLAY = { EPL: false, NBA: true }
+export const OPEN_IN_PLAY: Record<League, boolean> = { EPL: false, LAL: false, SEA: false, ELC: false, FL1: false, NBA: true, NFL: false }
 
 /** The most money in one bet: 100 tUSD, with 7 decimals. The contract has the same limit. */
 export const MAX_BET = 1_000_000_000n

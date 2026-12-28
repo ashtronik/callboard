@@ -1,9 +1,13 @@
 // Matches from ESPN's public scoreboard (no key): who plays, when, the score.
 import { HttpError } from './http.js'
 import { remember } from './remember.js'
+import type { League } from '../src/lib/liveRules.js'
 
-export const LEAGUE_PATH = { NBA: 'basketball/nba', EPL: 'soccer/eng.1' } as const
-export type League = keyof typeof LEAGUE_PATH
+export const LEAGUE_PATH: Record<League, string> = {
+  EPL: 'soccer/eng.1', LAL: 'soccer/esp.1', SEA: 'soccer/ita.1', ELC: 'soccer/eng.2', FL1: 'soccer/fra.1', NBA: 'basketball/nba',
+  NFL: 'football/nfl',
+}
+export type { League }
 export const isLeague = (s: string): s is League => Object.hasOwn(LEAGUE_PATH, s)
 
 export interface Team {
@@ -58,6 +62,9 @@ const SHORT: Record<string, string> = {
   'Tottenham Hotspur': 'Tottenham',
   'Crystal Palace': 'Crystal Palace',
   'Nottingham Forest': 'Nottingham Forest',
+  Middlesbrough: 'Middlesbrough',
+  'AS Roma': 'Roma',
+  'Le Havre AC': 'Le Havre',
 }
 
 function team(c: Competitor | undefined): Team | null {

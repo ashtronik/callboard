@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto'
 import { Keypair, StrKey } from '@stellar/stellar-sdk'
 import type { LiveBet } from '../src/contracts/live.js'
-import { APP_LIFE, LIVE_ERRORS, OPEN_IN_PLAY, worstPrice } from '../src/lib/liveRules.js'
+import { APP_LIFE, isFootball, LIVE_ERRORS, OPEN_IN_PLAY, worstPrice } from '../src/lib/liveRules.js'
 import { marketFor, pickOf, readPick, yesOutcome, type Bet } from './bets.js'
 import { fetchPlayerOffer } from './bookmakers.js'
 import { contractError, liveAs, liveReader } from './chain.js'
@@ -32,7 +32,7 @@ export interface BetRef { league: League; eventId: string; bet: Bet; slug: strin
 export const betKey = (r: BetRef) => [r.league, r.eventId, pickOf(r.bet), r.slug].join(':')
 
 export function parseBetKey(key: string): BetRef {
-  const m = /^([A-Z]+):(\d+):([a-z0-9.-]+):([a-z0-9-]+)$/.exec(key)
+  const m = /^([A-Z][A-Z0-9]*):(\d+):([a-z0-9.-]+):([a-z0-9-]+)$/.exec(key)
   const bet = m && isLeague(m[1]) ? readPick(m[3], m[1]) : null
   if (!m || !bet) throw new HttpError(404, 'No such bet.')
   return { league: m[1] as League, eventId: m[2], bet, slug: m[4] }
@@ -61,7 +61,7 @@ const matchChanged = () => new HttpError(409, 'The match just changed. Check the
 /** Nobody can buy or sell a bet that is over, is near the end of a game, or is not offered once play starts. */
 export function mustBeOpen(bet: Bet, match: Match): void {
   if (match.state === 'post' || (bet.kind === 'player' && inPlay(match))) throw started()
-  if (!OPEN_IN_PLAY[match.league] && inPlay(match)) throw new HttpError(409, 'Football bets close at kick-off. The result is paid by itself.', 'started')
+  if (!OPEN_IN_PLAY[match.league] && inPlay(match)) throw new HttpError(409, `${match.league === 'NFL' ? 'NFL' : 'Football'} bets close at kick-off. The result is paid by itself.`, 'started')
   if (match.closing) throw new HttpError(409, 'Bets close for the last 5 minutes of a basketball game. The result is paid by itself.', 'closing')
 }
 
@@ -72,7 +72,7 @@ export const inPlay = (m: Match, now = Date.now() / 1000) => m.state === 'in' ||
 export function changed(bet: Bet, a: Match, b: Match): boolean {
   if (a.state !== b.state && b.state === 'post') return true
   // In basketball the score changes all the time, and a new price has it in.
-  if (a.league !== 'EPL') return false
+  if (!isFootball(a.league)) return false
   const corner = bet.kind === 'over' && bet.what === 'corners' && a.corners !== b.corners
   return corner || a.home.score !== b.home.score || a.away.score !== b.away.score || a.reds !== b.reds
 }

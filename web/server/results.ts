@@ -3,7 +3,8 @@
 // the bet paid out. A bet gets a result only when both say the same.
 import { sameTeam } from '../../estimate/index.mjs'
 import { marketFor, pickOf, readQuestion, yesOutcome, type Bet, type MatchBet, type Side } from './bets.js'
-import type { Event, League, Match } from './match.js'
+import type { Event, Match } from './match.js'
+import { isFootball } from '../src/lib/liveRules.js'
 import type { PlayerLines, PlayerSummary } from './playerResults.js'
 
 export type Result = 'Yes' | 'No'
@@ -13,7 +14,7 @@ type Count = Record<Side, number>
 export interface Final { score: Count; corners: Count | null; half: Count | null; players: PlayerLines | null }
 
 /** How ESPN names a match played to the end. Anything else is not a result. */
-const PLAYED: Record<League, string> = { EPL: 'STATUS_FULL_TIME', NBA: 'STATUS_FINAL' }
+const played = (m: Match) => (isFootball(m.league) ? 'STATUS_FULL_TIME' : 'STATUS_FINAL')
 
 const SIDES = ['home', 'away'] as const
 /** A missing number must never be read as 0. */
@@ -27,7 +28,7 @@ function count(read: (s: Side) => unknown): Count | null {
 /** Reads ESPN's answer for one match. Null unless it was played to the end. */
 export function readFinal(match: Match, e: Event): Final | null {
   const type = e.status?.type
-  if (e.id !== match.eventId || type?.state !== 'post' || type.completed !== true || type.name !== PLAYED[match.league]) return null
+  if (e.id !== match.eventId || type?.state !== 'post' || type.completed !== true || type.name !== played(match)) return null
   const team = (s: Side) => e.competitions?.[0]?.competitors?.find((c) => c.homeAway === s)
   const score = count((s) => team(s)?.score)
   // Basketball always has a winner, so a level score means it isn't final.

@@ -1,6 +1,7 @@
 // Turns "10 on Arsenal to win" into one real bet to check. It only reads plain
 // commands: it never chooses a bet for anyone and never places one. When it
 // isn't sure it asks, and it never quietly swaps in a different bet.
+import { isFootball, isTwoWay, SPORT } from './liveRules'
 import { phaseOf, stateOf, type Bet, type BetState, type Match, type Names } from './bets'
 import { outcomeOf, type Market } from './chain'
 import { displayQuestion } from './groups'
@@ -338,8 +339,8 @@ async function match(r: Reader): Promise<Read> {
 
   // Which match: two named teams must meet; one team may have several matches.
   let clubs = r.clubs
-  if (line?.unit === 'points') clubs = clubs.map((c) => (c.length > 1 && c.some((x) => x.league === 'NBA') ? c.filter((x) => x.league === 'NBA') : c))
-  else if (line || both || draw || half) clubs = clubs.map((c) => (c.length > 1 && c.some((x) => x.league === 'EPL') ? c.filter((x) => x.league === 'EPL') : c))
+  if (line?.unit === 'points') clubs = clubs.map((c) => (c.length > 1 && c.some((x) => isTwoWay(x.league)) ? c.filter((x) => isTwoWay(x.league)) : c))
+  else if (line || both || draw || half) clubs = clubs.map((c) => (c.length > 1 && c.some((x) => isFootball(x.league)) ? c.filter((x) => isFootball(x.league)) : c))
   const upcoming = coming(known)
   const meet = upcoming.filter((m) => clubs.every((c) => c.some((x) => playsIn(m, x))) && [m.home, m.away].every((t) => clubs.some((c) => c.some((x) => x.key === clubKey(m.league, t)))))
   const twice = clubs.length > 1 && new Set(clubs.map((c) => c.map((x) => x.key).join())).size === 1
@@ -380,24 +381,24 @@ async function match(r: Reader): Promise<Read> {
     return null
   }
   const flip = (side: 'home' | 'away') => (side === 'home' ? 'away' : 'home')
-  const wins = (m: Match, side: 'home' | 'away', yes: boolean): Wish => (m.league === 'NBA' ? { pick: 'home', yes: (side === 'home') === yes } : { pick: side, yes })
+  const wins = (m: Match, side: 'home' | 'away', yes: boolean): Wish => (isTwoWay(m.league) ? { pick: 'home', yes: (side === 'home') === yes } : { pick: side, yes })
 
   const football = 'That bet is only offered for football.'
   const wish = (m: Match): Wish | null => {
-    const nba = m.league === 'NBA'
+    const nba = isTwoWay(m.league), offered = `For ${SPORT[m.league]} you can bet on who wins, by how much, and the total points.`
     if (both) return nba ? { problem: football } : { pick: 'both-score', yes: r.said }
     if (line) {
       const unit = line.unit ?? (nba ? 'points' : 'goals')
-      if (unit !== 'points' && nba) return { problem: 'For basketball you can bet on who wins, by how much, and the total points.' }
+      if (unit !== 'points' && nba) return { problem: offered }
       if (!['goals', 'corners', 'points'].includes(unit) || (unit === 'points' && !nba)) return { problem: NOT_OFFERED }
       const yes = r.said === line.over
       if (half) return unit === 'goals' ? { pick: `half-goals-${line.line}`, yes } : { problem: NOT_OFFERED }
       const own = ownLine(r)
       if (line.bare && own === null) return { problem: `Say “over” or “under”, for example “over ${line.line} ${unit}”.` }
       if (typeof own !== 'number') return { pick: `${unit}-${line.line}`, yes }
-      return nba ? { problem: 'For basketball you can bet on who wins, by how much, and the total points.' } : { pick: `${sideOf(m, own)}-${unit}-${line.line}`, yes }
+      return nba ? { problem: offered } : { pick: `${sideOf(m, own)}-${unit}-${line.line}`, yes }
     }
-    if (draw) return nba ? { problem: 'A basketball match can’t end in a draw. Name a team instead.' } : half ? { problem: NOT_OFFERED } : { pick: 'draw', yes: r.said }
+    if (draw) return nba ? { problem: m.league === 'NFL' ? 'There is no draw to bet on in the NFL. Name a team instead.' : 'A basketball match can’t end in a draw. Name a team instead.' } : half ? { problem: NOT_OFFERED } : { pick: 'draw', yes: r.said }
     const team = teamOf(m)
     if (!team) return null
     const side = r.lose ? flip(team) : team
@@ -418,7 +419,7 @@ async function match(r: Reader): Promise<Read> {
     return wins(m, side, r.said)
   }
   // "Arsenal over 2.5 goals" can mean Arsenal's goals or everybody's.
-  if (line && !half && line.unit !== 'points' && ownLine(r) === 'unclear' && clubs[0][0].league === 'EPL') {
+  if (line && !half && line.unit !== 'points' && ownLine(r) === 'unclear' && isFootball(clubs[0][0].league)) {
     const name = clubs[0][0].team.short, thing = `${line.over ? 'over' : 'under'} ${line.line} ${line.unit ?? 'goals'}`
     const more = `${r.when ? ` ${r.when.text}` : ''}${/\bnext\b/.test(rest) ? ' next game' : ''}`, a = say('').answer.amount
     const full = (text: string) => plain(`${r.said ? '' : 'not '}${text}${more}${a ? ` ${a} tusd` : ''}`)
