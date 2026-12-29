@@ -106,6 +106,7 @@ export function Markets() {
           </div>
         )}
 
+        {!cat && !list.matches && list.problem === 'down' && <p role="status" className="text-[14px] text-text-2">Matches can’t be read right now. We keep trying.</p>}
         {named.length > 0 && (
           <section aria-label="Matches found">
             <SectionHeader title={`Matches for “${q.trim()}”`} action={seeAll('/sports', 'All sports')} />
